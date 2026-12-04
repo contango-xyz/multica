@@ -137,6 +137,7 @@ import { smartRowSignals } from "@multica/core/inbox/smart-fold";
 import { useArchiveInbox } from "@multica/core/inbox/mutations";
 import { SignalBriefs, SmartFilterMenu, SmartInboxToggle, useReasonText } from "./smart-inbox";
 import { ResizableSignalBrief } from "./resizable-signal-brief";
+import { markReadInBatches } from "./mark-read-batches";
 import { SmartInboxList } from "./smart-inbox-list";
 import { SmartDashboard } from "./smart-dashboard";
 import { useSmartInboxAvailable, useSmartInboxOn, useSmartInboxUrlChoice } from "./use-smart-inbox";
@@ -531,17 +532,24 @@ export function InboxPage() {
   // user triggered it from the Inbox bar, the Work panel sidebar, a shortcut,
   // or the command bar.
   const openedItemIdRef = useRef<string | null>(null);
+  // contango patch 33: a read that failed is not retried while the row stays
+  // open. Its rollback makes the row unread again, which would fire the read
+  // once more, for as long as the server stays slow.
+  const failedReadIdRef = useRef<string | null>(null);
   const markReadMutate = markReadMutation.mutate;
   const selectedId = selected?.id;
   const selectedRead = selected?.read;
   useEffect(() => {
     if (!selectedId) {
       openedItemIdRef.current = null;
+      failedReadIdRef.current = null;
       return;
     }
     const justOpened = openedItemIdRef.current !== selectedId;
     openedItemIdRef.current = selectedId;
+    if (justOpened) failedReadIdRef.current = null;
     if (!justOpened && selectedRead) return;
+    if (failedReadIdRef.current === selectedId) return;
     if (useInboxSelectionStore.getState().manualUnreadIdByWorkspace[wsId] === selectedId) return;
     if (filters.unreadOnly) {
       pinnedUnreadKeyRef.current = selectedKey;
@@ -554,12 +562,14 @@ export function InboxPage() {
       }
     }
     markReadMutate(selectedId, {
-      onError: (err) =>
+      onError: (err) => {
+        if (openedItemIdRef.current === selectedId) failedReadIdRef.current = selectedId;
         toast.error(
           err instanceof Error && err.message
             ? err.message
             : t(($) => $.errors.mark_read_failed),
-        ),
+        );
+      },
     });
   }, [selectedId, selectedRead, selectedKey, selected, filters.unreadOnly, isArchivedView, queryClient, wsId, lookupFilters, markReadMutate, t]);
 
@@ -909,8 +919,8 @@ export function InboxPage() {
   };
   const handleMarkSectionRead = (entries: SmartEntry[]) => {
     const unread = entries.filter((entry) => entry.item.read !== true).map((entry) => entry.item.id);
-    void Promise.allSettled(unread.map((id) => markReadMutateAsync(id))).then((results) => {
-      if (results.some((r) => r.status === "rejected")) toast.error(t(($) => $.errors.mark_read_failed));
+    void markReadInBatches(unread, markReadMutateAsync).then((failed) => {
+      if (failed) toast.error(t(($) => $.errors.mark_read_failed));
     });
   };
   const reasonText = useReasonText();

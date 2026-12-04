@@ -364,6 +364,11 @@ func (h *Handler) ListArchivedInbox(w http.ResponseWriter, r *http.Request) {
 // unread active item the caller has on that issue: selecting a row in the inbox
 // opens the whole issue (MUL-8618, see the query comment).
 func (h *Handler) MarkInboxRead(w http.ResponseWriter, r *http.Request) {
+	release, ok := limitInboxRead(w, r) // contango patch 33
+	if !ok {
+		return
+	}
+	defer release()
 	id := chi.URLParam(r, "id")
 	prev, ok := h.loadInboxItemForUser(w, r, id)
 	if !ok {
