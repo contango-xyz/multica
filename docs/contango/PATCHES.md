@@ -1520,3 +1520,11 @@ which notified every member once per card. Agents must never broadcast.
 
 Files: `server/cmd/server/notification_listeners.go`; test `cmd/server/contango_agent_all_mention_test.go`.
 Drop when: upstream restricts `@all` to human authors.
+
+- **Commit:** `fix(notifications): an agent's @all notifies nobody (contango patch 41)`.
+- **Upstream status:** none as of v0.14.1: agents may still use `@all` (guests may not, MUL-9420).
+- **v0.14.1 port:** `notifyMentionedMembers` was restructured upstream (`reach()` with a `via` map, `mention_via`
+  details, rows through `inbox.Deliver`); the drop sits after the mention scan and before the `@all` expansion, so
+  direct `@member` mentions keep `mention_via: member`. The function gained an argument; the test calls follow it.
+  Doc comments (`doc_mentioned`) never expand `@all`, so nothing to add there.
+
