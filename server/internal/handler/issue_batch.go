@@ -75,11 +75,18 @@ type batchLabelPlan struct {
 type batchPropertySet struct {
 	id  pgtype.UUID
 	raw json.RawMessage
+	// passive (contango patch 23): the write never counts as issue activity.
+	passive bool
+}
+
+type batchPropertyUnset struct {
+	id      pgtype.UUID
+	passive bool
 }
 
 type batchPropertyPlan struct {
 	set   []batchPropertySet
-	unset []pgtype.UUID
+	unset []batchPropertyUnset
 	// Advisory lock keys of the properties written, sorted so two batches
 	// over overlapping properties take them in the same order.
 	lockKeys []string
@@ -215,7 +222,7 @@ func (h *Handler) resolveBatchPropertyPlan(w http.ResponseWriter, r *http.Reques
 			}
 		}
 		setIDs[def.ID] = true
-		plan.set = append(plan.set, batchPropertySet{id: def.ID, raw: ops.Set[raw]})
+		plan.set = append(plan.set, batchPropertySet{id: def.ID, raw: ops.Set[raw], passive: h.isPassiveProperty(def.Name)})
 		plan.lockKeys = append(plan.lockKeys, "prop:"+uuidToString(def.ID))
 	}
 	unsetIDs := make(map[pgtype.UUID]bool, len(ops.Unset))
@@ -234,7 +241,7 @@ func (h *Handler) resolveBatchPropertyPlan(w http.ResponseWriter, r *http.Reques
 			continue
 		}
 		unsetIDs[def.ID] = true
-		plan.unset = append(plan.unset, def.ID)
+		plan.unset = append(plan.unset, batchPropertyUnset{id: def.ID, passive: h.isPassiveProperty(def.Name)})
 	}
 	sort.Strings(plan.lockKeys)
 	return plan, true
@@ -376,6 +383,7 @@ func applyBatchPropertyPlan(ctx context.Context, q *db.Queries, issue db.Issue, 
 			WorkspaceID: issue.WorkspaceID,
 			Key:         uuidToString(def.ID),
 			Value:       value,
+			Passive:     s.passive,
 		})
 		if err != nil {
 			if isCheckViolation(err) {
@@ -385,11 +393,12 @@ func applyBatchPropertyPlan(ctx context.Context, q *db.Queries, issue db.Issue, 
 		}
 		note(updated)
 	}
-	for _, id := range plan.unset {
+	for _, u := range plan.unset {
 		updated, err := q.DeleteIssuePropertyValue(ctx, db.DeleteIssuePropertyValueParams{
 			ID:          issue.ID,
 			WorkspaceID: issue.WorkspaceID,
-			Key:         uuidToString(id),
+			Key:         uuidToString(u.id),
+			Passive:     u.passive,
 		})
 		if err != nil {
 			return false, err
