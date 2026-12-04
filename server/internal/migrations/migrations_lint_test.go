@@ -39,6 +39,10 @@ var contangoMigrationStems = map[string]bool{
 	"619_issue_wakeup_hidden": true,
 	// Patch 29 (per-run overrides): upstream also uses 620.
 	"620_issue_wakeup_run_override": true,
+	// Patch 30 (asks): upstream also uses 621-623.
+	"621_issue_ask":                      true,
+	"622_issue_ask_comment_unique_index": true,
+	"623_issue_ask_issue_created_index":  true,
 }
 
 func TestMigrationNumericPrefixesAreUnique(t *testing.T) {

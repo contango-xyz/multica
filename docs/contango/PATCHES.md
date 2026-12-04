@@ -860,14 +860,25 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
 - **Off switch:** `MULTICA_ASKS=0` on the server: routes 403, hooks no-ops; markers carry on as before.
 - **Touches:** ours: `server/internal/service/issue_ask{,_test}.go`, `server/internal/handler/issue_ask{,_test,_helpers_test}.go`,
   `server/pkg/db/queries/issue_ask.sql` (+ generated), `server/cmd/multica/cmd_issue_ask{,_test}.go`,
-  `server/cmd/server/issue_ask_routes_test.go`. Upstream, one-line hooks: `handler/comment.go` (write, answer, delete),
+  `server/cmd/server/issue_ask_routes_test.go`; `server/cmd/server/private_project_routes_test.go` (ask fixture). Upstream, one-line hooks: `handler/comment.go` (write, answer, delete),
   `service/issue_wakeup.go` (close), `handler/inbox_signal{,_reply}.go`, `cmd/server/router.go`, `queries/issue.sql` and
   `queries/workspace_delete.sql` (row deletion), `cmd/migrate/main.go` and `handler/workspace_delete_manifest_test.go`
   (registries).
 - **Migrations:** `621_issue_ask` (new table, no foreign keys), `622_issue_ask_comment_unique_index` and
   `623_issue_ask_issue_created_index` (each `CONCURRENTLY`, one per file as the repo requires). Safe online: nothing touches an
   existing table. Downs drop them.
-- **Upstream status:** none. **Drop when:** upstream has first-class asks; migrate the rows then.
+- **Commit:** `feat(asks): asks as real objects, stage 1 (contango patch 30)`.
+- **Upstream status:** none as of v0.14.1.
+- **v0.14.1 port:** upstream's `CreateComment` claims an `Idempotency-Key` receipt in the write transaction; the ask
+  row is written after the claim (`idem.claim` then `createCommentWithAsk`). The ask route passes the caller's headers
+  through, so a resent `POST /api/issues/{id}/asks` with the same key replays the first comment and answers with the
+  ask that first request created (new `GetIssueAskByComment`; test `TestIssueAskIdempotentResendReturnsTheSameAsk`).
+  The issue-delete CTE keeps upstream's `cleared_blockers` and our `cleared_issue_asks`. Private projects: the
+  `/api/asks/{askId}` routes answer 404 "ask not found" (as for an unknown id) when the ask's issue is in a private
+  project the caller is not in; `asks/{askId}` is in upstream's private-project route walk with an ask fixture. The
+  `/api/issues/{id}/asks` routes load the issue through `loadIssueForUser`. Upstream also uses 621–623; stems
+  exempted in the migration lint.
+- **Drop when:** upstream has first-class asks; migrate the rows then.
 
 ### 31. Drag to resize the inbox signal brief
 

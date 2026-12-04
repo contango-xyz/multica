@@ -37,14 +37,16 @@ type privateRouteResolver func(f *privateRouteFixture, caller string) string
 // caller's own, like a notification. Every route declaring one of these is
 // probed by TestEveryRouteByProjectObjectIDHidesPrivateProjects.
 var projectScopedRouteParams = map[string]privateRouteResolver{
-	"projects/{id}":                    func(f *privateRouteFixture, _ string) string { return f.projectID },
-	"resources/{resourceId}":           func(f *privateRouteFixture, _ string) string { return f.projectResource() },
-	"issue-views/{id}":                 func(f *privateRouteFixture, _ string) string { return f.projectView() },
-	"issues/{id}":                      func(f *privateRouteFixture, _ string) string { return f.issue() },
-	"comments/{commentId}":             func(f *privateRouteFixture, _ string) string { return f.comment() },
-	"supplements/{commentId}":          func(f *privateRouteFixture, _ string) string { return f.supplement() },
-	"attachments/{id}":                 func(f *privateRouteFixture, _ string) string { return f.attachment() },
-	"wakeups/{wakeupID}":               func(f *privateRouteFixture, _ string) string { return f.issueWakeup() },
+	"projects/{id}":           func(f *privateRouteFixture, _ string) string { return f.projectID },
+	"resources/{resourceId}":  func(f *privateRouteFixture, _ string) string { return f.projectResource() },
+	"issue-views/{id}":        func(f *privateRouteFixture, _ string) string { return f.projectView() },
+	"issues/{id}":             func(f *privateRouteFixture, _ string) string { return f.issue() },
+	"comments/{commentId}":    func(f *privateRouteFixture, _ string) string { return f.comment() },
+	"supplements/{commentId}": func(f *privateRouteFixture, _ string) string { return f.supplement() },
+	"attachments/{id}":        func(f *privateRouteFixture, _ string) string { return f.attachment() },
+	"wakeups/{wakeupID}":      func(f *privateRouteFixture, _ string) string { return f.issueWakeup() },
+	// contango patch 30: an ask on the private issue.
+	"asks/{askId}":                     func(f *privateRouteFixture, _ string) string { return f.issueAsk() },
 	"environments/{environmentId}":     func(f *privateRouteFixture, _ string) string { return f.environment() },
 	"environment-commands/{commandId}": func(f *privateRouteFixture, _ string) string { return f.environmentCommand() },
 	"pull-requests/{prId}":             func(f *privateRouteFixture, _ string) string { return f.pullRequest() },
@@ -269,6 +271,17 @@ func (f *privateRouteFixture) issueWakeup() string {
 			"id": uuid.NewString(), "workspace_id": f.fx.WorkspaceID, "issue_id": f.issue(),
 			"agent_id": f.shared.agentID, "created_by": f.shared.insiderID, "instruction": "Probe",
 			"kind": "event", "mode": "once", "event_types": dbfx.Raw("ARRAY['comment_created']"),
+		})
+	})
+}
+
+// issueAsk is an open ask (contango patch 30) on the private issue's comment.
+func (f *privateRouteFixture) issueAsk() string {
+	return f.once("issueAsk", func() string {
+		return f.fx.Insert(f.t, "issue_ask", dbfx.Cols{
+			"workspace_id": f.fx.WorkspaceID, "issue_id": f.issue(), "comment_id": f.comment(),
+			"author_type": "member", "author_id": f.shared.insiderID, "addressee_type": "role", "addressee_role": "operator",
+			"kind": "decision", "topic": "Probe", "source": "cli",
 		})
 	})
 }
