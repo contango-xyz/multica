@@ -4,11 +4,11 @@ Every change our fork carries on top of upstream `multica-ai/multica`, one entry
 Read this before each rebase onto a new upstream tag: for every entry, check the upstream release
 notes for the same fix and drop the patch when its "Drop when" holds.
 
-**Base:** upstream `v0.14.1` (rebase in progress 2026-12-04 from `v0.8.1`, branch `contango/rebase-v0.14.1`;
-one squashed commit per patch). Branch `contango/main`. Upgrade runbook: [UPGRADE.md](UPGRADE.md).
+**Base:** upstream `v0.14.1` (rebased 2026-12-04 from `v0.8.1`, one squashed commit per patch; see
+"Last rebase"). Branch `contango/main`. Upgrade runbook: [UPGRADE.md](UPGRADE.md).
 
 Commits are named by subject, not hash: hashes change on every rebase. Find one with
-`git log --oneline v0.8.1..contango/main --grep '<subject words>'`.
+`git log --oneline v0.14.1..contango/main --grep '(contango patch N)'`.
 
 ## Rules
 
@@ -16,8 +16,7 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   it, move onto upstream's version and keep only the delta it lacks, never a parallel system. Same for our tooling
   outside the fork. Ask the owner only when adopting upstream changes live behaviour.
 - Since the v0.14.1 rebase each patch is ONE commit, subject `<type>(<area>): <what> (contango patch N)`.
-- Every fork commit's subject ends in `(contango)`, so `git log --grep '(contango)'` lists them.
-  Patches 1–6 predate the rule and are matched by subject below.
+- Every fork commit's subject ends in `(contango patch N)`, so `git log --grep '(contango'` lists them.
 - A new patch gets an entry here in the same PR.
 - Fork migrations keep their own filenames. Migration versions are the whole filename stem
   (`564_push_device`), so ours can share a number with upstream's. A fork migration that has run in
@@ -27,7 +26,9 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
 
 1. `git fetch upstream --tags`, read the release notes since the base above.
 2. Go through each entry below: is it fixed or replaced upstream? Drop it, or note the overlap.
-3. `git rebase <tag>` on a new `contango/rebase-<tag>` branch; record the conflicts in "Last rebase".
+3. Start a new `contango/rebase-<tag>` branch at the tag and port each patch as one commit
+   (`git cherry-pick -n` of the patch's commit, resolve, commit with the same subject); record the conflicts
+   in "Last rebase".
 4. Lockfile: resolve with upstream's, then regenerate under the 4-day release age. Put
    `minimumReleaseAge: 5760` (and, only for packages upstream itself pinned and we don't ship, a
    `minimumReleaseAgeExclude` list) in `pnpm-workspace.yaml` temporarily — list settings don't work as
@@ -1002,6 +1003,174 @@ A person's untagged reply from a thread's reply box wakes only the last agent to
 Rebase check: `computeCommentAgentTriggers` member path, `comment_row.go` copies `TargetsParent`, and every caller passes `TargetsParent`.
 - **Drop when:** upstream routes untagged thread replies to the thread's agent and lets a reply target one comment.
 
+### 37. Fewer empty squad-leader wakes
+
+Owner 2026-11-10: a reply to the last agent should not also wake the squad leader. Most leader runs posted
+nothing. Three server-side sources are cut:
+
+- An agent's untagged comment no longer falls back to the squad leader when the run that wrote it was started by a
+  human comment naming that agent (patch extends CTG-839's thread-reply rule to top-level answers), when it is a
+  `[NEEDS OPERATOR]` ask (the operator's watcher takes those), or when it only says it is waiting, withdrew an
+  ask or already did it (a short, always-empty list of openers).
+- Not changed, by the owner's ruling: a person's new top-level comment with no tag still goes to the leader (a new
+  top-level comment starts a new thread, and the leader is its natural default). An untagged reply inside a thread goes to the agent that thread is with (patch 36).
+- Assigning a Todo card to a squad listed in `MULTICA_SCHEDULED_SQUAD_IDS` no longer wakes its leader: that squad's
+  scheduler owns Todo and wakes it on release (such wakes were almost always empty).
+
+Files: `server/internal/handler/comment.go`, `server/internal/service/issue.go`, tests
+`contango_lead_wakes_test.go`, `contango_scheduled_squad_test.go`.
+
+- **Commit:** `fix(comments): fewer empty squad-leader wakes (contango patch 37)`.
+- **Upstream status:** none as of v0.14.1. Upstream's squad `handoff_mode=direct` (MUL-9986) cuts leader wakes
+  differently (member-to-member @mentions, recorded and round-limited handoffs); it is off unless a squad sets it.
+- **v0.14.1 port:** the early return sits after patch 4's guard and before upstream's guest-squad fallback and
+  direct-handoff branch. In a `handoff_mode=direct` squad the top-level answer to a person who named the agent still
+  wakes nobody and records no handoff (same as patch 4, G1), but an operator ask or a status-only note from a member
+  now goes back to the leader as a recorded leader handoff: upstream's guard that a member reply naming no next
+  owner returns to the leader is kept (test `TestStatusOnlyNoteKeepsDirectHandoffGuard`). Ordinary (`leader` mode)
+  squads behave as before. `MULTICA_SCHEDULED_SQUAD_IDS` merged unchanged.
+- **Drop when:** upstream stops waking the leader for answers to people and for notes that hand nothing on.
+
+### 38. Availability: working hours, time off and backups
+
+Owner 2026-11-10: a simple availability page inside Multica becomes the source of truth for who works when, so
+agents and the ops tools never wait on, or nudge, someone who is away. Working hours stay the `work_hours`
+notification preference (patch 24); this adds:
+
+- Tables `member_availability` (backup person, personal iCal secret address) and `member_time_off` (day ranges, end
+  inclusive, half-day flag, label, source `manual` | `shared-ical` | `personal-ical`, external uid). Migrations 625
+  (tables, no foreign keys; workspace deletion cleans them) and 626/627 (one concurrent index each).
+- API: `GET /api/availability?days=N` (any member or agent: every member's working hours, backup, away today and time
+  off), `PUT /api/availability/me`, `POST/DELETE /api/availability/me/time-off` (humans only, their own manual
+  entries), and for workspace admins `PUT /api/availability/import` (replaces one calendar source's entries for the
+  users it covers) and `GET /api/availability/ical-sources`. The iCal address is a secret: only admins read it back.
+- CLI `multica availability list|get|set|off|import|ical-sources`.
+- Web/desktop page `/{ws}/availability`: one row per person (hours, today, time off for 30 days) and the viewer's own
+  time off, backup and calendar link. Linked from the Team panel and part of the Team space (owner 2026-11-11;
+  `core/paths/spaces.ts`, `layout/panels/team-panel.tsx`).
+- An ops job (outside this repo) imports the shared company calendar and personal feeds every 30 min and publishes
+  the result for the stall watcher, the ask defaults and the MVP driver.
+
+- **Commit:** `feat(availability): working hours, time off and backups (contango patch 38)` (the Team-panel move, 057d2811c,
+  folded in).
+- **Touches:** ours: `server/internal/handler/availability{,_test}.go`, `server/cmd/multica/cmd_availability.go`,
+  `server/pkg/db/queries/member_availability.sql` (+ generated), `server/migrations/625_*`, `626_*`, `627_*`,
+  `packages/core/availability/queries.ts`, `packages/core/api/availability-schema.test.ts`,
+  `packages/views/availability/*`, `apps/web/app/[workspaceSlug]/(dashboard)/availability/page.tsx`. Upstream files:
+  `server/cmd/server/router.go`, `server/cmd/migrate/main.go`, `server/internal/handler/reserved_slugs.json`,
+  `server/pkg/db/queries/workspace_delete.sql`, `server/cmd/server/private_project_routes_test.go`,
+  `server/internal/migrations/migrations_lint_test.go`, `packages/core/{api/client.ts,api/schemas.ts,types/api.ts,paths/*}`,
+  `packages/views/layout/{panels/team-panel.tsx,route-icon-components.tsx}`, `apps/desktop/src/renderer/src/routes.tsx`,
+  `apps/web/proxy.ts`, `packages/views/locales/*/layout.json`.
+- **Migrations:** `625_member_availability` (tables), `626_member_time_off_external_index`, `627_member_time_off_range_index`
+  (one concurrent index each, registered in `concurrentIndexCleanups`). Upstream also uses 625–627; stems exempted.
+- **Upstream status:** none as of v0.14.1 (upstream has agent presence only).
+- **v0.14.1 port:** the desktop route table was compacted upstream (no per-route `handle.title`); `availability` sits
+  next to `dependencies`. The Team panel was rewritten: the link is the last row of "Squads & members", after
+  Members. Routes keep `RequireHumanActor` on every write and on `ical-sources`; `time-off/{id}` is listed in upstream's
+  private-project route walk as the caller's own entry. **New:** a guest (upstream MUL-9420) reading
+  `GET /api/availability` sees the members and itself, never other guests (upstream's member-list rule, without the
+  shared-project exception); test `TestAvailabilityHidesOtherGuestsFromAGuest`. pt-BR and ru strings added.
+- **Drop when:** upstream has people availability.
+
+### 39. Notification levels per category
+
+Owner 2026-11-10: each kind of notification has a level (a merge request is low, a production issue is critical), and
+each person picks the minimum level that notifies them; the default levels are owner-approved.
+
+- `internal/notiflevel`: every inbox item falls in one category (its type, a smart-inbox signal's group, or a
+  production/security label on the card, which makes it Critical). Each category has a level (Low, Normal, High,
+  Critical) with a workspace default; a person overrides it with `level_<category>`, and picks the lowest level that
+  pushes to the phone (`push_min_mobile`) and the desktop (`push_min_desktop`), or `off`. Unset means Low: nothing
+  changes until someone sets it. Outside `work_hours` (and while `notiflevel.Away` says so, for the availability
+  calendar) only Critical pushes. The inbox itself is never filtered.
+- Push (`internal/push`): each device is a phone (`ios`) or a desktop (`macos`) and gets only allowed items; chat
+  replies are unchanged. Desktop/web banners: the realtime relay adds `notify:false` to an `inbox:new` item below the
+  recipient's desktop level, and the client skips the banner (`handleInboxNew`); the item still arrives.
+- `GET /api/notification-preferences` lists the categories with their defaults; the settings page shows the two
+  minimums and a level per category. Lookup failures always push.
+
+Rebase check: `push.Store` has `NotificationPrefs`/`IssueLabels`; `registerListeners`'s `inbox:new` handler keeps the
+`inboxDesktopNotify` copy; `decodeNotificationPreferenceRequest` asks `notiflevel.ValidKey` first.
+
+- **Commit:** `feat(notifications): levels per category, with phone and desktop minimums (contango patch 39)`.
+- **Upstream status (v0.14.1):** upstream decides what reaches the **inbox**: every inbox write goes through
+  `inbox.Deliver`, which drops a type whose mute group (assignments, status changes (muted by default), comments,
+  mentions, reactions, updates, agent activity, new issues, `squad_handoffs`) the person muted, and narrows other
+  people's issues to key updates (`others_issues`). OS banners and pushes have one master switch
+  (`system_notifications`) plus `chat_replies`. Upstream has no levels, no per-surface minimum and no quiet hours.
+- **v0.14.1 port (how the two fit):** upstream's mutes are kept as they are and act first: a muted type never becomes
+  an inbox row, so it never pushes. Our levels only decide which delivered rows push to the phone and raise a
+  desktop/web banner; `system_notifications` muted still silences everything (the push dispatcher checks it, with
+  `chat_replies` for chat, before the level gate). Category keys live in their own namespace (`level_<category>`,
+  `push_min_mobile`, `push_min_desktop`), validated by `notiflevel.ValidKey` before upstream's `validNotifValue`.
+  Upstream's preference API answers with `inbox.WithDefaults` + `auto_archive_prompt`; `categories` is added next to
+  them. Writes now go through upstream's atomic PATCH (one key per change, `useUpdateNotificationLevel`, like work
+  hours); upstream's switch patch logic ignores these keys. PATCH cannot delete a key, so **"" means the default**
+  (`ValidKey` accepts it; the settings page stores "" when the default is picked). New upstream types are mapped:
+  `doc_comment` → comments, `doc_mentioned` → mentions, `blockers_done` → status changes, `issue_created` →
+  activity on cards you follow, `project_owner_joined` → priority and date changes, `app_action_result` → agent
+  finished, `app_tool_calls_quota_exceeded` → automation, `app_action_requested`/`app_action_reminder`/
+  `app_connect_requested` → questions and decisions (High: an agent is stopped until the person answers). A test
+  keeps every type in upstream's `inbox.Types()` mapped. The web banner check moved to upstream's
+  `systemNotificationSuppressedByFocus()` and then honours `notify: false`. Category names are translated in all 9
+  locales (`notifications.levels.categories`; a category from a newer server shows the server's English label).
+- **Touches:** ours: `server/internal/notiflevel/*`, `server/cmd/server/notify_levels{,_test}.go`,
+  `packages/core/notification-preferences/levels.ts`, `packages/views/settings/components/notification-levels-setting{,.test}.tsx`.
+  Upstream files: `server/cmd/server/{listeners,main}.go`, `server/internal/handler/notification_preference.go`,
+  `server/internal/push/{apns,dispatcher,dispatcher_test,store_db}.go`, `packages/core/{api/schemas.ts,
+  realtime/use-realtime-sync{,.test}.ts,types/*,package.json}`, `packages/views/settings/components/notifications-tab.tsx`,
+  `packages/views/locales/*/settings.json`.
+- **Drop when:** upstream has per-category push levels or quiet hours.
+
+### 40. Squad agents may manage a wakeup on their own card
+
+Owner 2026-11-11 (wakeups had to be disabled by hand): an agent's run acts for the
+human who started it, so a wakeup another principal registered (the bot, or a teammate acting for another human)
+could not be disabled by the squad working the card ("wakeup permission denied").
+
+- Disable, re-enable, replace (`PUT`) and instruction edits now also allow a trusted agent run when the agent
+  registered the wakeup (owns its `source_task_id` run), leads or belongs to the squad the issue is assigned to, or
+  acts for the issue's "Responsible human" (actor property matched by name, case-insensitive). On that issue only.
+- Unchanged: creator, owners/admins (the bot is an admin), plain members, system rules, delete and wake-now. Re-enable
+  and edit still check that the acting human may invoke the target agent; re-enable/replace still re-stamps
+  `created_by` to that human, as for an admin. The list's `can_manage` flag is not widened (UI only).
+
+Files: `server/internal/service/contango_wakeup_manage.go` (`mayManageWakeup`), `IssueWakeupService.ActingAgent`
+in `issue_wakeup.go`, handler `wakeupActingAgent`; test `handler/contango_wakeup_manage_test.go`.
+Rebase check: the three creator/admin checks in `issue_wakeup.go` (EditInstruction, save, Disable) call
+`mayManageWakeup`.
+
+- **Commit:** `feat(wakeups): squad agents may manage a wakeup on their own card (contango patch 40)`.
+- **Upstream status:** none as of v0.14.1.
+- **v0.14.1 port:** `ActingAgent` sits next to upstream's `blockersBackfilled` in `IssueWakeupService`; the three
+  `mayManageWakeup` call sites merged unchanged. Re-tested under upstream's task-run authority (MUL-10311: a task-token
+  run acts with the lowest role among the people behind it): new router-level test
+  `cmd/server/contango_wakeup_manage_routes_test.go` disables, through auth middleware, a rule an admin registered,
+  with the squad leader's run that a plain member triggered (200), the same run on another card (403) and an agent
+  outside the squad (403). The rule still keys on the run's agent and the issue, never on a role, so the capping does
+  not narrow it; the creator/admin branch uses the triggering human's role, as upstream's own check does.
+
+### 41. An agent's @all notifies nobody
+
+Owner 2026-11-11: an agent posted the same text on many cards, each starting with `[@all](mention://all/all)`,
+which notified every member once per card. Agents must never broadcast.
+
+- `notifyMentionedMembers` (comments and issue descriptions, created and edited) drops the `@all` fan-out when the
+  event's actor is not a member, and logs `dropping @all mention from non-member author`. The comment is kept; its
+  direct `@member` / `@squad` mentions still notify, and `@agent` mentions still wake agents (the trigger path in
+  `comment.go` is unchanged). Members keep `@all`.
+
+Files: `server/cmd/server/notification_listeners.go`; test `cmd/server/contango_agent_all_mention_test.go`.
+Drop when: upstream restricts `@all` to human authors.
+
+- **Commit:** `fix(notifications): an agent's @all notifies nobody (contango patch 41)`.
+- **Upstream status:** none as of v0.14.1: agents may still use `@all` (guests may not, MUL-9420).
+- **v0.14.1 port:** `notifyMentionedMembers` was restructured upstream (`reach()` with a `via` map, `mention_via`
+  details, rows through `inbox.Deliver`); the drop sits after the mention scan and before the `@all` expansion, so
+  direct `@member` mentions keep `mention_via: member`. The function gained an argument; the test calls follow it.
+  Doc comments (`doc_mentioned`) never expand `@all`, so nothing to add there.
+
 ### 43. Smart inbox tabs (flagged)
 
 - **What:** owner 2026-11-12: the smart inbox as five tabs (Today, Decisions, Merges, Squad, Everything else), owner
@@ -1391,6 +1560,60 @@ Drop when: never on its own (ours).
 
 ## Last rebase
 
+**2026-12-04, v0.8.1 → v0.14.1** (branch `contango/rebase-v0.14.1`). Motivation: six minor releases behind,
+and upstream had since shipped several of our features (issue blockers, inbox snooze/archive/auto-advance,
+search and Codex fixes).
+
+Method: not a `git rebase`. A fresh branch from the `v0.14.1` tag, then each patch ported as ONE squashed
+commit (`git cherry-pick -n` of its old commits, conflicts resolved, its entry here updated in the same
+commit), in five groups, with build, vet and the touched packages' Go and TypeScript tests green before the
+next group. The per-commit history stays on the pre-rebase `contango/main`. Rule throughout: prefer
+upstream (see Rules); where upstream now has the feature we kept only the delta it lacks. Each patch's
+conflicts and behaviour changes are in its entry's "v0.14.1 port" note.
+
+Dropped (entries under "Dropped at v0.14.1"):
+
+- **8** (Codex preamble): upstream MUL-10116 (#11472) handles a narrating turn the same way.
+- **10** (dependency UI), merged into **9**: upstream's issue blockers (`issue_blocker`, `--blocked-by`,
+  the Relations section, the Blocked filter) replace our dependency API, CLI (`issue dependency …`),
+  `blocked_by`/`blocks` fields, activities and sidebar sections. Only the dependency graph page and endpoint
+  stay, now reading upstream's blockers. Fork migration `779_issue_dependency_to_blocker` copies the
+  `issue_dependency` edges (idempotent; an edge upstream's rules refuse, such as a parent/descendant pair or a
+  cycle through stages, is skipped with a migration report). `issue_dependency` is kept but no longer written.
+  Behaviour change: an agent's runs are held while its card has open blockers and resume on `blockers_done`.
+- **20, 24** (inbox selection fixes) and **44** (the inbox opens nothing on its own): upstream's selection,
+  auto-advance and kept row replace them.
+- **42** (search skips comments on closed issues): upstream #10098 is the same fix.
+
+Rebuilt rather than replayed:
+
+- Smart inbox (14, 18, 21, 31–34, 43, 45, 47, 49, 51): a view inside upstream's Inbox tab, one row per card
+  keyed like upstream's. Upstream owns snooze, archive, auto-archive, the 2,000-row cap and selection;
+  snoozed rows are on no tab and the badge still equals the tabs. `signal` is registered as an inbox type.
+  33 keeps a narrower client delta and the server cap (a read over the cap now waits up to 5 s before 429).
+- 39 (notification levels) sits on top of upstream's inbox mutes; 48 (role groups) on upstream's mention
+  delivery (`mention_via: group`); 12 (download page) on upstream's rewritten `/download`; 11 (desktop build)
+  on upstream's per-target packaging.
+- Every ported route follows upstream's guards: private projects (route walk), human-only writes
+  (`RequireHumanActor`) and guests.
+
+Migrations: fork files keep their names. Upstream claimed numbers 564–566, 593, 594, 607, 608 and 617–630,
+so those fork stems are in `contangoMigrationStems` in `migrations_lint_test.go`. New fork migration: 779.
+
+Lockfile: upstream's plus our mobile push packages (`expo-application`, `expo-notifications`) and `node-gyp`
+(desktop, through upstream's dependency catalog), locked under `minimumReleaseAge: 5760` with no exclusions.
+A final `pnpm install --lockfile-only` under the same age changed nothing, and `--frozen-lockfile` passes.
+
+Checks: full Go suite against a scratch Postgres, `go build -tags oss` with no `ee` package in the server
+binaries' dependencies, `pnpm typecheck`, mobile typecheck, every package's vitest and the locale parity
+test. Migration path: a database migrated with the old `contango/main` (through
+`630_issue_ask_addressee_group`) plus a fixture of issues, dependency edges (duplicates, cycles, a
+parent/child pair, a self edge, a cross-workspace edge, `related`) and over-full inboxes, then migrated with
+this branch: 163 migrations applied cleanly, 779 copied the valid edges and skipped the refused ones with a
+report, a rerun copied nothing, and the resulting schema equals a fresh database's. No migration archives
+inbox rows: an inbox over 2,000 active rows is trimmed by the server at run time, when it next gets a row or
+its list is read.
+
 **2026-11-06, v0.7.0 → v0.8.1** (branch `contango/rebase-v0.8.1`). Motivation: upstream's
 MUL-8346 (#9652, v0.7.2) classifies Claude Code "hit your session/weekly limit" runs. No patch dropped;
 patch 8 shrank (see its entry). Conflicts:
@@ -1438,172 +1661,3 @@ owner, so the test now uses `newOwnerDaemonRequest` like upstream's own tests.
   and `expo-notifications` to `~57.0.23` (57.0.24 was under the 4-day release age).
 - `handler.go`, `task.go` (patch 5): both sides added a line/field; kept both.
 - `codex.go` (patch 8): both sides added `codexClient` fields; kept both.
-
-### 37. Fewer empty squad-leader wakes
-
-Owner 2026-11-10: a reply to the last agent should not also wake the squad leader. Most leader runs posted
-nothing. Three server-side sources are cut:
-
-- An agent's untagged comment no longer falls back to the squad leader when the run that wrote it was started by a
-  human comment naming that agent (patch extends CTG-839's thread-reply rule to top-level answers), when it is a
-  `[NEEDS OPERATOR]` ask (the operator's watcher takes those), or when it only says it is waiting, withdrew an
-  ask or already did it (a short, always-empty list of openers).
-- Not changed, by the owner's ruling: a person's new top-level comment with no tag still goes to the leader (a new
-  top-level comment starts a new thread, and the leader is its natural default). An untagged reply inside a thread goes to the agent that thread is with (patch 36).
-- Assigning a Todo card to a squad listed in `MULTICA_SCHEDULED_SQUAD_IDS` no longer wakes its leader: that squad's
-  scheduler owns Todo and wakes it on release (such wakes were almost always empty).
-
-Files: `server/internal/handler/comment.go`, `server/internal/service/issue.go`, tests
-`contango_lead_wakes_test.go`, `contango_scheduled_squad_test.go`.
-
-- **Commit:** `fix(comments): fewer empty squad-leader wakes (contango patch 37)`.
-- **Upstream status:** none as of v0.14.1. Upstream's squad `handoff_mode=direct` (MUL-9986) cuts leader wakes
-  differently (member-to-member @mentions, recorded and round-limited handoffs); it is off unless a squad sets it.
-- **v0.14.1 port:** the early return sits after patch 4's guard and before upstream's guest-squad fallback and
-  direct-handoff branch. In a `handoff_mode=direct` squad the top-level answer to a person who named the agent still
-  wakes nobody and records no handoff (same as patch 4, G1), but an operator ask or a status-only note from a member
-  now goes back to the leader as a recorded leader handoff: upstream's guard that a member reply naming no next
-  owner returns to the leader is kept (test `TestStatusOnlyNoteKeepsDirectHandoffGuard`). Ordinary (`leader` mode)
-  squads behave as before. `MULTICA_SCHEDULED_SQUAD_IDS` merged unchanged.
-- **Drop when:** upstream stops waking the leader for answers to people and for notes that hand nothing on.
-
-### 38. Availability: working hours, time off and backups
-
-Owner 2026-11-10: a simple availability page inside Multica becomes the source of truth for who works when, so
-agents and the ops tools never wait on, or nudge, someone who is away. Working hours stay the `work_hours`
-notification preference (patch 24); this adds:
-
-- Tables `member_availability` (backup person, personal iCal secret address) and `member_time_off` (day ranges, end
-  inclusive, half-day flag, label, source `manual` | `shared-ical` | `personal-ical`, external uid). Migrations 625
-  (tables, no foreign keys; workspace deletion cleans them) and 626/627 (one concurrent index each).
-- API: `GET /api/availability?days=N` (any member or agent: every member's working hours, backup, away today and time
-  off), `PUT /api/availability/me`, `POST/DELETE /api/availability/me/time-off` (humans only, their own manual
-  entries), and for workspace admins `PUT /api/availability/import` (replaces one calendar source's entries for the
-  users it covers) and `GET /api/availability/ical-sources`. The iCal address is a secret: only admins read it back.
-- CLI `multica availability list|get|set|off|import|ical-sources`.
-- Web/desktop page `/{ws}/availability`: one row per person (hours, today, time off for 30 days) and the viewer's own
-  time off, backup and calendar link. Linked from the Team panel and part of the Team space (owner 2026-11-11;
-  `core/paths/spaces.ts`, `layout/panels/team-panel.tsx`).
-- An ops job (outside this repo) imports the shared company calendar and personal feeds every 30 min and publishes
-  the result for the stall watcher, the ask defaults and the MVP driver.
-
-- **Commit:** `feat(availability): working hours, time off and backups (contango patch 38)` (the Team-panel move, 057d2811c,
-  folded in).
-- **Touches:** ours: `server/internal/handler/availability{,_test}.go`, `server/cmd/multica/cmd_availability.go`,
-  `server/pkg/db/queries/member_availability.sql` (+ generated), `server/migrations/625_*`, `626_*`, `627_*`,
-  `packages/core/availability/queries.ts`, `packages/core/api/availability-schema.test.ts`,
-  `packages/views/availability/*`, `apps/web/app/[workspaceSlug]/(dashboard)/availability/page.tsx`. Upstream files:
-  `server/cmd/server/router.go`, `server/cmd/migrate/main.go`, `server/internal/handler/reserved_slugs.json`,
-  `server/pkg/db/queries/workspace_delete.sql`, `server/cmd/server/private_project_routes_test.go`,
-  `server/internal/migrations/migrations_lint_test.go`, `packages/core/{api/client.ts,api/schemas.ts,types/api.ts,paths/*}`,
-  `packages/views/layout/{panels/team-panel.tsx,route-icon-components.tsx}`, `apps/desktop/src/renderer/src/routes.tsx`,
-  `apps/web/proxy.ts`, `packages/views/locales/*/layout.json`.
-- **Migrations:** `625_member_availability` (tables), `626_member_time_off_external_index`, `627_member_time_off_range_index`
-  (one concurrent index each, registered in `concurrentIndexCleanups`). Upstream also uses 625–627; stems exempted.
-- **Upstream status:** none as of v0.14.1 (upstream has agent presence only).
-- **v0.14.1 port:** the desktop route table was compacted upstream (no per-route `handle.title`); `availability` sits
-  next to `dependencies`. The Team panel was rewritten: the link is the last row of "Squads & members", after
-  Members. Routes keep `RequireHumanActor` on every write and on `ical-sources`; `time-off/{id}` is listed in upstream's
-  private-project route walk as the caller's own entry. **New:** a guest (upstream MUL-9420) reading
-  `GET /api/availability` sees the members and itself, never other guests (upstream's member-list rule, without the
-  shared-project exception); test `TestAvailabilityHidesOtherGuestsFromAGuest`. pt-BR and ru strings added.
-- **Drop when:** upstream has people availability.
-
-### 39. Notification levels per category
-
-Owner 2026-11-10: each kind of notification has a level (a merge request is low, a production issue is critical), and
-each person picks the minimum level that notifies them; the default levels are owner-approved.
-
-- `internal/notiflevel`: every inbox item falls in one category (its type, a smart-inbox signal's group, or a
-  production/security label on the card, which makes it Critical). Each category has a level (Low, Normal, High,
-  Critical) with a workspace default; a person overrides it with `level_<category>`, and picks the lowest level that
-  pushes to the phone (`push_min_mobile`) and the desktop (`push_min_desktop`), or `off`. Unset means Low: nothing
-  changes until someone sets it. Outside `work_hours` (and while `notiflevel.Away` says so, for the availability
-  calendar) only Critical pushes. The inbox itself is never filtered.
-- Push (`internal/push`): each device is a phone (`ios`) or a desktop (`macos`) and gets only allowed items; chat
-  replies are unchanged. Desktop/web banners: the realtime relay adds `notify:false` to an `inbox:new` item below the
-  recipient's desktop level, and the client skips the banner (`handleInboxNew`); the item still arrives.
-- `GET /api/notification-preferences` lists the categories with their defaults; the settings page shows the two
-  minimums and a level per category. Lookup failures always push.
-
-Rebase check: `push.Store` has `NotificationPrefs`/`IssueLabels`; `registerListeners`'s `inbox:new` handler keeps the
-`inboxDesktopNotify` copy; `decodeNotificationPreferenceRequest` asks `notiflevel.ValidKey` first.
-
-- **Commit:** `feat(notifications): levels per category, with phone and desktop minimums (contango patch 39)`.
-- **Upstream status (v0.14.1):** upstream decides what reaches the **inbox**: every inbox write goes through
-  `inbox.Deliver`, which drops a type whose mute group (assignments, status changes (muted by default), comments,
-  mentions, reactions, updates, agent activity, new issues, `squad_handoffs`) the person muted, and narrows other
-  people's issues to key updates (`others_issues`). OS banners and pushes have one master switch
-  (`system_notifications`) plus `chat_replies`. Upstream has no levels, no per-surface minimum and no quiet hours.
-- **v0.14.1 port (how the two fit):** upstream's mutes are kept as they are and act first: a muted type never becomes
-  an inbox row, so it never pushes. Our levels only decide which delivered rows push to the phone and raise a
-  desktop/web banner; `system_notifications` muted still silences everything (the push dispatcher checks it, with
-  `chat_replies` for chat, before the level gate). Category keys live in their own namespace (`level_<category>`,
-  `push_min_mobile`, `push_min_desktop`), validated by `notiflevel.ValidKey` before upstream's `validNotifValue`.
-  Upstream's preference API answers with `inbox.WithDefaults` + `auto_archive_prompt`; `categories` is added next to
-  them. Writes now go through upstream's atomic PATCH (one key per change, `useUpdateNotificationLevel`, like work
-  hours); upstream's switch patch logic ignores these keys. PATCH cannot delete a key, so **"" means the default**
-  (`ValidKey` accepts it; the settings page stores "" when the default is picked). New upstream types are mapped:
-  `doc_comment` → comments, `doc_mentioned` → mentions, `blockers_done` → status changes, `issue_created` →
-  activity on cards you follow, `project_owner_joined` → priority and date changes, `app_action_result` → agent
-  finished, `app_tool_calls_quota_exceeded` → automation, `app_action_requested`/`app_action_reminder`/
-  `app_connect_requested` → questions and decisions (High: an agent is stopped until the person answers). A test
-  keeps every type in upstream's `inbox.Types()` mapped. The web banner check moved to upstream's
-  `systemNotificationSuppressedByFocus()` and then honours `notify: false`. Category names are translated in all 9
-  locales (`notifications.levels.categories`; a category from a newer server shows the server's English label).
-- **Touches:** ours: `server/internal/notiflevel/*`, `server/cmd/server/notify_levels{,_test}.go`,
-  `packages/core/notification-preferences/levels.ts`, `packages/views/settings/components/notification-levels-setting{,.test}.tsx`.
-  Upstream files: `server/cmd/server/{listeners,main}.go`, `server/internal/handler/notification_preference.go`,
-  `server/internal/push/{apns,dispatcher,dispatcher_test,store_db}.go`, `packages/core/{api/schemas.ts,
-  realtime/use-realtime-sync{,.test}.ts,types/*,package.json}`, `packages/views/settings/components/notifications-tab.tsx`,
-  `packages/views/locales/*/settings.json`.
-- **Drop when:** upstream has per-category push levels or quiet hours.
-
-### 40. Squad agents may manage a wakeup on their own card
-
-Owner 2026-11-11 (wakeups had to be disabled by hand): an agent's run acts for the
-human who started it, so a wakeup another principal registered (the bot, or a teammate acting for another human)
-could not be disabled by the squad working the card ("wakeup permission denied").
-
-- Disable, re-enable, replace (`PUT`) and instruction edits now also allow a trusted agent run when the agent
-  registered the wakeup (owns its `source_task_id` run), leads or belongs to the squad the issue is assigned to, or
-  acts for the issue's "Responsible human" (actor property matched by name, case-insensitive). On that issue only.
-- Unchanged: creator, owners/admins (the bot is an admin), plain members, system rules, delete and wake-now. Re-enable
-  and edit still check that the acting human may invoke the target agent; re-enable/replace still re-stamps
-  `created_by` to that human, as for an admin. The list's `can_manage` flag is not widened (UI only).
-
-Files: `server/internal/service/contango_wakeup_manage.go` (`mayManageWakeup`), `IssueWakeupService.ActingAgent`
-in `issue_wakeup.go`, handler `wakeupActingAgent`; test `handler/contango_wakeup_manage_test.go`.
-Rebase check: the three creator/admin checks in `issue_wakeup.go` (EditInstruction, save, Disable) call
-`mayManageWakeup`.
-
-- **Commit:** `feat(wakeups): squad agents may manage a wakeup on their own card (contango patch 40)`.
-- **Upstream status:** none as of v0.14.1.
-- **v0.14.1 port:** `ActingAgent` sits next to upstream's `blockersBackfilled` in `IssueWakeupService`; the three
-  `mayManageWakeup` call sites merged unchanged. Re-tested under upstream's task-run authority (MUL-10311: a task-token
-  run acts with the lowest role among the people behind it): new router-level test
-  `cmd/server/contango_wakeup_manage_routes_test.go` disables, through auth middleware, a rule an admin registered,
-  with the squad leader's run that a plain member triggered (200), the same run on another card (403) and an agent
-  outside the squad (403). The rule still keys on the run's agent and the issue, never on a role, so the capping does
-  not narrow it; the creator/admin branch uses the triggering human's role, as upstream's own check does.
-
-### 41. An agent's @all notifies nobody
-
-Owner 2026-11-11: an agent posted the same text on many cards, each starting with `[@all](mention://all/all)`,
-which notified every member once per card. Agents must never broadcast.
-
-- `notifyMentionedMembers` (comments and issue descriptions, created and edited) drops the `@all` fan-out when the
-  event's actor is not a member, and logs `dropping @all mention from non-member author`. The comment is kept; its
-  direct `@member` / `@squad` mentions still notify, and `@agent` mentions still wake agents (the trigger path in
-  `comment.go` is unchanged). Members keep `@all`.
-
-Files: `server/cmd/server/notification_listeners.go`; test `cmd/server/contango_agent_all_mention_test.go`.
-Drop when: upstream restricts `@all` to human authors.
-
-- **Commit:** `fix(notifications): an agent's @all notifies nobody (contango patch 41)`.
-- **Upstream status:** none as of v0.14.1: agents may still use `@all` (guests may not, MUL-9420).
-- **v0.14.1 port:** `notifyMentionedMembers` was restructured upstream (`reach()` with a `via` map, `mention_via`
-  details, rows through `inbox.Deliver`); the drop sits after the mention scan and before the `@all` expansion, so
-  direct `@member` mentions keep `mention_via: member`. The function gained an argument; the test calls follow it.
-  Doc comments (`doc_mentioned`) never expand `@all`, so nothing to add there.
-
