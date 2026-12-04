@@ -391,6 +391,10 @@ func (h *Handler) accountDeletionPersonalData(ctx context.Context, deletionID, u
 	if err := h.Queries.DeletePersonalDataByUser(ctx, userID); err != nil {
 		return err
 	}
+	// contango patch 1: the account's push devices go with it.
+	if err := h.Queries.DeletePushDevicesByUser(ctx, userID); err != nil {
+		return err
+	}
 
 	// A Qoder connection's journal holds remote sessions that must be
 	// cancelled before the row goes; the connection was stopped when the

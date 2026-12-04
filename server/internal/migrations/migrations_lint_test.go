@@ -9,6 +9,17 @@ import (
 	"testing"
 )
 
+// contangoMigrationStems are fork migrations numbered before upstream claimed
+// the same number. They are applied in production by stem, so they keep their
+// names (contango, docs/contango/PATCHES.md). Each patch adds its own stems
+// here when it brings the migration onto the branch.
+var contangoMigrationStems = map[string]bool{
+	// Patch 1 (push devices): upstream also uses 564-566.
+	"564_push_device":             true,
+	"565_push_device_token_index": true,
+	"566_push_device_user_index":  true,
+}
+
 func TestMigrationNumericPrefixesAreUnique(t *testing.T) {
 	files := migrationFilesForLint(t, "*.up.sql")
 
@@ -19,7 +30,7 @@ func TestMigrationNumericPrefixesAreUnique(t *testing.T) {
 	stemByNumber := make(map[int]string)
 	for _, file := range files {
 		stem, _, ok := splitMigrationFilename(filepath.Base(file))
-		if !ok {
+		if !ok || contangoMigrationStems[stem] {
 			continue
 		}
 		prefix, _, ok := strings.Cut(stem, "_")
