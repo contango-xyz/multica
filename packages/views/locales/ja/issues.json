@@ -2080,5 +2080,15 @@
     "only_critical": "クリティカルパスのみ",
     "empty": "未完了の課題間に依存関係はまだありません。",
     "critical_other": "{{count}} 件が待機中"
+  },
+  "id_jump": {
+    "placeholder": "ID へ移動...",
+    "go_to": "{{identifier}} へ移動",
+    "open": "開く",
+    "looking_up": "{{identifier}} を検索中...",
+    "missing": "{{identifier}} はこのワークスペースに存在しません",
+    "failed": "{{identifier}} を検索できませんでした",
+    "hint": "{{example}} のようなタスク ID を入力",
+    "group": "タスクへ移動"
   }
 }

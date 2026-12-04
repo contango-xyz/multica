@@ -333,5 +333,11 @@
     "open_file": "開啟 {{name}}",
     "remove_file": "移除 {{name}}"
   },
-  "jump_new_other": "{{count}} 則新訊息"
+  "jump_new_other": "{{count}} 則新訊息",
+  "id_jump": {
+    "group": "跳轉到任務",
+    "looking_up": "正在查找 {{identifier}}...",
+    "missing": "此工作區中不存在 {{identifier}}",
+    "failed": "無法查找 {{identifier}}"
+  }
 }

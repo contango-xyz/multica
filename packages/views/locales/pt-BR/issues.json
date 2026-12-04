@@ -2175,5 +2175,15 @@
     "empty": "Ainda não há dependências entre tarefas abertas.",
     "critical_one": "{{count}} cartão aguarda esta",
     "critical_other": "{{count}} cartões aguardam esta"
+  },
+  "id_jump": {
+    "placeholder": "Ir para ID...",
+    "go_to": "Ir para {{identifier}}",
+    "open": "Abrir",
+    "looking_up": "Procurando {{identifier}}...",
+    "missing": "{{identifier}} não existe neste espaço de trabalho",
+    "failed": "Não foi possível procurar {{identifier}}",
+    "hint": "Digite um ID de tarefa, como {{example}}",
+    "group": "Ir para a tarefa"
   }
 }

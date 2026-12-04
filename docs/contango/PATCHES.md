@@ -1213,30 +1213,38 @@ Rebase check: `computeCommentAgentTriggers` member path, `comment_row.go` copies
 
 ### 50. Find an issue by id on the Issues screen, the ⌘K palette and iOS search
 
-Owner 2026-11-16: the Issues screen needs a way to find an issue by id. Before: board/list/swimlane had no search
-box at all; the table's box matched `CTG-2850`/`2850` only inside the view's filters (a done card under a "not done"
-filter stayed hidden) and treated `ctg 2850`/`#2850` as title words; the palette and iOS search found ids only through
-the full-text search (slow once closed cards are included) and missed `ctg 2850`; an unknown id just showed "No results".
+- **What:** owner 2026-11-16: the Issues screen needs a way to find an issue by id. Before: board/list/swimlane had no search
+  box at all; the table's box matched `CTG-2850`/`2850` only inside the view's filters (a done card under a "not done"
+  filter stayed hidden) and treated `ctg 2850`/`#2850` as title words; the palette and iOS search found ids only through
+  the full-text search (slow once closed cards are included) and missed `ctg 2850`; an unknown id just showed "No results".
+  - `parseIssueRef(text, prefix)` (core `issues/issue-ref.ts`): `CTG-2850`, `ctg-2850`, `ctg 2850`, `CTG2850`, `#2850`,
+    `2850` and pasted issue links → `CTG-2850`; other prefixes, out-of-int4 numbers and words → null.
+  - The lookup is the autolink's exact `GET /api/issues/{identifier}` (`issueIdentifierOptions`, unique
+    `(workspace_id, number)` index), never `/api/issues/search`: instant, any status. No server change.
+  - Issues screen: a "Go to ID…" box in the view header (board/list/swimlane/gantt; never filters) and the table's own
+    search box show a pinned row under the box: the issue (status icon, id, title, "Open ↵"), "Looking up…", or
+    "CTG-2850 doesn't exist in this workspace". Enter opens it (Cmd/Ctrl+Enter or Cmd-click: new desktop tab).
+  - ⌘K palette: a first "Go to issue" group with the same row (cmdk value `goto:<id>`, selectable while loading so
+    Enter opens it at once); the issue is dropped from the full-text groups below. Works in `#` issue scope too.
+  - iOS search: same pinned row first (`issueByIdentifierOptions`, key `issues/<ws>/identifier/<id>`), return key opens.
 
-- `parseIssueRef(text, prefix)` (core `issues/issue-ref.ts`): `CTG-2850`, `ctg-2850`, `ctg 2850`, `CTG2850`, `#2850`,
-  `2850` and pasted issue links → `CTG-2850`; other prefixes, out-of-int4 numbers and words → null.
-- The lookup is the autolink's exact `GET /api/issues/{identifier}` (`issueIdentifierOptions`, unique
-  `(workspace_id, number)` index), never `/api/issues/search`: instant, any status. No server change.
-- Issues screen: a "Go to ID…" box in the view header (board/list/swimlane/gantt; never filters) and the table's own
-  search box show a pinned row under the box: the issue (status icon, id, title, "Open ↵"), "Looking up…", or
-  "CTG-2850 doesn't exist in this workspace". Enter opens it (Cmd/Ctrl+Enter or Cmd-click: new desktop tab).
-- ⌘K palette: a first "Go to issue" group with the same row (cmdk value `goto:<id>`, selectable while loading so
-  Enter opens it at once); the issue is dropped from the full-text groups below. Works in `#` issue scope too.
-- iOS search: same pinned row first (`issueByIdentifierOptions`, key `issues/<ws>/identifier/<id>`), return key opens.
-
-Files: `packages/core/issues/issue-ref{,.test}.ts` (+ `package.json` export),
-`packages/views/issues/hooks/use-issue-ref-lookup.ts`, `packages/views/issues/components/issue-ref-jump{,.test}.tsx`,
-`packages/views/issues/components/table-view.tsx`, `packages/views/issue-views/view-header.tsx`,
-`packages/views/search/root-view.tsx`, `packages/views/search/search-command.test.tsx`, locales `issues.json`
-(`id_jump`, web 7 + mobile 3), `apps/mobile/app/(app)/[workspace]/search.tsx`, `apps/mobile/lib/search-rows{,.test}.ts`,
-`apps/mobile/data/queries/{issues,issue-keys}.ts`.
-Rebase check: `TableIssueSearch` placement in `table-view.tsx`, `IssueViewHeader` right-hand cluster, palette
-`RootView` group order. Drop when: upstream ships go-to-by-id in issue search.
+- **Commit:** `feat(issues): find an issue by id on the Issues screen, the palette and iOS search (contango patch 50)`.
+- **Touches:** `packages/core/issues/issue-ref{,.test}.ts` (+ `package.json` export),
+  `packages/views/issues/hooks/use-issue-ref-lookup.ts`, `packages/views/issues/components/issue-ref-jump{,.test}.tsx`,
+  `packages/views/issues/components/table-view.tsx`, `packages/views/issue-views/view-header.tsx`,
+  `packages/views/search/root-view.tsx`, `packages/views/search/search-command.test.tsx`, locales `issues.json`
+  (`id_jump`, web 7 + mobile 3), `apps/mobile/app/(app)/[workspace]/search.tsx`, `apps/mobile/lib/search-rows{,.test}.ts`,
+  `apps/mobile/data/queries/{issues,issue-keys}.ts`.
+- **Upstream status (v0.14.1):** upstream #12063 (`49a5cf2d7`, MUL-10620) answers a *full* identifier in
+  `GET /api/issues/search` from an indexed point lookup (no comment scan) and ranks it first, which fixes the slow
+  palette search for `CTG-2850`. Still ours: the "Go to issue" row and its "doesn't exist" state, the Issues-screen
+  box, the loose forms (`ctg 2850`, `#2850`, `CTG2850`, `2850`, pasted links) and iOS. Our row reads the exact
+  `GET /api/issues/{identifier}`, as before.
+- **v0.14.1 port:** palette merged against upstream's `BestMatchGroups` (best matches are people, agents, squads and
+  projects, never issues, so the pinned row does not repeat one) and its guest gate; the found issue is still taken
+  out of the full-text groups. Navigation goes through `issueRouteRef` (upstream's branded issue route segment).
+  Ellipses are ASCII (`...`), per upstream's copy-hygiene test. pt-BR and ru strings added.
+- **Drop when:** upstream ships go-to-by-id in issue search.
 
 ### 51. Inbox signal bodies render as Markdown (issue chips); MVP holds on the Squad tab
 

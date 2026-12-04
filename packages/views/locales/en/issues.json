@@ -2175,5 +2175,15 @@
     "empty": "No dependencies between open issues yet.",
     "critical_one": "{{count}} card waits on this",
     "critical_other": "{{count}} cards wait on this"
+  },
+  "id_jump": {
+    "placeholder": "Go to ID...",
+    "go_to": "Go to {{identifier}}",
+    "open": "Open",
+    "looking_up": "Looking up {{identifier}}...",
+    "missing": "{{identifier}} doesn't exist in this workspace",
+    "failed": "Couldn't look up {{identifier}}",
+    "hint": "Type an issue ID, like {{example}}",
+    "group": "Go to issue"
   }
 }

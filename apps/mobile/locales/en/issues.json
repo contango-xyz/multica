@@ -340,5 +340,11 @@
     "retry_upload": "Retry upload of {{name}}",
     "open_file": "Open {{name}}",
     "remove_file": "Remove {{name}}"
+  },
+  "id_jump": {
+    "group": "Go to issue",
+    "looking_up": "Looking up {{identifier}}...",
+    "missing": "{{identifier}} doesn't exist in this workspace",
+    "failed": "Couldn't look up {{identifier}}"
   }
 }

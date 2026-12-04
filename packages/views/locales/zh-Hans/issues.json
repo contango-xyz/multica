@@ -2080,5 +2080,15 @@
     "only_critical": "仅关键路径",
     "empty": "未完成的事项之间还没有依赖关系。",
     "critical_other": "{{count}} 个事项在等待"
+  },
+  "id_jump": {
+    "placeholder": "按编号跳转...",
+    "go_to": "跳转到 {{identifier}}",
+    "open": "打开",
+    "looking_up": "正在查找 {{identifier}}...",
+    "missing": "此工作区中不存在 {{identifier}}",
+    "failed": "无法查找 {{identifier}}",
+    "hint": "输入任务编号，例如 {{example}}",
+    "group": "跳转到任务"
   }
 }
