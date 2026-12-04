@@ -1248,29 +1248,35 @@ Rebase check: `computeCommentAgentTriggers` member path, `comment_row.go` copies
 
 ### 51. Inbox signal bodies render as Markdown (issue chips); MVP holds on the Squad tab
 
-Owner 2026-11-17 (approved): the Today roll-ups (the feeders' MVP digest) should list every card as Multica's
-issue chip, showing its current status, instead of a capped plain-text list; and the MVP driver's "who is blocking
-what" card belongs on the Squad tab.
+- **What:** owner 2026-11-17 (approved): the Today roll-ups (the feeders' MVP digest) should list every card as Multica's
+  issue chip, showing its current status, instead of a capped plain-text list; and the MVP driver's "who is blocking
+  what" card belongs on the Squad tab.
+  - Server: `signalBodyMaxLen` 600 → 8000 runes (`inbox_signal.go`; error text and validation test, plus an 8000-rune
+    multi-byte body that is stored whole).
+  - Web: a signal's body renders through `RichContent` (`SignalBody`, compact density) in Today's notices, the Decisions
+    brief's body fallback, the open card's signal brief and the card-less detail (signals only; other card-less
+    types keep plain text). `[CTG-N](mention://issue/<uuid>)` is the issue chip (status icon, id, title; hover card);
+    plain-text bodies keep their line breaks (remark-breaks).
+  - iOS: the notice banner and the signal detail sheet render the body with `@/lib/markdown` (mention links open the
+    issue; mobile shows them as links, not status chips: no chip renderer in the native Markdown).
+  - Squad tab: the feeder's snapshot may carry `mvp_holds` `[{user_id, name, asks, mvp, oldest_h}]` (the ops
+    feeder, from the MVP driver's facts); `squadLoadRows` joins it to the inbox load by user id. Web: two
+    columns, Holds MVP and Oldest wait (most MVP first, then open asks); iOS: a second line per person. Optional field:
+    an older feeder or a bad value shows "—". No server change (the snapshot is opaque JSON).
 
-- Server: `signalBodyMaxLen` 600 → 8000 runes (`inbox_signal.go`; error text and validation test, plus an 8000-rune
-  multi-byte body that is stored whole).
-- Web: a signal's body renders through `RichContent` (`SignalBody`, compact density) in Today's notices, the Decisions
-  brief's body fallback, the sections view's signal brief and Classic's card-less detail (signals only; other card-less
-  types keep plain text). `[CTG-N](mention://issue/<uuid>)` is the issue chip (status icon, id, title; hover card);
-  plain-text bodies keep their line breaks (remark-breaks).
-- iOS: the notice banner and the signal detail sheet render the body with `@/lib/markdown` (mention links open the
-  issue; mobile shows them as links, not status chips: no chip renderer in the native Markdown).
-- Squad tab: the feeder's snapshot may carry `mvp_holds` `[{user_id, name, asks, mvp, oldest_h}]` (the ops
-  feeder, from the MVP driver's facts); `squadLoadRows` joins it to the inbox load by user id. Web: two
-  columns, Holds MVP and Oldest wait (most MVP first, then open asks); iOS: a second line per person. Optional field:
-  an older feeder or a bad value shows "—". No server change (the snapshot is opaque JSON).
-
-Files: `server/internal/handler/inbox_signal{,_test}.go`, `packages/views/inbox/components/signal-body{,.test}.tsx`,
-`smart-tabs{,.test}.tsx`, `smart-inbox{,.test}.tsx`, `inbox-page.tsx`, `packages/core/inbox/squad{,.test}.ts`, locales
-`inbox.json` (`col_holds_mvp`, `col_oldest_wait`, `mvp_note`: web 7; `load_mvp`: mobile 3),
-`apps/mobile/components/inbox/{inbox-tabs,signal-detail}.tsx`, `inbox-tabs-archive.test.ts`, `docs/contango/SMART-INBOX.md`.
-Rebase check: none beyond patches 14/43/45 (signal API, tabs, iOS tabs). Drop when: fold into patch 14 (body limit and
-renderer) and 43/45 (Squad columns).
+- **Commit:** `feat(inbox): signal bodies render as Markdown with issue chips; MVP holds on the Squad tab (contango patch 51)`.
+- **Touches:** `server/internal/handler/inbox_signal{,_test}.go`, `packages/views/inbox/components/signal-body{,.test}.tsx`,
+  `smart-tabs{,.test}.tsx`, `smart-inbox.tsx`, `inbox-page.tsx`, `packages/core/inbox/squad{,.test}.ts`, locales
+  `inbox.json` (`col_holds_mvp`, `col_oldest_wait`, `mvp_note`: web 7; `load_mvp`: mobile 3),
+  `apps/mobile/components/inbox/{inbox-tabs,signal-detail}.tsx`, `inbox-tabs-archive.test.ts`, `docs/contango/SMART-INBOX.md`.
+- **Upstream status:** none as of v0.14.1 (the signal API and the tabs are ours). Upstream rewrote `rich-content.tsx`
+  (issue mentions now render as `IssueMentionCard`), which `SignalBody` uses unchanged.
+- **v0.14.1 port:** the 8000-rune body limit and the opaque `PUT /api/inbox/squad` snapshot (`mvp_holds`) are kept
+  as is (ops tooling depends on both). A test pins the body cap at or below upstream's comment cap
+  (`fieldlimit.CommentContentMaxChars`, 65,536 characters): the body renders like a comment. The signal-body test
+  stubs upstream's `IssueMentionCard` (was `IssueChip`). The sections view's own Smart page and its test are gone
+  since patch 14's port; the brief there is `SignalBrief`. pt-BR and ru strings added.
+- **Drop when:** fold into patch 14 (body limit and renderer) and 43/45 (Squad columns).
 
 ## Dropped at v0.14.1
 
