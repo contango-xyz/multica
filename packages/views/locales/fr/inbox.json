@@ -322,6 +322,7 @@
       "cancel": "Annuler",
       "posted": "« {{content}} » publié",
       "failed": "Impossible de publier la réponse"
-    }
+    },
+    "resize_brief": "Redimensionner le panneau de résumé"
   }
 }

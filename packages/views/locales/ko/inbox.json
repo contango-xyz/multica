@@ -307,6 +307,7 @@
       "cancel": "취소",
       "posted": "“{{content}}” 게시됨",
       "failed": "답글을 게시하지 못했습니다"
-    }
+    },
+    "resize_brief": "요약 패널 크기 조정"
   }
 }

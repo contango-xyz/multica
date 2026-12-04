@@ -883,7 +883,18 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
 ### 31. Drag to resize the inbox signal brief
 
 - **What:** the summary panel above the issue in the inbox (`ResizableSignalBrief`) gets a drag handle on its lower edge. Untouched, it keeps the automatic height (content, up to 40%). A drag pins a height, saved per browser in `multica_inbox_signal_brief_height`, between 56px and 80% of the space. Double-click returns to automatic; arrow keys resize.
-- **Upstream conflict risk:** the `detailContent` block in `packages/views/inbox/components/inbox-page.tsx`, plus one `smart.resize_brief` key in each `locales/*/inbox.json`.
+- **Commit:** `feat(inbox): drag to resize the signal brief (contango patch 31)`.
+- **Touches:** ours: `packages/views/inbox/components/resizable-signal-brief{,.test}.tsx`,
+  `packages/views/inbox/components/smart-inbox.tsx` (`SignalBriefs` lost its own frame). Upstream files:
+  `packages/views/inbox/components/inbox-page.tsx` (`detailWithBriefs`), `packages/views/locales/*/inbox.json`
+  (`smart.resize_brief`).
+- **Upstream status:** none as of v0.14.1. Upstream's inbox has no brief (ours, patch 14) and no vertical split
+  in its detail pane; its `resizable.tsx` primitive is percentage panels, which can't keep the brief's
+  content-sized automatic height, so the patch stays.
+- **v0.14.1 port:** wraps patch 14's `SignalBriefs` (every live signal of the open card) instead of the old single
+  brief; the frame (padding, scroll, the 40% cap) moved from `SignalBriefs` into `ResizableSignalBrief`. pt-BR and ru
+  strings added.
+- **Drop when:** upstream's inbox detail gets a resizable header area we can put the briefs in.
 
 ### 32. A read mention stops counting as "needs my action"
 

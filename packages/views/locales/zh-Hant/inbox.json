@@ -307,6 +307,7 @@
       "cancel": "取消",
       "posted": "已發布「{{content}}」",
       "failed": "無法發布回覆"
-    }
+    },
+    "resize_brief": "調整摘要面板大小"
   }
 }
