@@ -806,6 +806,7 @@ func (h *Handler) SetIssueProperty(w http.ResponseWriter, r *http.Request) {
 			WorkspaceID: issue.WorkspaceID,
 			Key:         uuidToString(def.ID),
 			Value:       value,
+			Passive:     h.isPassiveProperty(def.Name),
 		})
 		if err != nil {
 			if isCheckViolation(err) {
@@ -835,7 +836,7 @@ func (h *Handler) SetIssueProperty(w http.ResponseWriter, r *http.Request) {
 		"properties":     properties,
 		"issue_revision": updated.Revision,
 	})
-	if updated.Revision != issue.Revision {
+	if updated.Revision != issue.Revision && !h.isPassiveProperty(writtenDef.Name) {
 		h.recordIssueActivity(r.Context(), updated.WorkspaceID, updated.ID, actorType, actorID, "property_changed",
 			propertyActivityDetails(writtenDef, "set", writtenValue))
 	}
@@ -878,6 +879,7 @@ func (h *Handler) DeleteIssueProperty(w http.ResponseWriter, r *http.Request) {
 			ID:          issue.ID,
 			WorkspaceID: issue.WorkspaceID,
 			Key:         uuidToString(propertyID),
+			Passive:     h.isPassiveProperty(def.Name),
 		})
 	})
 	if err != nil {
@@ -894,7 +896,7 @@ func (h *Handler) DeleteIssueProperty(w http.ResponseWriter, r *http.Request) {
 		"properties":     properties,
 		"issue_revision": updated.Revision,
 	})
-	if updated.Revision != issue.Revision {
+	if updated.Revision != issue.Revision && !h.isPassiveProperty(def.Name) {
 		h.recordIssueActivity(r.Context(), updated.WorkspaceID, updated.ID, actorType, actorID, "property_changed",
 			propertyActivityDetails(def, "cleared", nil))
 	}

@@ -650,18 +650,25 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   so `multica issue property set|unset` and the web) leaves `issue.updated_at` and
   `issue.last_activity_at` as they were. The value is still stored, `revision` still bumps and
   `issue.properties_changed` is still published, so boards show it live. Non-passive properties bump
-  as before; every API path writes one property per call, so there is no mixed single write (issue
-  create sets properties on a new row; issue update takes none). Property writes write no
+  as before; the single-property API writes one property per call; a bulk edit writes each property with its own
+  flag (issue create sets properties on a new row; issue update takes none). Property writes write no
   activity-log entry either way. Empty env = upstream behaviour. Why: an ops job writes a "Waiting on" text
   property on in-flight cards each minute it changes, and stall checks and settle timers read those
   two columns (owner 2026-11-07). Not covered: an agent's `issue.properties_changed` event wakeup
   subscription (migration 520 trigger) still fires on a passive change.
+- **Commit:** `feat(server): passive issue properties never bump issue activity (contango patch 23)`.
 - **Touches:** ours: `server/internal/handler/passive_property{,_test}.go`. Upstream files:
   `server/pkg/db/queries/issue_property.sql` (`passive` arg on `SetIssuePropertyValue` and
-  `DeleteIssuePropertyValue`; + generated), `server/internal/handler/property.go` (passes it from the
-  definition name), `server/internal/handler/handler.go` (`PassiveProperties` field, read at start).
+  `DeleteIssuePropertyValue`; + generated), `server/internal/handler/property.go` and
+  `server/internal/handler/issue_batch.go` (pass it from the definition name),
+  `server/internal/handler/handler.go` (`PassiveProperties` field, read at start).
 - **Migrations:** none.
-- **Upstream status:** none.
+- **Upstream status:** none as of v0.14.1.
+- **v0.14.1 port:** upstream's bulk edit (`server/internal/handler/issue_batch.go`, `POST
+  /api/issues/batch-update`) also writes property values; its plan now carries each property's
+  passive flag into `SetIssuePropertyValue` / `DeleteIssuePropertyValue`, so a batch edit of "Waiting
+  on" leaves the activity columns alone too (`TestPassivePropertyBatchEditDoesNotBumpActivity`). A
+  batch that also changes issue fields still bumps through those fields. Generated code regenerated.
 - **Drop when:** upstream lets a property opt out of issue activity.
 
 ### 25. "Waiting on" line in the agent activity indicator
