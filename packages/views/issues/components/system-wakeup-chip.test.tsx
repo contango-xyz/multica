@@ -17,8 +17,10 @@ vi.mock("../../navigation", () => ({
     </a>
   ),
 }));
-vi.mock("@multica/core/paths", () => ({
-  useWorkspacePaths: () => ({ autopilots: () => "/acme/autopilots" }),
+vi.mock("@multica/core/paths", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@multica/core/paths")>()),
+  useWorkspacePaths: () => ({ autopilots: () => "/acme/autopilots", issueDetail: (id: string) => `/acme/issues/${id}` }),
+  useCurrentWorkspace: () => ({ id: "ws", issue_prefix: "MUL" }),
 }));
 vi.mock("@multica/core/issues", () => ({
   issueSystemWakeupsOptions: () => ({ queryKey: ["system"] }),

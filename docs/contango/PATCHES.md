@@ -745,18 +745,25 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   list rows are links themselves, so the key inside the wake label and the "Waiting on" line is the same span-as-link
   `IssueDuplicateOfMarker` uses: no nested anchor, it stops the row's click and drag, and honours cmd/middle click
   through `useIntentNavigate`. The hover cards list the same keys as real `AppLink`s; a "Waiting on" line with keys
-  now has a hover card (same delays) in place of its `title`, because the label truncates and can cut a key off. The
-  detail header chip's label is a direct link, with its icon and count still opening the Wakeups section. In the
-  Wakeups section the row's chain icon is the link and the rule's popover names the key; a system rule's popover links
-  its waiting keys. A wakeup links by `condition.issue_id`; free text links by key, only for the workspace's own prefix
-  (`/issues/CTG-123` resolves on the route and API). Inbox rows (`hoverCard={false}`) stay plain.
+  now has a hover card (same delays) in place of its `title`, because the label truncates and can cut a key off. In
+  the Wakeups section the row's chain icon is the link and the rule's popover names the key; a sub-issue system rule's
+  chip popover links its waiting keys. Links use the issue key (`issueRouteRef`), the condition's `issue_id` only when
+  the key is unknown; free text links by key, only for the workspace's own prefix. Inbox rows (`hoverCard={false}`)
+  stay plain.
+- **Commit:** `feat(views): link to the issue a wakeup is waiting on (contango patch 28)`.
 - **Touches:** ours: `packages/views/issues/components/wait-issue-links{,.test}.tsx`,
   `packages/views/issues/components/issue-waiting-on{,.test}.tsx`. Upstream files:
   `packages/views/issues/components/issue-agent-activity-indicator.tsx`,
-  `packages/views/issues/components/issue-wakeup-header-chip.tsx`, `packages/views/issues/components/wakeups-section.tsx`,
-  `packages/views/issues/components/system-wakeup-row.tsx`.
+  `packages/views/issues/components/wakeups-section.tsx`, `packages/views/issues/components/system-wakeup-chip{,.test}.tsx`
+  (test mock gains `useCurrentWorkspace`).
 - **Migrations:** none.
-- **Upstream status:** none.
+- **Upstream status:** none as of v0.14.1 (system rule popovers still print waiting keys as plain text).
+- **v0.14.1 port:** upstream deleted the detail header chip (`issue-wakeup-header-chip.tsx`, sidebar slimmed into
+  floating cards), so its "label is a direct link" part is gone with it; the Wakeups section, activity indicator and
+  "Waiting on" line keep their links. Upstream rewrote `system-wakeup-row.tsx` into the sub-issue heading's
+  `system-wakeup-chip.tsx`; its popover's "waiting on" keys are links there. The Wakeups row is no longer a grid with
+  a control column, so the icon link is positioned absolutely over the row's icon. `IssueRef` takes an
+  `IssueRouteRef` (upstream's branded route segment) instead of a raw id.
 - **Drop when:** upstream links waited-on issues itself.
 
 ### 29. Per-run seat and effort overrides
