@@ -17,10 +17,12 @@ import { isInboxItemSnoozed } from "@multica/core/inbox/snooze";
 import { buildSmartSections, type SmartSection } from "@multica/core/inbox/smart";
 import { buildSmartRows, type SmartRows } from "@multica/core/inbox/smart-fold";
 import { filterSmartSections, useSmartInboxFilters } from "@multica/core/inbox/smart-filter-store";
+import { buildInboxTabs, tabLists, type InboxTab, type InboxTabsModel } from "@multica/core/inbox/smart-tabs";
+import { useSmartInboxViewStore } from "@multica/core/inbox/smart-view-store";
 import type { AgentTask, InboxItem } from "@multica/core/types";
 import { deriveIssueSurfaceActivity } from "../../issues/surface/activity";
 import { useKeptOpenInboxRow } from "./use-kept-open-inbox-row";
-import { useSmartInboxOn } from "./use-smart-inbox";
+import { useInboxTabsOn, useSmartInboxOn } from "./use-smart-inbox";
 
 /** The Work panel's Inbox section, and the issue header that works through it. */
 export const INBOX_SECTION_LIST = "section";
@@ -55,6 +57,11 @@ export interface SmartInboxView {
   sections: SmartSection[];
   /** Every active card in sections, whatever the filters hide: the dashboard's. */
   allSections: SmartSection[];
+  /**
+   * Inbox tabs (contango patch 43), when on: the listed rows as tabs, and the
+   * open tab, whose rows are the ones listed.
+   */
+  tabs: { model: InboxTabsModel; tab: InboxTab } | null;
 }
 
 /** Re-rank once a minute so waiting entries climb while the list is open. */
@@ -115,22 +122,24 @@ export function useFilteredInboxRows(wsId: string, openKey: string | null, enabl
   // card in ranked sections, the order every Inbox surface then walks.
   const smartOn = useSmartInboxOn();
   const smartFilters = useSmartInboxFilters(wsId);
+  const tabsOn = useInboxTabsOn();
+  const tab = useSmartInboxViewStore((s) => s.tab);
   const now = useRankNow(smartOn && enabled);
   const smart = useMemo((): SmartInboxView | null => {
     if (!smartOn) return null;
     const rows = buildSmartRows(notifications.filter((item) => !isInboxItemSnoozed(item, now)));
     const passing = new Set(filtered.map(inboxRowKey));
-    const sections = filterSmartSections(
-      buildSmartSections(rows.items.filter((row) => passing.has(inboxRowKey(row))), now),
-      smartFilters,
-      openKey,
-    );
-    return { rows, sections, allSections: buildSmartSections(rows.items, now) };
-  }, [smartOn, notifications, filtered, smartFilters, now, openKey]);
-  const listed = useMemo(
-    () => (smart ? smart.sections.flatMap((section) => section.entries.map((entry) => entry.item)) : filtered),
-    [smart, filtered],
-  );
+    const listedRows = rows.items.filter((row) => passing.has(inboxRowKey(row)));
+    // The tabs are their own grouping, so Smart's group filter is for sections only.
+    const sections = tabsOn ? [] : filterSmartSections(buildSmartSections(listedRows, now), smartFilters, openKey);
+    const tabs = tabsOn ? { model: buildInboxTabs(listedRows, now), tab } : null;
+    return { rows, sections, allSections: buildSmartSections(rows.items, now), tabs };
+  }, [smartOn, tabsOn, tab, notifications, filtered, smartFilters, now, openKey]);
+  const listed = useMemo(() => {
+    if (!smart) return filtered;
+    if (smart.tabs) return tabLists(smart.tabs.model, smart.tabs.tab).flatMap((list) => list.rows.map((e) => e.item));
+    return smart.sections.flatMap((section) => section.entries.map((entry) => entry.item));
+  }, [smart, filtered]);
   const { rows, kept } = useKeptOpenInboxRow(
     wsId,
     INBOX_SECTION_LIST,

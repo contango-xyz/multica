@@ -135,12 +135,18 @@ import { useLimitRecoveryPrompt } from "../../modals/use-limit-recovery-prompt";
 import { rankInput, rankReason, signalDetails, type SmartEntry } from "@multica/core/inbox/smart";
 import { smartRowSignals } from "@multica/core/inbox/smart-fold";
 import { useArchiveInbox } from "@multica/core/inbox/mutations";
-import { SignalBriefs, SmartFilterMenu, SmartInboxToggle, useReasonText } from "./smart-inbox";
+import { InboxTabsToggle, SignalBriefs, SmartFilterMenu, SmartInboxToggle, useReasonText } from "./smart-inbox";
+import { InboxTabsView } from "./smart-tabs";
 import { ResizableSignalBrief } from "./resizable-signal-brief";
 import { markReadInBatches } from "./mark-read-batches";
 import { SmartInboxList } from "./smart-inbox-list";
 import { SmartDashboard } from "./smart-dashboard";
-import { useSmartInboxAvailable, useSmartInboxOn, useSmartInboxUrlChoice } from "./use-smart-inbox";
+import {
+  useInboxTabsAvailable,
+  useSmartInboxAvailable,
+  useSmartInboxOn,
+  useSmartInboxUrlChoice,
+} from "./use-smart-inbox";
 
 
 /** The phone's Inbox list, apart from the Work panel section's. */
@@ -188,7 +194,9 @@ export function InboxPage() {
   // tab. The Work panel lists it on desktop; a phone lists it here.
   useSmartInboxUrlChoice();
   const smartAvailable = useSmartInboxAvailable();
-  const smartList = useSmartInboxOn() && tab === "inbox";
+  const smartOn = useSmartInboxOn();
+  const tabsAvailable = useInboxTabsAvailable();
+  const smartList = smartOn && tab === "inbox";
   const compactSmart = isCompact && smartList;
   // The Snoozed tab lists issues, not notifications: what it opens is the
   // issue, with the bar that says when it comes back.
@@ -955,8 +963,9 @@ export function InboxPage() {
       }
       leading={<CollapsedNavTrigger />}
     >
-      {smartList && <SmartFilterMenu wsId={wsId} />}
+      {smartList && !smart?.tabs && <SmartFilterMenu wsId={wsId} />}
       {smartAvailable && tab === "inbox" && <SmartInboxToggle />}
+      {smartList && tabsAvailable && <InboxTabsToggle />}
       {!isSnoozedView && (
         <InboxFilterMenu
           wsId={wsId}
@@ -1017,6 +1026,27 @@ export function InboxPage() {
     />
   );
 
+  const deleteDialog = activeDeleteTarget && (
+    <InboxDeleteDialog
+      key={activeDeleteTarget.id}
+      open={deleteTarget !== null}
+      item={activeDeleteTarget}
+      view={view}
+      onClose={() => setDeleteTarget(null)}
+      onOpenChangeComplete={(nextOpen) => {
+        if (!nextOpen) {
+          setRetainedDeleteTarget((prev) =>
+            prev?.id === activeDeleteTarget.id ? null : prev,
+          );
+        }
+      }}
+      onDeleted={(id) => {
+        advanceSelectionPast(id, listedItems);
+        toast.success(t(($) => $.toasts.deleted));
+      }}
+    />
+  );
+
   const list = isSnoozedView ? (
     snoozed.load === "failed" ? (
       <div className="flex-1 min-h-0 overflow-y-auto">
@@ -1055,7 +1085,17 @@ export function InboxPage() {
         canUnsubscribe: unsubscribable,
       }}
     >
-      {compactSmart && smart ? (
+      {compactSmart && smart?.tabs ? (
+        <InboxTabsView
+          wsId={wsId}
+          model={smart.tabs.model}
+          selectedKey={selectedKey}
+          onSelect={handleSelect}
+          onArchive={handleArchive}
+          onArchiveEntries={handleArchiveSection}
+          onMarkEntriesRead={handleMarkSectionRead}
+        />
+      ) : compactSmart && smart ? (
         <>
           {smart.allSections.length > 0 && (
             <SmartDashboard wsId={wsId} sections={smart.allSections} onSelect={handleSelect} compact />
@@ -1098,26 +1138,7 @@ export function InboxPage() {
         }
       />
       )}
-      {activeDeleteTarget && (
-        <InboxDeleteDialog
-          key={activeDeleteTarget.id}
-          open={deleteTarget !== null}
-          item={activeDeleteTarget}
-          view={view}
-          onClose={() => setDeleteTarget(null)}
-          onOpenChangeComplete={(nextOpen) => {
-            if (!nextOpen) {
-              setRetainedDeleteTarget((prev) =>
-                prev?.id === activeDeleteTarget.id ? null : prev,
-              );
-            }
-          }}
-          onDeleted={(id) => {
-            advanceSelectionPast(id, listedItems);
-            toast.success(t(($) => $.toasts.deleted));
-          }}
-        />
-      )}
+      {deleteDialog}
     </InboxContextMenuProvider>
   );
 
@@ -1535,13 +1556,38 @@ export function InboxPage() {
         <h1 className="text-body font-semibold">{tabLabel}</h1>
       </PageHeader>
       {/* contango smart inbox: with nothing open, the Inbox page is Smart's
-          dashboard (do this first, counters, squad health). */}
-      {smart && smart.allSections.length > 0 && (
+          dashboard (do this first, counters, squad health), or with the tabs
+          on (patch 43) the open tab in full. */}
+      {smart && !smart.tabs && smart.allSections.length > 0 && (
         <SmartDashboard wsId={wsId} sections={smart.allSections} onSelect={handleSelect} />
       )}
       {liveFailed ? (
         <div className="flex min-h-0 flex-1 flex-col justify-center">{liveLoadFailed}</div>
       ) : (
+        smart?.tabs ? (
+          <InboxContextMenuProvider
+            view="inbox"
+            actions={{
+              onMarkRead: handleMarkRead,
+              onMarkUnread: handleMarkUnread,
+              onAction: handleArchive,
+              onDelete: (id) => setDeleteTarget(selectionItems.find((item) => item.id === id) ?? null),
+              onUnsubscribeArchive: handleUnsubscribeArchive,
+              canUnsubscribe: unsubscribable,
+            }}
+          >
+            <InboxTabsView
+              wsId={wsId}
+              model={smart.tabs.model}
+              selectedKey={selectedKey}
+              onSelect={handleSelect}
+              onArchive={handleArchive}
+              onArchiveEntries={handleArchiveSection}
+              onMarkEntriesRead={handleMarkSectionRead}
+            />
+            {deleteDialog}
+          </InboxContextMenuProvider>
+        ) : (
         <InboxEmptyState
           wsId={wsId}
           tab={tab}
@@ -1552,6 +1598,7 @@ export function InboxPage() {
           isCompact={isCompact}
           onClearFiltersAndContinue={handleClearFiltersAndContinue}
         />
+        )
       )}
     </>
   );

@@ -3001,7 +3001,12 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 					r.Use(middleware.RequireWorkspaceRole(queries, "owner", "admin"))
 					r.Post("/signals", h.UpsertInboxSignal)
 					r.Post("/signals/resolve", h.ResolveInboxSignal)
+					// Inbox tabs' Squad snapshot (contango patch 43).
+					r.Put("/squad", h.PutInboxSquad)
 				})
+				// Inbox tabs' Squad screen (contango patch 43): a person's
+				// screen, not an agent's.
+				r.With(handler.RequireHumanActor).Get("/squad", h.GetInboxSquad)
 				// One-tap answer on the caller's own signal (contango patch 18):
 				// posts the reply as the caller through CreateComment.
 				r.With(handler.RequireHumanActor).Post("/{id}/signal-reply", h.ReplyToInboxSignal)

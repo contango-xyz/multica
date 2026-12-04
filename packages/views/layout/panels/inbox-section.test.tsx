@@ -18,12 +18,14 @@ import { inboxKeys, snoozedInboxOptions } from "@multica/core/inbox/queries";
 import { renderWithI18n } from "../../test/i18n";
 import { NavigationProvider, type NavigationAdapter } from "../../navigation";
 import { PanelBody } from "../panel-nav";
+import { useSmartInboxViewStore } from "@multica/core/inbox/smart-view-store";
 import { InboxSection, useInboxSectionRows } from "./inbox-section";
 
 const state = vi.hoisted(() => ({
   unread: 0,
   compact: false,
   smart: false,
+  tabs: false,
   archive: vi.fn(),
   unarchive: vi.fn(() => Promise.resolve()),
   unsubscribeArchive: vi.fn(),
@@ -110,6 +112,8 @@ vi.mock("@multica/ui/hooks/use-mobile", async (importOriginal) => ({
 vi.mock("../../inbox/components/use-smart-inbox", () => ({
   useSmartInboxAvailable: () => state.smart,
   useSmartInboxOn: () => state.smart,
+  useInboxTabsAvailable: () => state.tabs,
+  useInboxTabsOn: () => state.smart && state.tabs,
   useSmartInboxUrlChoice: () => {},
 }));
 vi.mock("@multica/ui/components/common/tooltip-hint", () => ({
@@ -189,6 +193,7 @@ beforeEach(() => {
   state.unread = 0;
   state.compact = false;
   state.smart = false;
+  state.tabs = false;
   for (const spy of [
     state.archive,
     state.markAllRead,
@@ -1416,5 +1421,68 @@ describe("InboxSection with the smart inbox on (contango)", () => {
     ]);
     // A classic signal row names its group, but no section heading counts it.
     expect(document.body.textContent).not.toMatch(/Merge approvals\u00a0· 1/);
+  });
+});
+
+describe("InboxSection with the inbox tabs on (contango patch 43)", () => {
+  const signal = (id: string, issueId: string, group: string, details: Record<string, unknown> = {}) =>
+    item({
+      id,
+      issue_id: issueId,
+      type: "signal",
+      actor_type: "system",
+      actor_id: null,
+      title: `Ask ${id}`,
+      created_at: new Date(Date.now() - 3_600_000).toISOString(),
+      details: {
+        key: id,
+        group,
+        summary: `why ${id}`,
+        actions: [],
+        rank: { priority: "medium", blocks: 0, since: null },
+        ...details,
+      } as unknown as InboxItem["details"],
+    });
+  const hrefs = () => rows().map((row) => row.querySelector("a")?.getAttribute("href"));
+
+  it("lists the open tab's rows under the tab strip, each list headed on its first row", async () => {
+    state.smart = true;
+    state.tabs = true;
+    useSmartInboxViewStore.setState({ tab: "merges" });
+    renderSection([
+      signal("decide", "issue-d", "decision"),
+      signal("approve", "issue-m", "merge", { merge: { pr: "#1", state: "open" } }),
+      signal("post-merge:CTG-1:core#2", "issue-p", "merge", { merge: { pr: "#2", post_merge: true } }),
+      item({ id: "comment", issue_id: "issue-c", title: "Plain comment", created_at: new Date().toISOString() }),
+    ]);
+    expect(hrefs()).toEqual([expect.stringContaining("issue-m"), expect.stringContaining("issue-p")]);
+    expect(rows()[0]!.textContent).toMatch(/Needs your approval\u00a0· 1/);
+    expect(rows()[1]!.textContent).toMatch(/Merged without you\u00a0· 1/);
+    expect(screen.getByRole("tab", { name: /Merges/ })).toHaveAttribute("aria-selected", "true");
+
+    // Picking another tab lists that tab's rows: what J/K and auto-advance walk.
+    fireEvent.click(screen.getByRole("tab", { name: /Everything else/ }));
+    await waitFor(() => expect(hrefs()).toEqual([expect.stringContaining("issue-c")]));
+    expect(useSmartInboxViewStore.getState().tab).toBe("else");
+  });
+
+  it("leaves a snoozed card off every tab", () => {
+    state.smart = true;
+    state.tabs = true;
+    useSmartInboxViewStore.setState({ tab: "decisions" });
+    renderSection([
+      signal("decide", "issue-d", "decision"),
+      { ...signal("later", "issue-s", "decision"), snoozed_until: new Date(Date.now() + 3_600_000).toISOString() },
+    ]);
+    expect(hrefs()).toEqual([expect.stringContaining("issue-d")]);
+  });
+
+  it("points the Squad tab at the Inbox page", () => {
+    state.smart = true;
+    state.tabs = true;
+    useSmartInboxViewStore.setState({ tab: "squad" });
+    renderSection([signal("decide", "issue-d", "decision")]);
+    expect(rows()).toHaveLength(0);
+    expect(screen.getByRole("link", { name: "Open the Squad screen" })).toBeInTheDocument();
   });
 });
