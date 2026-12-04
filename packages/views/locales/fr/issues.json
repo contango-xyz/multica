@@ -2305,5 +2305,15 @@
     "empty": "Aucune dépendance entre les tickets ouverts pour l’instant.",
     "critical_one": "{{count}} ticket en attente",
     "critical_other": "{{count}} tickets en attente"
+  },
+  "id_jump": {
+    "placeholder": "Aller à l'ID...",
+    "go_to": "Aller à {{identifier}}",
+    "open": "Ouvrir",
+    "looking_up": "Recherche de {{identifier}}...",
+    "missing": "{{identifier}} n'existe pas dans cet espace de travail",
+    "failed": "Impossible de rechercher {{identifier}}",
+    "hint": "Saisissez un identifiant de tâche, comme {{example}}",
+    "group": "Aller à la tâche"
   }
 }
