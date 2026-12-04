@@ -1498,6 +1498,16 @@ in `issue_wakeup.go`, handler `wakeupActingAgent`; test `handler/contango_wakeup
 Rebase check: the three creator/admin checks in `issue_wakeup.go` (EditInstruction, save, Disable) call
 `mayManageWakeup`.
 
+- **Commit:** `feat(wakeups): squad agents may manage a wakeup on their own card (contango patch 40)`.
+- **Upstream status:** none as of v0.14.1.
+- **v0.14.1 port:** `ActingAgent` sits next to upstream's `blockersBackfilled` in `IssueWakeupService`; the three
+  `mayManageWakeup` call sites merged unchanged. Re-tested under upstream's task-run authority (MUL-10311: a task-token
+  run acts with the lowest role among the people behind it): new router-level test
+  `cmd/server/contango_wakeup_manage_routes_test.go` disables, through auth middleware, a rule an admin registered,
+  with the squad leader's run that a plain member triggered (200), the same run on another card (403) and an agent
+  outside the squad (403). The rule still keys on the run's agent and the issue, never on a role, so the capping does
+  not narrow it; the creator/admin branch uses the triggering human's role, as upstream's own check does.
+
 ### 41. An agent's @all notifies nobody
 
 Owner 2026-11-11: an agent posted the same text on many cards, each starting with `[@all](mention://all/all)`,
