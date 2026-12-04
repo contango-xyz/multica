@@ -1104,58 +1104,77 @@ Rebase check: `computeCommentAgentTriggers` member path, `comment_row.go` copies
 
 ### 48. Role mention groups (`@devops`, `@be`, `@fe`, `@ux`, `@dev`)
 
-Owner 2026-11-16 (approved): asks for a role go to a named group, not a person, so a holiday or a
-handover is one membership change instead of edits to prompts and scripts. Upstream has no groups of people
-(`@all` is everyone; `@squad` wakes an agent leader).
-
-- **Data:** `member_group` (handle `^[a-z][a-z0-9-]{1,23}$`, name, description, optional fallback person,
-  archived_at) and `member_group_member` (ordered people). Migrations `628_member_group` (tables, no foreign keys),
-  `629_member_group_handle_index` (one concurrent unique index on live handles), `630_issue_ask_addressee_group`
-  (widens `issue_ask`'s addressee checks to `group`). Workspace deletion removes both tables' rows; a person who
-  left the workspace is ignored (duty is computed from current members).
-- **On duty** (`internal/membergroup.OnDuty`, the one rule the server and the API share): members without a full
-  day of time off today (patch 38); else their backups who aren't away; else the fallback; else every member (they
-  see it when back). A half day off still gets the mention.
-- **Mention:** `[@devops](mention://group/<id>)` (`util.MentionRe` gains `group`). `notifyMentionedMembers`
-  expands it next to `@squad`: each person on duty gets an ordinary `mentioned` item whose `details.via_group`
-  is `{id, handle}` (people named directly keep the plain item). Author skip, `mentioned` mute and per-issue dedupe
-  unchanged. Agents may mention a group; like patch 41, a flood is dropped: the same non-member author mentioning
-  the same group on more than 5 cards in 10 minutes notifies nobody for the extra cards (comment kept, logged
-  `dropping @group mention`). `hasMemberMention` counts a group, so a group ask doesn't fall back to the squad
-  leader; a group is never added as an issue subscriber; quick actions refuse group mentions like the others.
-- **Asks:** `multica issue ask create --to @devops` addresses the group (`addressee_type = 'group'`, id = the
-  group); the comment ends with the group mention. Any member's reply in the thread answers it (patch 30's rule).
-- **API:** `GET /api/groups`, `GET /api/groups/{id|handle}`, `GET /api/groups/{ref}/on-duty` (members and agents);
-  admins: `POST /api/groups`, `PATCH /api/groups/{ref}`, `PUT /api/groups/{ref}/members` (ordered `user_ids`),
-  `DELETE` (archives). A handle can't be reserved (`all`, `operator`, …), a person's handle or an agent's name.
-- **CLI:** `multica group list | get | on-duty [--first] | create | update | archive | members set <group> <people…>`.
-- **Clients (web/desktop/iOS):** `GET /api/groups` through a zod schema (404 from an older server = no groups);
-  the @ picker lists groups after "All members" and before people (`@handle`, name, "N people", Group badge;
-  matched on handle, name and description) and inserts `[@handle](mention://group/<id>)`; a group mention renders
-  as a mention chip with a people icon; a `mentioned` inbox row with `details.via_group` reads "Mentioned via
-  @handle" (Classic and Smart lists; a mention folded into a Smart signal keeps the signal's text). iOS offers
-  groups in the composer suggestion bar and the mention picker. Older clients show a group mention as styled text.
-
-Files: ours `server/internal/membergroup/`, `server/internal/handler/member_group{,_test}.go`,
-`server/cmd/server/contango_group_mention{s,_test}.go`, `server/cmd/multica/cmd_group.go`,
-`server/pkg/db/queries/member_group.sql` (+ generated). Upstream hooks: `util/mention.go` (regex),
-`notification_listeners.go` (expansion + details), `subscriber_listeners.go` (skip), `handler/comment.go`
-(`hasMemberMention`), `handler/squad.go` (`commentMentionsAnyone`), `handler/quick_action.go` (regex),
-`cmd/server/router.go`, `cmd/multica/main.go`, patch 30's `service/issue_ask.go`, `handler/issue_ask.go`,
-`cmd_issue_ask.go`; registries `cmd/migrate/main.go`, `migrations_lint_test.go`,
-`workspace_delete{.sql,_manifest_test.go}`.
-Clients: ours `packages/core/member-groups/queries.ts`, `packages/core/inbox/via-group{,.test}.ts`,
-`packages/core/api/member-groups.test.ts`, `packages/views/common/group-mention-chip.tsx`,
-`apps/mobile/data/queries/member-groups.ts`, `apps/mobile/lib/mention-groups{,.test}.ts`. Upstream hooks:
-core `api/client.ts`, `api/schemas.ts`, `types/api.ts`, `package.json`, `issues/comment-trigger-outcomes.ts` (regex);
-ui `markdown/Markdown.tsx` (regex); views `editor/extensions/mention-suggestion.tsx`, `mention-view.tsx`,
-`editor/content-editor.tsx` (warms the groups cache), `rich-content/rich-content.tsx`,
-`inbox/components/inbox-detail-label.tsx`, locales `editor.json` + `inbox.json`; mobile `data/api.ts`,
-`lib/mention-serialize.ts`, `data/stores/mention-draft-store.ts`, `components/issue/{mention-suggestion-bar,
-composer-attachment-row}.tsx`, `components/issue/pickers/mention-picker-body.tsx`, `lib/markdown/markdown.tsx`,
-locales `issues.json`.
-Rebase check: `MentionRe` and the TypeScript copies still list `group`; migrations 628–630 stay exempt (upstream
-v0.10.0 uses 628–664). Drop when: upstream ships mentionable groups of people.
+- **What:** owner 2026-11-16 (approved): asks for a role go to a named group, not a person, so a holiday or a
+  handover is one membership change instead of edits to prompts and scripts. Upstream has no groups of people
+  (`@all` is everyone; `@squad` wakes an agent leader).
+  - **Data:** `member_group` (handle `^[a-z][a-z0-9-]{1,23}$`, name, description, optional fallback person,
+    archived_at) and `member_group_member` (ordered people). Migrations `628_member_group` (tables, no foreign keys),
+    `629_member_group_handle_index` (one concurrent unique index on live handles), `630_issue_ask_addressee_group`
+    (widens `issue_ask`'s addressee checks to `group`). Workspace deletion removes both tables' rows; a person who
+    left the workspace is ignored (duty is computed from current members).
+  - **On duty** (`internal/membergroup.OnDuty`, the one rule the server and the API share): members without a full
+    day of time off today (patch 38); else their backups who aren't away; else the fallback; else every member (they
+    see it when back). A half day off still gets the mention.
+  - **Mention:** `[@devops](mention://group/<id>)` (`util.MentionRe` gains `group`). `notifyMentionedMembers`
+    expands it next to `@all`: each person on duty gets an ordinary `mentioned` item with
+    `details.mention_via = "group"` plus `mention_group_id` / `mention_group_handle` (people named directly keep
+    `mention_via = "member"`). Author skip, `mentioned` mute and per-issue dedupe unchanged. Agents may mention a group; like patch 41, a flood is dropped: the same non-member author mentioning
+    the same group on more than 5 cards in 10 minutes notifies nobody for the extra cards (comment kept, logged
+    `dropping @group mention`). `hasMemberMention` counts a group, so a group ask doesn't fall back to the squad
+    leader; a group is never added as an issue subscriber; quick actions refuse group mentions like the others.
+  - **Asks:** `multica issue ask create --to @devops` addresses the group (`addressee_type = 'group'`, id = the
+    group); the comment ends with the group mention. Any member's reply in the thread answers it (patch 30's rule).
+  - **API:** `GET /api/groups`, `GET /api/groups/{id|handle}`, `GET /api/groups/{ref}/on-duty` (members and agents);
+    admins: `POST /api/groups`, `PATCH /api/groups/{ref}`, `PUT /api/groups/{ref}/members` (ordered `user_ids`),
+    `DELETE` (archives). A handle can't be reserved (`all`, `operator`, …), a person's handle or an agent's name.
+  - **CLI:** `multica group list | get | on-duty [--first] | create | update | archive | members set <group> <people…>`.
+  - **Clients (web/desktop/iOS):** `GET /api/groups` through a zod schema (404 from an older server = no groups);
+    the @ picker lists groups after "All members" and before people (`@handle`, name, "N people", Group badge;
+    matched on handle, name and description) and inserts `[@handle](mention://group/<id>)`; a group mention renders
+    as a mention chip with a people icon; a `mentioned` inbox row reached through a group reads "Mentioned via
+    @handle" (Classic and Smart lists; a mention folded into a Smart signal keeps the signal's text). iOS offers
+    groups in the composer suggestion bar and the mention picker. Older clients show a group mention as styled text.
+- **Commit:** `feat(groups): role mention groups @devops, @fe, ... with on-duty expansion (contango patch 48)`.
+- **Touches:** ours `server/internal/membergroup/`, `server/internal/handler/member_group{,_test}.go`,
+  `server/cmd/server/contango_group_mention{s,_test}.go`, `server/cmd/multica/cmd_group.go`,
+  `server/pkg/db/queries/member_group.sql` (+ generated). Upstream hooks: `util/mention.go` (regex),
+  `handler/guest.go` (guests may not mention a group), `cmd/server/private_project_routes_test.go` (route walk),
+  `notification_listeners.go` (expansion + details), `subscriber_listeners.go` (skip), `handler/comment.go`
+  (`hasMemberMention`), `handler/squad.go` (`commentMentionsAnyone`), `handler/quick_action.go` (regex),
+  `cmd/server/router.go`, `cmd/multica/main.go`, patch 30's `service/issue_ask.go`, `handler/issue_ask.go`,
+  `cmd_issue_ask.go`; registries `cmd/migrate/main.go`, `migrations_lint_test.go`,
+  `workspace_delete{.sql,_manifest_test.go}`.
+  Clients: ours `packages/core/member-groups/queries.ts`, `packages/core/inbox/via-group{,.test}.ts`,
+  `packages/core/api/member-groups.test.ts`, `packages/views/common/group-mention-chip.tsx`,
+  `apps/mobile/data/queries/member-groups.ts`, `apps/mobile/lib/mention-groups{,.test}.ts`. Upstream hooks:
+  core `api/client.ts`, `api/schemas.ts`, `types/api.ts`, `package.json`, `issues/comment-trigger-outcomes.ts` (regex);
+  ui `markdown/Markdown.tsx` (regex); views `editor/extensions/mention-suggestion.tsx`, `mention-view.tsx`,
+  `editor/content-editor.tsx` (warms the groups cache), `rich-content/rich-content.tsx`,
+  `inbox/components/inbox-detail-label.tsx`, locales `editor.json` + `inbox.json`; mobile `data/api.ts`,
+  `lib/mention-serialize.ts`, `data/stores/mention-draft-store.ts`, `components/issue/{mention-suggestion-bar,
+  composer-attachment-row}.tsx`, `components/issue/pickers/mention-picker-body.tsx`, `lib/markdown/markdown.tsx`,
+  locales `issues.json`.
+- **Upstream status:** none as of v0.14.1. Upstream has no groups of people (`member_search_access` is search-index
+  bookkeeping; `MentionRe` is `member|agent|squad|issue|all`). It added `details.mention_via` (`member`/`all`;
+  `squad` no longer written) and `inbox.WakesSnooze`, which we now use instead of our own `via_group`.
+- **v0.14.1 port:**
+  - Expansion re-ported into upstream's `reach()` / `inbox.Deliver` structure in `notifyMentionedMembers`: a person
+    named directly stays `mention_via = "member"`; a group outranks `@all`. The details are flat strings
+    (`mention_group_id`, `mention_group_handle`), as inbox details are read on every client (mobile drops object
+    values). Items written before the rebase keep `details.via_group = {id, handle}`; the web label reads both.
+  - **Snooze:** a group mention ends a snooze like a direct one (upstream's `WakesSnooze` treats every
+    `mention_via` but `all`/`squad` as personal): the person on duty is the one asked. Tested.
+  - **Guests (upstream MUL-9420):** guests get 404 on every `/api/groups` read, can't be a group member or its
+    fallback, and may not write a group mention (`guestMentionForbidden`, message now "agents, squads, groups or
+    everyone"); the web and iOS @ pickers offer no groups to a guest. Writes stay `RequireHumanActor` + workspace
+    admin, so a task-token run (upstream's lowest-role cap) can only read. Private projects: group mention items
+    go through `inbox.Deliver`, which skips people outside the issue's private project; `groups/{ref}` is listed
+    in the private-project route walk (a group is workspace-wide).
+  - CLI: `group` is in `multica --help`'s core commands; `issue ask create --to @handle` asks `/api/groups` first
+    (the patch-30 CLI test fakes it).
+  - Picker unions with upstream's new `project`/`doc` mention items (web) and the guest-aware candidate lists
+    (iOS). pt-BR and ru strings added. Migrations 628–630 keep their names; stems added to the lint exemptions.
+- **Drop when:** upstream ships mentionable groups of people.
 
 ### 49. Every inbox entry the badge counts is on a tab (card-less reminders, finished merge asks)
 

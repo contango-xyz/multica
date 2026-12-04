@@ -92,14 +92,16 @@ func (h *Handler) isGuest(r *http.Request, workspaceID, userID string) bool {
 // apply the same rule.
 func guestMentionForbidden(content string) bool {
 	for _, m := range util.ParseMentions(content) {
-		if m.Type == "agent" || m.Type == "squad" || m.IsMentionAll() {
+		// A @group (contango patch 48) reaches the people on duty for a role:
+		// like @all, not a guest's to send.
+		if m.Type == "agent" || m.Type == "squad" || m.Type == "group" || m.IsMentionAll() {
 			return true
 		}
 	}
 	return false
 }
 
-const guestMentionForbiddenMessage = "guests cannot mention agents, squads or everyone"
+const guestMentionForbiddenMessage = "guests cannot mention agents, squads, groups or everyone"
 
 // refuseGuestMention writes a 403 when a guest member writes a comment with a
 // mention guestMentionForbidden rejects.

@@ -84,6 +84,7 @@ var routeParamsOutsideProjects = map[string]outsideProjectParam{
 	"tokens/{id}":                    {why: "the caller's own access token"},
 	"devices/{token}":                {why: "the caller's own push device (contango patch 1)"},
 	"time-off/{id}":                  {why: "the caller's own time-off entry (contango patch 38)"},
+	"groups/{ref}":                   {why: "a workspace role mention group (contango patch 48)"},
 	"checkout-sessions/{sessionId}":  {why: "a billing checkout"},
 	"themes/{themeId}":               {why: "a theme store entry"},
 	"screenshots/{mode}":             {why: "a theme screenshot variant"},

@@ -127,6 +127,8 @@ var workspaceDeletionManifest = map[string]workspaceDeleteAction{
 	"workspace_object_purge":             workspaceDeleteSettle, // Durable purge intent for the deleted workspace's stored objects.
 	"notification_preference":            workspaceDelete,
 	"member_availability":                workspaceDelete,
+	"member_group":                       workspaceDelete,
+	"member_group_member":                workspaceDelete,
 	"member_time_off":                    workspaceDelete,
 	"personal_access_token":              workspaceDeleteKeep,
 	"push_device":                        workspaceDeleteKeep, // user-owned device tokens, not workspace data

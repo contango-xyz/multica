@@ -18,7 +18,7 @@ import (
 
 // mention represents a parsed @mention from markdown content (local alias).
 type mention struct {
-	Type string // "member", "agent", "issue", or "all"
+	Type string // "member", "agent", "squad", "group", "issue", or "all"
 	ID   string // user_id, agent_id, issue_id, or "all"
 }
 
@@ -802,6 +802,7 @@ func notifyMentionedMembers(
 	// reached them. Naming someone outranks reaching them through @all.
 	recipientIDs := map[string]bool{}
 	via := map[string]string{}
+	groupOf := map[string]groupMentionRef{}
 	reach := func(id, how string) {
 		recipientIDs[id] = true
 		if via[id] == inbox.MentionViaMember {
@@ -811,9 +812,14 @@ func notifyMentionedMembers(
 	}
 
 	hasAll := false
+	var groupIDs []string
 	for _, m := range mentions {
 		if m.Type == "all" {
 			hasAll = true
+			continue
+		}
+		if m.Type == "group" {
+			groupIDs = append(groupIDs, m.ID)
 			continue
 		}
 		if m.Type == "member" {
@@ -847,6 +853,19 @@ func notifyMentionedMembers(
 		}
 	}
 
+	// Contango patch 48: a @group mention reaches the group's people on duty
+	// (time off skipped, then backups, then the fallback), as mention_via
+	// "group" with the group in mention_group. Naming someone still outranks
+	// it; it outranks @all (the narrower address).
+	viaGroup := expandGroupMentions(queries, e, issueID, groupIDs)
+	for id, ref := range viaGroup {
+		if via[id] == inbox.MentionViaMember {
+			continue
+		}
+		reach(id, mentionViaGroup)
+		groupOf[id] = ref
+	}
+
 	// Batch-load notification preferences for all mention recipients.
 	var mentionUserIDs []string
 	for id := range recipientIDs {
@@ -862,7 +881,7 @@ func notifyMentionedMembers(
 		}
 		_, inserted, err := inbox.Deliver(context.Background(), queries, bus, issueNotification(e, "member", id,
 			e.WorkspaceID, issueID, issueStatus, "mentioned", "info", title, body,
-			withDetail(details, "mention_via", via[id]), mentionPrefs))
+			withMentionGroup(withDetail(details, "mention_via", via[id]), via[id], groupOf[id]), mentionPrefs))
 		if err != nil {
 			slog.Error("mention inbox creation failed", "mentioned_id", id, "error", err)
 			continue

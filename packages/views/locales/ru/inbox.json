@@ -141,7 +141,8 @@
     "failed_with_detail": "Ошибка: {{detail}}",
     "autopilot_quota_blocked": "Запуск заблокирован, так как достигнут лимит",
     "app_tool_calls_quota_blocked": "В этом месяце агенты больше не могут использовать инструменты приложений",
-    "children_done_stage": "Подзадачи этапа {{stage}} завершены"
+    "children_done_stage": "Подзадачи этапа {{stage}} завершены",
+    "mentioned_via_group": "Упоминание через @{{handle}}"
   },
   "toasts": {
     "source_context_retry_started": "Повтор запущен с исходным контекстом",
