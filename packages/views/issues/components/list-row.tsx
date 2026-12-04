@@ -321,7 +321,11 @@ function ListRowContent({
           )}
         </div>
 
-        <IssueAgentActivityIndicator issueId={issue.id} className="relative z-10" />
+        <IssueAgentActivityIndicator
+          issueId={issue.id}
+          waitingOnProperties={issue.properties}
+          className="relative z-10"
+        />
 
         {/* Stretched row link: covers row whitespace & identifier while sibling z-10 controls stay independently interactive. */}
         <AppLink

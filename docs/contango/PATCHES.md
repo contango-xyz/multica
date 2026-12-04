@@ -682,11 +682,15 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   workspace's property list, and values arrive live through the existing `issue_properties:changed` handling. Why: at
   a glance, why a card has nothing happening, without repeating Multica's own indicator (owner 2026-11-08). The ops
   job that writes the value lives outside this repo.
+- **Commit:** `feat(views): "Waiting on" line as the activity indicator's last fallback (contango patch 25)`.
 - **Touches:** ours: `packages/views/issues/components/issue-waiting-on{,.test}.tsx`. Upstream files:
   `packages/views/issues/components/issue-agent-activity-indicator.tsx` (prop, `isPending` flags, the fallback),
   `packages/views/issues/components/board-card.tsx`, `packages/views/issues/components/list-row.tsx` (pass the prop).
 - **Migrations:** none.
-- **Upstream status:** none.
+- **Upstream status:** none as of v0.14.1.
+- **v0.14.1 port:** clean apart from the call sites. Upstream's `blockers_done` system wakeups are
+  wakeups, so a card held on open blockers shows the wakeup and hides the line (expected). The test
+  mocks follow upstream's list row (`parity`, `issueRouteRef`).
 - **Drop when:** upstream shows a chosen custom property on idle cards, or the "Waiting on" job goes away.
 
 ### 26. Pull request wake conditions: head, approved, ready
