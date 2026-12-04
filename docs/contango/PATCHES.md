@@ -1078,24 +1078,29 @@ Rebase check: `computeCommentAgentTriggers` member path, `comment_row.go` copies
 
 ### 47. Every inbox card archives on hover (long titles; Today's alert banner)
 
-Owner 2026-11-13: the Everything else tab's rows had no hover archive, and a Today alert banner (`fix-main:…`) had
-none at all. Two causes:
-
-- **Long titles (web/desktop):** the tab list was a CSS grid with an implicit `auto` column, which grows to its
-  widest item's min-content. Everything else's rows are Classic's (`InboxListItem`, one-line `truncate` title), so one
-  long title widened the column past the 400px list pane and the panel's `overflow-x-hidden` clipped every row's right
-  edge: the hover archive, the compact "…" menu (touch) and the time. Fix: the list grid is `grid-cols-1`
-  (`minmax(0, 1fr)`) on every tab.
-- **Today's alert banner** (alert signals, e.g. main red) was a bare link. Web: `AlertCard` has the row controls
-  (hover icon, compact menu on touch, right-click; `group`, `data-inbox-row-key`). iOS: the banner is a
-  `SwipeableInboxRow` (swipe left reveals Archive, right marks read) like every other row.
-- (Patch 46 is the parked `contango/inbox-stale-asks` draft, not on `contango/main`.)
-
-Files: `packages/views/inbox/components/smart-tabs{,.test}.tsx`, `apps/mobile/components/inbox/inbox-tabs.tsx`,
-`apps/mobile/components/inbox/inbox-tabs-archive.test.ts` (+ `apps/mobile/vitest.config.ts` include),
-`docs/contango/SMART-INBOX.md`. Tests render every card type on every tab (alert, Today card, grouped Decisions row,
-Merges approval and post-merge, Everything else) and assert the archive affordance archives that card.
-Rebase check: none beyond patches 43/45. Drop when: fold into patch 43 (web) and 45 (iOS).
+- **What:** owner 2026-11-13: the Everything else tab's rows had no hover archive, and a Today alert banner
+  (`fix-main:…`) had none at all. Two causes:
+  - **Long titles (web/desktop):** the tab list was a CSS grid with an implicit `auto` column, which grows to its
+    widest item's min-content. Everything else's rows are Classic's (`InboxListItem`, one-line `truncate` title), so
+    one long title widened the column past the pane and `overflow-x-hidden` clipped every row's right edge: the hover
+    archive, the compact "…" menu (touch) and the time. Fix: the list grid is `grid-cols-1` (`minmax(0, 1fr)`) on
+    every tab.
+  - **Today's alert banner** (alert signals, e.g. main red) was a bare link. Web: `AlertCard` has the row controls
+    (hover icon, compact menu on touch, right-click; `group`, `data-inbox-row-key`). iOS: the banner is a
+    `SwipeableInboxRow` (swipe left reveals Archive, right marks read) like every other row.
+  - (Patch 46 is the parked `contango/inbox-stale-asks` draft, not on `contango/main`.)
+- **Commit:** `fix(inbox): every inbox card archives on hover, incl. long titles and Today's alert (contango patch 47)`.
+- **Touches:** `packages/views/inbox/components/smart-tabs{,.test}.tsx`, `apps/mobile/components/inbox/inbox-tabs.tsx`,
+  `apps/mobile/components/inbox/inbox-tabs-archive.test.ts` (+ `apps/mobile/vitest.config.ts` include). Tests render
+  every card type on every tab (alert, Today card, grouped Decisions row, Merges approval and post-merge, Everything
+  else) and assert the archive affordance archives that card.
+- **Upstream status (v0.14.1):** upstream's own rows archive on hover everywhere: since patch 43's port the Work
+  panel lists every tab's rows as upstream's rows (hover archive, snooze, context menu), so this patch only covers
+  what upstream doesn't draw: the page view's cards (the alert banner, the list grid) and the iOS banner.
+- **v0.14.1 port:** applied on patch 43's page view. iOS: two asks on one card are one row since patch 14's port
+  (one row per card), so archiving that row sends one id (the server archives the whole card); the test's
+  expectation changed accordingly.
+- **Drop when:** fold into patch 43 (web) and 45 (iOS).
 
 ### 48. Role mention groups (`@devops`, `@be`, `@fe`, `@ux`, `@dev`)
 
