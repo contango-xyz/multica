@@ -306,9 +306,13 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   `/api/daemon/*` request whose authenticated owner isn't on the list gets 403, so only those
   accounts can register, heartbeat or claim with a runtime. People can't bring their own desktop
   daemon. Unset or empty keeps upstream behaviour. Decisions are cached per user until restart.
+- **Commit:** `feat(server): only allowlisted accounts may run a daemon (contango patch 13)`.
 - **Touches:** ours: `server/internal/middleware/daemon_owner_allowlist{,_test}.go`. Upstream file:
-  `server/cmd/server/router.go` (one `r.Use` in the `/api/daemon` route).
-- **Upstream status:** none as of v0.7.0.
+  `server/cmd/server/router.go` (one `r.Use` in the `/api/daemon` route, after `DaemonAuth`).
+- **Upstream status:** v0.13 added `ACCESS_ALLOWED_EMAILS` (ad746a6aa), which restricts who may use
+  the whole instance, not who may run a daemon, so it does not replace this (owner decision
+  2026-12-04: keep ours). v0.14.1 dropped `DaemonAuth`'s `cloudPATVerifier` argument; we take
+  upstream's signature.
 - **Drop when:** upstream can restrict who registers runtimes in a workspace.
 
 ### 14. Smart inbox: signals API and the flagged smart view
