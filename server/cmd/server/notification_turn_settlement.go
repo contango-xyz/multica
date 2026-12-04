@@ -22,9 +22,12 @@ import (
 // (MUL-10815).
 const turnSilenceMaxAge = 60 * time.Minute
 
+// hasHumanMention reports whether an agent's comment names people, so it is
+// delivered at once. A @group names the people on duty (contango patch 48). An
+// agent's @all notifies nobody (contango patch 41), so it does not count.
 func hasHumanMention(mentions []mention) bool {
 	for _, m := range mentions {
-		if m.Type == "member" || m.Type == "all" {
+		if m.Type == "member" || m.Type == "group" {
 			return true
 		}
 	}

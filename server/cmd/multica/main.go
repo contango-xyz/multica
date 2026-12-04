@@ -72,6 +72,7 @@ func init() {
 	squadCmd.GroupID = groupCore
 	chatCmd.GroupID = groupCore
 	availabilityCmd.GroupID = groupCore // contango patch 38
+	groupCmd.GroupID = groupCore        // contango patch 48
 
 	// Runtime commands
 	daemonCmd.GroupID = groupRuntime
@@ -97,6 +98,7 @@ func init() {
 	rootCmd.AddCommand(workflowCmd)
 	rootCmd.AddCommand(labelCmd)
 	rootCmd.AddCommand(availabilityCmd)
+	rootCmd.AddCommand(groupCmd)
 	rootCmd.AddCommand(propertyCmd)
 	rootCmd.AddCommand(quickActionCmd)
 	rootCmd.AddCommand(viewCmd)

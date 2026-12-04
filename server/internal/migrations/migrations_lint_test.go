@@ -49,6 +49,10 @@ var contangoMigrationStems = map[string]bool{
 	"625_member_availability":            true,
 	"626_member_time_off_external_index": true,
 	"627_member_time_off_range_index":    true,
+	// Patch 48 (role mention groups): upstream also uses 628-630.
+	"628_member_group":              true,
+	"629_member_group_handle_index": true,
+	"630_issue_ask_addressee_group": true,
 }
 
 func TestMigrationNumericPrefixesAreUnique(t *testing.T) {

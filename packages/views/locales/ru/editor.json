@@ -133,7 +133,12 @@
     "group_current": "Текущая страница",
     "group_recent": "Недавно просмотренные",
     "group_search": "Результаты поиска",
-    "group_cancelled": "Отменено"
+    "group_cancelled": "Отменено",
+    "group_badge": "Группа",
+    "group_people_count_one": "{{count}} человек",
+    "group_people_count_few": "{{count}} человека",
+    "group_people_count_many": "{{count}} человек",
+    "group_people_count_other": "{{count}} человека"
   },
   "slash_command": {
     "no_skills_configured": "Навыки не настроены",
