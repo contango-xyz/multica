@@ -820,6 +820,7 @@ func main() {
 	if h.ConnectedApps != nil {
 		go h.ConnectedApps.RunSweeper(sweepCtx)
 	}
+	go runHiddenWakeupSweeper(sweepCtx, &service.IssueWakeupService{Tasks: taskSvc}) // contango patch 27
 	go heartbeatScheduler.Run(sweepCtx)
 	go runAutopilotFailureMonitor(autopilotCtx, queries, bus, envFailureMonitorConfig())
 	go runAutopilotJobExpirer(autopilotCtx, autopilotSvc) // contango patch 22

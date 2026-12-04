@@ -48,7 +48,7 @@ LEFT JOIN "user" actor_user ON actor_user.id=actor_member.user_id
   WHERE t.context->>'wakeup_id'=w.id::text AND t.issue_id=w.issue_id AND t.agent_id=w.agent_id
    AND t.status IN ('queued','deferred','dispatched','running','waiting_local_directory')
  ) r ON true
- WHERE w.workspace_id= $4 AND w.system_rule IS NULL
+ WHERE w.workspace_id= $4 AND w.system_rule IS NULL AND NOT w.hidden
   -- MUL-8472: private projects the caller cannot see.
   AND ($5::uuid[] IS NULL OR NOT (COALESCE(i.project_id, '00000000-0000-0000-0000-000000000000'::uuid) = ANY($5::uuid[])))
  UNION ALL

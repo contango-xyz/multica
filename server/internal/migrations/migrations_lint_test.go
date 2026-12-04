@@ -35,6 +35,8 @@ var contangoMigrationStems = map[string]bool{
 	// Patch 22 (autopilot ops jobs): upstream also uses 617 and 618.
 	"617_autopilot_job":                  true,
 	"618_autopilot_run_job_active_index": true,
+	// Patch 27 (wakeup now): upstream also uses 619.
+	"619_issue_wakeup_hidden": true,
 }
 
 func TestMigrationNumericPrefixesAreUnique(t *testing.T) {
