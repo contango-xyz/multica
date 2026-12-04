@@ -15,7 +15,8 @@
     "apps": "应用",
     "settings": "设置",
     "views": "视图",
-    "docs": "知识库"
+    "docs": "知识库",
+    "availability": "可用时间"
   },
   "tab": {
     "issue": "任务",
@@ -279,5 +280,30 @@
     "copy_table": "复制表格",
     "copied": "已复制",
     "copy_failed": "复制失败"
+  },
+  "availability": {
+    "page_title": "可用时间",
+    "person": "成员",
+    "hours": "工作时间",
+    "today": "今天",
+    "upcoming": "未来 30 天的休假",
+    "away": "休假",
+    "working": "在岗",
+    "not_set": "未设置",
+    "none": "无",
+    "half_day": "半天",
+    "mine": "你的休假",
+    "from": "开始",
+    "to": "结束",
+    "note": "备注",
+    "add": "添加",
+    "remove": "删除",
+    "backup": "你的代理人",
+    "ical": "你的日历（iCal 私密地址）",
+    "ical_connected": "已连接",
+    "save": "保存",
+    "source_manual": "在此添加",
+    "source_shared": "公司日历",
+    "source_personal": "你的日历"
   }
 }

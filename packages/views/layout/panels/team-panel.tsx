@@ -43,7 +43,9 @@ import {
   panelRowStateClass,
 } from "../panel-nav";
 import { useTeamAgentStatus } from "./team-status";
+import { routeIconForPath } from "../route-icon-components";
 
+const AvailabilityIcon = routeIconForPath("/_/availability");
 const EMPTY_TASKS: AgentTask[] = [];
 const MEMBER_AVATAR_LIMIT = 4;
 const AGENT_PREVIEW_LIMIT = 5;
@@ -589,6 +591,13 @@ export function TeamPanel() {
                   ))}
                 </span>
               }
+            />
+            {/* contango: who works when and who is away (patch 38); under Team, not Work (owner 2026-11-11). */}
+            <PanelLink
+              href={p.availability()}
+              icon={<AvailabilityIcon />}
+              label={t(($) => $.nav.availability)}
+              active={isPathWithin(pathname, p.availability())}
             />
           </PanelList>
         </PanelSection>

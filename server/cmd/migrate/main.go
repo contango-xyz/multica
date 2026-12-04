@@ -162,8 +162,10 @@ var concurrentIndexCleanups = map[string]string{
 	"787_issue_notify_cursor_pending_idx":                       "idx_issue_notify_cursor_pending_since",
 	"784_project_folder_parent_name_idx":                        "uq_project_folder_parent_name",
 	"780_comment_issue_pinned_idx":                              "comment_issue_pinned_idx",
-	"623_issue_ask_issue_created_index":                         "idx_issue_ask_issue_created", // contango patch 30
-	"622_issue_ask_comment_unique_index":                        "idx_issue_ask_comment",       // contango patch 30
+	"627_member_time_off_range_index":                           "idx_member_time_off_range",    // contango patch 38
+	"626_member_time_off_external_index":                        "idx_member_time_off_external", // contango patch 38
+	"623_issue_ask_issue_created_index":                         "idx_issue_ask_issue_created",  // contango patch 30
+	"622_issue_ask_comment_unique_index":                        "idx_issue_ask_comment",        // contango patch 30
 	"778_chat_pinned_agent_user_idx":                            "idx_chat_pinned_agent_user",
 	"777_plugin_storage_user_scope_idx":                         "idx_plugin_storage_user_scope",
 	"776_member_search_access_user_idx":                         "idx_member_search_access_user",

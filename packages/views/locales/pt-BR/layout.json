@@ -15,7 +15,8 @@
     "apps": "Apps",
     "settings": "Configurações",
     "views": "Visualizações",
-    "docs": "Documentos"
+    "docs": "Documentos",
+    "availability": "Disponibilidade"
   },
   "tab": {
     "issue": "Tarefa",
@@ -289,5 +290,30 @@
     "copy_table": "Copiar tabela",
     "copied": "Copiado",
     "copy_failed": "Não foi possível copiar"
+  },
+  "availability": {
+    "page_title": "Disponibilidade",
+    "person": "Pessoa",
+    "hours": "Horário de trabalho",
+    "today": "Hoje",
+    "upcoming": "Folgas, próximos 30 dias",
+    "away": "Ausente",
+    "working": "Trabalhando",
+    "not_set": "Não definido",
+    "none": "Nenhuma",
+    "half_day": "meio dia",
+    "mine": "Suas folgas",
+    "from": "De",
+    "to": "Até",
+    "note": "Observação",
+    "add": "Adicionar",
+    "remove": "Remover",
+    "backup": "Seu substituto",
+    "ical": "Seu calendário (endereço secreto iCal)",
+    "ical_connected": "Conectado",
+    "save": "Salvar",
+    "source_manual": "adicionada aqui",
+    "source_shared": "calendário da empresa",
+    "source_personal": "seu calendário"
   }
 }

@@ -1408,6 +1408,28 @@ notification preference (patch 24); this adds:
 - An ops job (outside this repo) imports the shared company calendar and personal feeds every 30 min and publishes
   the result for the stall watcher, the ask defaults and the MVP driver.
 
+- **Commit:** `feat(availability): working hours, time off and backups (contango patch 38)` (the Team-panel move, 057d2811c,
+  folded in).
+- **Touches:** ours: `server/internal/handler/availability{,_test}.go`, `server/cmd/multica/cmd_availability.go`,
+  `server/pkg/db/queries/member_availability.sql` (+ generated), `server/migrations/625_*`, `626_*`, `627_*`,
+  `packages/core/availability/queries.ts`, `packages/core/api/availability-schema.test.ts`,
+  `packages/views/availability/*`, `apps/web/app/[workspaceSlug]/(dashboard)/availability/page.tsx`. Upstream files:
+  `server/cmd/server/router.go`, `server/cmd/migrate/main.go`, `server/internal/handler/reserved_slugs.json`,
+  `server/pkg/db/queries/workspace_delete.sql`, `server/cmd/server/private_project_routes_test.go`,
+  `server/internal/migrations/migrations_lint_test.go`, `packages/core/{api/client.ts,api/schemas.ts,types/api.ts,paths/*}`,
+  `packages/views/layout/{panels/team-panel.tsx,route-icon-components.tsx}`, `apps/desktop/src/renderer/src/routes.tsx`,
+  `apps/web/proxy.ts`, `packages/views/locales/*/layout.json`.
+- **Migrations:** `625_member_availability` (tables), `626_member_time_off_external_index`, `627_member_time_off_range_index`
+  (one concurrent index each, registered in `concurrentIndexCleanups`). Upstream also uses 625–627; stems exempted.
+- **Upstream status:** none as of v0.14.1 (upstream has agent presence only).
+- **v0.14.1 port:** the desktop route table was compacted upstream (no per-route `handle.title`); `availability` sits
+  next to `dependencies`. The Team panel was rewritten: the link is the last row of "Squads & members", after
+  Members. Routes keep `RequireHumanActor` on every write and on `ical-sources`; `time-off/{id}` is listed in upstream's
+  private-project route walk as the caller's own entry. **New:** a guest (upstream MUL-9420) reading
+  `GET /api/availability` sees the members and itself, never other guests (upstream's member-list rule, without the
+  shared-project exception); test `TestAvailabilityHidesOtherGuestsFromAGuest`. pt-BR and ru strings added.
+- **Drop when:** upstream has people availability.
+
 ### 39. Notification levels per category
 
 Owner 2026-11-10: each kind of notification has a level (a merge request is low, a production issue is critical), and

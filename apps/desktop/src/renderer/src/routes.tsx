@@ -29,6 +29,7 @@ const DashboardPage = lazy(() => import("@multica/views/dashboard").then((m) => 
 const AutopilotsPage = lazy(() => import("@multica/views/autopilots/components").then((m) => ({ default: m.AutopilotsPage })));
 const MyIssuesPage = lazy(() => import("@multica/views/my-issues").then((m) => ({ default: m.MyIssuesPage })));
 const DependenciesPage = lazy(() => import("@multica/views/dependencies").then((m) => ({ default: m.DependenciesPage })));
+const AvailabilityPage = lazy(() => import("@multica/views/availability").then((m) => ({ default: m.AvailabilityPage })));
 const SkillsPage = lazy(() => import("@multica/views/skills").then((m) => ({ default: m.SkillsPage })));
 const AppsPage = lazy(() => import("@multica/views/apps").then((m) => ({ default: m.AppsPage })));
 const DesktopRuntimesPage = lazy(() => import("./components/desktop-runtimes-page").then((m) => ({ default: m.DesktopRuntimesPage })));
@@ -160,6 +161,7 @@ export const appRoutes: RouteObject[] = [
           { path: "attachments/:id/preview", element: <AttachmentPreviewRoute /> },
           { path: "usage", element: <DashboardPage /> },
           { path: "dependencies", element: <DependenciesPage /> },
+          { path: "availability", element: <AvailabilityPage /> },
           { path: "settings", element: <DesktopSettingsRoute /> },
         ],
       },
