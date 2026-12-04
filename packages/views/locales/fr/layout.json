@@ -15,7 +15,8 @@
     "apps": "Apps",
     "settings": "Paramètres",
     "views": "Vues",
-    "docs": "Documents"
+    "docs": "Documents",
+    "availability": "Disponibilités"
   },
   "tab": {
     "issue": "Tâche",
@@ -289,5 +290,30 @@
     "copy_table": "Copier le tableau",
     "copied": "Copié",
     "copy_failed": "Impossible de copier"
+  },
+  "availability": {
+    "page_title": "Disponibilités",
+    "person": "Personne",
+    "hours": "Heures de travail",
+    "today": "Aujourd'hui",
+    "upcoming": "Absences, 30 prochains jours",
+    "away": "Absent",
+    "working": "Disponible",
+    "not_set": "Non défini",
+    "none": "Aucun",
+    "half_day": "demi-journée",
+    "mine": "Vos absences",
+    "from": "Du",
+    "to": "Au",
+    "note": "Note",
+    "add": "Ajouter",
+    "remove": "Supprimer",
+    "backup": "Votre remplaçant",
+    "ical": "Votre calendrier (adresse iCal secrète)",
+    "ical_connected": "Connecté",
+    "save": "Enregistrer",
+    "source_manual": "ajouté ici",
+    "source_shared": "calendrier de l'entreprise",
+    "source_personal": "votre calendrier"
   }
 }

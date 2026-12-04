@@ -15,7 +15,8 @@
     "apps": "Apps",
     "settings": "Ajustes",
     "views": "Vistas",
-    "docs": "Documentos"
+    "docs": "Documentos",
+    "availability": "Disponibilidad"
   },
   "tab": {
     "issue": "Tarea",
@@ -289,5 +290,30 @@
     "copy_table": "Copiar tabla",
     "copied": "Copiado",
     "copy_failed": "No se pudo copiar"
+  },
+  "availability": {
+    "page_title": "Disponibilidad",
+    "person": "Persona",
+    "hours": "Horario",
+    "today": "Hoy",
+    "upcoming": "Ausencias, próximos 30 días",
+    "away": "Ausente",
+    "working": "Disponible",
+    "not_set": "Sin definir",
+    "none": "Ninguno",
+    "half_day": "media jornada",
+    "mine": "Tus ausencias",
+    "from": "Desde",
+    "to": "Hasta",
+    "note": "Nota",
+    "add": "Añadir",
+    "remove": "Quitar",
+    "backup": "Tu suplente",
+    "ical": "Tu calendario (dirección iCal secreta)",
+    "ical_connected": "Conectado",
+    "save": "Guardar",
+    "source_manual": "añadido aquí",
+    "source_shared": "calendario de la empresa",
+    "source_personal": "tu calendario"
   }
 }
