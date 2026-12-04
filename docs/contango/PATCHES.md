@@ -708,13 +708,18 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   against stored rows; nothing calls GitHub. `--expires-in` / `--on-timeout wake` work as for any condition rule. Why:
   fewer timed "wake at" rules (owner 2026-11-08). Web and desktop show the real labels (`cond`/`wait` strings in all
   locales); the create form still offers only the older three.
+- **Commit:** `feat(wakeups): head, approved and ready pull request conditions (contango patch 26)`.
 - **Touches:** upstream files: `server/internal/service/issue_wakeup_condition{,_test,_pr_test}.go`,
   `server/cmd/multica/cmd_issue_wakeup{,_test}.go`,
   `server/internal/service/builtin_skills/multica-platform/references/issues.md`,
-  `packages/core/api/schemas.ts`, `packages/core/types/issue-wakeup.ts`,
+  `packages/core/api/{schemas.ts,issue-wakeup.test.ts}`, `packages/core/types/issue-wakeup.ts`,
   `packages/views/issues/components/wakeup-{presentation.ts,activity.test.tsx}`, `packages/views/locales/*/issues.json`.
-- **Migrations:** none.
-- **Upstream status:** none.
+- **Migrations:** none (patch 15's `github_pull_request_review` table).
+- **Upstream status:** none as of v0.14.1 (still `checks_finished`, `merged`, `conflicts`).
+- **v0.14.1 port:** production code merged clean, including upstream's self-hosted VCS loop. The PR test fixture
+  keeps both upstream's `workspace/hasVCS/vcsErr/vcsChecks` and our `reviews`; upstream's
+  `TestWakeupConditionPRUnlinkedDiagnostic` also runs `head`, `approved` and `ready` (no snapshot diagnostic, no VCS
+  lookup). `wakeup events` lists the new events under upstream's rewritten scope text. pt-BR and ru strings added.
 - **Drop when:** upstream adds equivalent PR conditions.
 
 ### 27. `multica issue wakeup now`: run an agent on a card immediately
