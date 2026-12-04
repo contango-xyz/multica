@@ -1377,6 +1377,17 @@ nothing. Three server-side sources are cut:
 Files: `server/internal/handler/comment.go`, `server/internal/service/issue.go`, tests
 `contango_lead_wakes_test.go`, `contango_scheduled_squad_test.go`.
 
+- **Commit:** `fix(comments): fewer empty squad-leader wakes (contango patch 37)`.
+- **Upstream status:** none as of v0.14.1. Upstream's squad `handoff_mode=direct` (MUL-9986) cuts leader wakes
+  differently (member-to-member @mentions, recorded and round-limited handoffs); it is off unless a squad sets it.
+- **v0.14.1 port:** the early return sits after patch 4's guard and before upstream's guest-squad fallback and
+  direct-handoff branch. In a `handoff_mode=direct` squad the top-level answer to a person who named the agent still
+  wakes nobody and records no handoff (same as patch 4, G1), but an operator ask or a status-only note from a member
+  now goes back to the leader as a recorded leader handoff: upstream's guard that a member reply naming no next
+  owner returns to the leader is kept (test `TestStatusOnlyNoteKeepsDirectHandoffGuard`). Ordinary (`leader` mode)
+  squads behave as before. `MULTICA_SCHEDULED_SQUAD_IDS` merged unchanged.
+- **Drop when:** upstream stops waking the leader for answers to people and for notes that hand nothing on.
+
 ### 38. Availability: working hours, time off and backups
 
 Owner 2026-11-10: a simple availability page inside Multica becomes the source of truth for who works when, so
