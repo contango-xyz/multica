@@ -2287,5 +2287,13 @@
     "project_updated": "Proyecto actualizado",
     "issue_moved": "Tarea movida",
     "issue_updated": "Tarea actualizada"
+  },
+  "dependencies": {
+    "page_title": "Dependencias",
+    "hide_closed": "Ocultar hechas y canceladas",
+    "only_critical": "Solo ruta crítica",
+    "empty": "Aún no hay dependencias entre issues abiertas.",
+    "critical_one": "{{count}} tarjeta espera por esta",
+    "critical_other": "{{count}} tarjetas esperan por esta"
   }
 }

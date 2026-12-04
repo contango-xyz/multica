@@ -2483,5 +2483,15 @@
     "project_updated": "Проект обновлён",
     "issue_moved": "Задача перемещена",
     "issue_updated": "Задача обновлена"
+  },
+  "dependencies": {
+    "page_title": "Зависимости",
+    "hide_closed": "Скрыть завершённые и отменённые",
+    "only_critical": "Только критический путь",
+    "empty": "Между открытыми задачами пока нет зависимостей.",
+    "critical_one": "Ждёт {{count}} карточка",
+    "critical_few": "Ждут {{count}} карточки",
+    "critical_many": "Ждут {{count}} карточек",
+    "critical_other": "Ждут {{count}} карточки"
   }
 }

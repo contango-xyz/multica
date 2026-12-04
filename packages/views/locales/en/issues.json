@@ -2287,5 +2287,13 @@
     "project_updated": "Project updated",
     "issue_moved": "Issue moved",
     "issue_updated": "Issue updated"
+  },
+  "dependencies": {
+    "page_title": "Dependencies",
+    "hide_closed": "Hide done and cancelled",
+    "only_critical": "Only critical path",
+    "empty": "No dependencies between open issues yet.",
+    "critical_one": "{{count}} card waits on this",
+    "critical_other": "{{count}} cards wait on this"
   }
 }

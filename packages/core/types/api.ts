@@ -139,6 +139,30 @@ export interface BatchUpdateIssuesResponse {
   unconfirmed?: boolean;
 }
 
+/** One issue on the workspace dependency graph (contango patch 9/10). */
+export interface DependencyGraphNode {
+  id: string;
+  identifier: string;
+  number: number;
+  title: string;
+  status: string;
+  /** The workspace's "Critical path" number property: how many open cards wait on this one. */
+  critical_path: number | null;
+}
+
+/** One wait: `to` waits on `from`, added as a blocker (`manual`) or by sub-issue stages (`stage`). */
+export interface DependencyGraphEdge {
+  from: string;
+  to: string;
+  via: "manual" | "stage";
+}
+
+/** GET /api/issues/dependency-graph: every blocker → waiting edge the caller can see. */
+export interface DependencyGraph {
+  nodes: DependencyGraphNode[];
+  edges: DependencyGraphEdge[];
+}
+
 /** Both sides of an issue's duplicate relation (MUL-7349). */
 export interface IssueDuplicates {
   /** The original this issue duplicates, when it is marked as a duplicate. */

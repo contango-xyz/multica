@@ -2192,5 +2192,12 @@
     "project_updated": "项目已更新",
     "issue_moved": "任务已移动",
     "issue_updated": "任务已更新"
+  },
+  "dependencies": {
+    "page_title": "依赖关系",
+    "hide_closed": "隐藏已完成和已取消",
+    "only_critical": "仅关键路径",
+    "empty": "未完成的事项之间还没有依赖关系。",
+    "critical_other": "{{count}} 个事项在等待"
   }
 }

@@ -1149,6 +1149,25 @@ describe("ApiClient schema fallback", () => {
     });
   });
 
+  describe("getDependencyGraph", () => {
+    it("falls back to an empty graph when the body is null", async () => {
+      stubFetchJson(null);
+      const client = new ApiClient("https://api.example.test");
+      await expect(client.getDependencyGraph()).resolves.toEqual({ nodes: [], edges: [] });
+    });
+
+    it("defaults a missing critical path and an unknown edge kind", async () => {
+      stubFetchJson({
+        nodes: [{ id: "a", identifier: "CTG-1", number: 1, title: "A", status: "todo" }],
+        edges: [{ from: "a", to: "b", via: "future" }, { from: "b", to: "c" }],
+      });
+      const client = new ApiClient("https://api.example.test");
+      const res = await client.getDependencyGraph();
+      expect(res.nodes[0]!.critical_path).toBeNull();
+      expect(res.edges.map((e) => e.via)).toEqual(["manual", "manual"]);
+    });
+  });
+
   describe("getChildIssueProgress", () => {
     it("validates the response before query selectors iterate it", async () => {
       stubFetchJson({ progress: "invalid" });

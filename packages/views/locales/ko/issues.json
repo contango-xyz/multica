@@ -2192,5 +2192,12 @@
     "project_updated": "프로젝트가 업데이트되었습니다",
     "issue_moved": "이슈가 이동되었습니다",
     "issue_updated": "이슈가 업데이트되었습니다"
+  },
+  "dependencies": {
+    "page_title": "의존성",
+    "hide_closed": "완료 및 취소 숨기기",
+    "only_critical": "크리티컬 패스만",
+    "empty": "아직 열린 이슈 간 의존성이 없습니다.",
+    "critical_other": "{{count}}개 이슈가 대기 중"
   }
 }

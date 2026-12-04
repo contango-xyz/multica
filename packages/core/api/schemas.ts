@@ -2201,6 +2201,35 @@ export const ChildIssuesResponseSchema = z.object({
   issues: z.array(IssueSchema).default([]),
 }).loose();
 
+// Contango patch 9/10: GET /api/issues/dependency-graph.
+export const DependencyGraphResponseSchema = z.object({
+  nodes: z
+    .array(
+      z
+        .object({
+          id: z.string(),
+          identifier: z.string(),
+          number: z.number(),
+          title: z.string(),
+          status: z.string(),
+          critical_path: z.number().nullable().default(null),
+        })
+        .loose(),
+    )
+    .default([]),
+  edges: z
+    .array(
+      z
+        .object({
+          from: z.string(),
+          to: z.string(),
+          via: z.enum(["manual", "stage"]).catch("manual"),
+        })
+        .loose(),
+    )
+    .default([]),
+}).loose();
+
 export const IssueDuplicatesResponseSchema = z.object({
   duplicate_of: IssueSchema.nullable().default(null),
   duplicates: z.array(IssueSchema).default([]),

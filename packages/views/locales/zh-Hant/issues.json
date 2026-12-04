@@ -2192,5 +2192,12 @@
     "project_updated": "專案已更新",
     "issue_moved": "任務已移動",
     "issue_updated": "任務已更新"
+  },
+  "dependencies": {
+    "page_title": "依賴關係",
+    "hide_closed": "隱藏已完成和已取消",
+    "only_critical": "僅關鍵路徑",
+    "empty": "未完成的事項之間還沒有依賴關係。",
+    "critical_other": "{{count}} 個事項在等待"
   }
 }
