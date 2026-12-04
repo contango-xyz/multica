@@ -2063,5 +2063,12 @@
     "marker_notify": "阻塞結束後通知 {{name}}。",
     "marker_unavailable": "{{name}} 目前無法執行，阻塞結束後不會自動開始。",
     "marker_unassigned": "未指派負責人，阻塞結束後不會自動開始。"
+  },
+  "dependencies": {
+    "page_title": "依賴關係",
+    "hide_closed": "隱藏已完成和已取消",
+    "only_critical": "僅關鍵路徑",
+    "empty": "未完成的事項之間還沒有依賴關係。",
+    "critical_other": "{{count}} 個事項在等待"
   }
 }

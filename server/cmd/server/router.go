@@ -2372,6 +2372,8 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 				r.Get("/child-progress", h.ChildIssueProgress)
 				r.Get("/pull-requests", h.ListIssuePullRequestSummaries)
 				r.Get("/children", h.ListChildrenByParents)
+				// contango patch 9/10: the workspace dependency graph page.
+				r.Get("/dependency-graph", h.ListDependencyGraph)
 				r.Get("/grouped", h.ListGroupedIssues)
 				// The caller's issues with an agent result they have not seen
 				// yet; backs the sidebar's unread dot.

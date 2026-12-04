@@ -19,7 +19,8 @@ import { inboxTabFromParam } from "../../inbox/components/inbox-view";
 import { IssueContextMenuProvider } from "../../issues/actions";
 import { useIssueViewActions } from "../../issue-views/use-view-actions";
 import { useT } from "../../i18n";
-import { PanelBody, PanelHeader, isPathWithin } from "../panel-nav";
+import { PanelBody, PanelHeader, PanelLink, PanelList, isPathWithin } from "../panel-nav";
+import { routeIconForPath } from "../route-icon-components";
 import { INBOX_LIST, InboxSection, useInboxSectionRows } from "./inbox-section";
 import { PinnedSection, usePanelPins } from "./pinned-section";
 import { useKeptActiveItem } from "./sidebar-tree";
@@ -270,8 +271,20 @@ export function WorkPanel() {
               locatedSource={locatedSource}
             />
           )}
+
+          {/* contango: the issue dependency graph (patch 9/10). */}
+          <DependenciesLink href={p.dependencies()} pathname={pathname} label={t(($) => $.nav.dependencies)} />
         </PanelBody>
       </IssueContextMenuProvider>
     </>
+  );
+}
+
+function DependenciesLink({ href, pathname, label }: { href: string; pathname: string; label: string }) {
+  const Icon = routeIconForPath(href);
+  return (
+    <PanelList className="mt-2">
+      <PanelLink href={href} icon={<Icon />} label={label} active={isPathWithin(pathname, href)} />
+    </PanelList>
   );
 }

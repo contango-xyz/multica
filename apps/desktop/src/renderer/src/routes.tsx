@@ -21,6 +21,7 @@ import { ProjectsPage } from "@multica/views/projects/components";
 import { DashboardPage } from "@multica/views/dashboard";
 import { AutopilotsPage } from "@multica/views/autopilots/components";
 import { MyIssuesPage } from "@multica/views/my-issues";
+import { DependenciesPage } from "@multica/views/dependencies";
 import { SkillsPage } from "@multica/views/skills";
 import { AppsPage } from "@multica/views/apps";
 import { DesktopRuntimesPage } from "./components/desktop-runtimes-page";
@@ -185,6 +186,7 @@ export const appRoutes: RouteObject[] = [
           { path: "chat", element: <ChatPage /> },
           { path: "attachments/:id/preview", element: <AttachmentPreviewRoute /> },
           { path: "usage", element: <DashboardPage /> },
+          { path: "dependencies", element: <DependenciesPage /> },
           { path: "settings", element: <DesktopSettingsRoute /> },
         ],
       },

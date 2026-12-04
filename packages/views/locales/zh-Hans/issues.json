@@ -2063,5 +2063,12 @@
     "marker_notify": "阻塞结束后通知 {{name}}。",
     "marker_unavailable": "{{name}} 当前无法运行，阻塞结束后不会自动开始。",
     "marker_unassigned": "未指派负责人，阻塞结束后不会自动开始。"
+  },
+  "dependencies": {
+    "page_title": "依赖关系",
+    "hide_closed": "隐藏已完成和已取消",
+    "only_critical": "仅关键路径",
+    "empty": "未完成的事项之间还没有依赖关系。",
+    "critical_other": "{{count}} 个事项在等待"
   }
 }

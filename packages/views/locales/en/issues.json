@@ -2157,5 +2157,13 @@
     "marker_notify": "{{name}} is notified once these end.",
     "marker_unavailable": "{{name}} can't run right now, so nothing starts when these end.",
     "marker_unassigned": "No assignee, so nothing starts when these end."
+  },
+  "dependencies": {
+    "page_title": "Dependencies",
+    "hide_closed": "Hide done and cancelled",
+    "only_critical": "Only critical path",
+    "empty": "No dependencies between open issues yet.",
+    "critical_one": "{{count}} card waits on this",
+    "critical_other": "{{count}} cards wait on this"
   }
 }

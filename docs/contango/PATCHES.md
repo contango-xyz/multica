@@ -171,67 +171,76 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   waiting) is related but still accepts a wait on the run's own events. Ported without changes.
 - **Drop when:** upstream rejects it, or lets a run's own completion satisfy the wakeup.
 
-### 9. Issue dependencies ("blocked by")
+### 9. Dependency graph on upstream blockers (patches 9 + 10 merged at v0.14.1)
 
-- **What:** "issue X is blocked by issue Y" as data, so the board and its automation can rank the
-  critical path instead of reading blockers out of comment prose (owner, 2026-10-25). One edge per
-  pair in the existing `issue_dependency` table, always `type = 'blocked_by'`; "blocks" is the same
-  edge read from the other side. API: `GET/POST /api/issues/{id}/dependencies` (body
-  `{"blocked_by": "<uuid or CTG-N>"}`) and `DELETE /api/issues/{id}/dependencies/{blockerId}`.
-  Both issues must be in the workspace; self-edges are 400 and cycles 409. Add and remove are
-  idempotent, bump the issue revision and write a `dependency_added` / `dependency_removed`
-  activity. `GET /api/issues/{id}` and `GET /api/issues` carry `blocked_by` and `blocks`
-  (`id, identifier, number, title, status`). CLI: `multica issue dependency list|add|remove
-  <issue> [--blocked-by <issue>]`. Web UI: patch 10.
-- **Commit:** `feat(server): issue dependencies — blocked-by API, CLI and issue fields (contango)`.
-- **Touches:** `server/pkg/db/queries/issue_dependency.sql` (ours) and its generated code,
-  `server/internal/handler/contango_issue_dependency{,_test}.go` (ours),
-  `server/internal/handler/issue.go` (`IssueResponse` fields, `GetIssue`, `ListIssues`),
-  `server/cmd/server/router.go`, `server/cmd/multica/cmd_issue_dependency{,_test}.go` (ours),
-  `server/cmd/migrate/main.go` (cleanup entry).
-- **Migrations:** `593_issue_dependency_edge_unique` (unique index on
-  `(issue_id, depends_on_issue_id, type)`, concurrent). The table and its cascading foreign keys
-  come from upstream's `001_init`, so deleting an issue removes its edges.
-- **Upstream status:** none as of v0.7.0: the table has existed since `001_init` with no queries,
-  API or CLI.
-- **Drop when:** upstream ships issue relations; migrate the edges to its model first.
-
-### 10. Issue dependencies in the web app, and the dependency graph
-
-- **What:** the web UI for patch 9 (owner, 2026-10-25: a graph, and a reference on each card).
-  The issue sidebar shows "Blocked by" and "Blocks" sections (status icon, identifier, title,
-  link), each hidden while empty. Board cards and list rows show "Blocked by N" / "Blocks N" pills
-  counting open issues only, with the identifiers in a native tooltip. A workspace page
-  `/{slug}/dependencies` (a row at the bottom of the Work panel) draws every open issue on a blocked-by edge as a
-  layered left-to-right graph, blockers on the left, coloured by status, with the "Critical path"
-  number property as a badge and nodes at 3 or more outlined; filters hide done/cancelled (on by
-  default) and show only the critical path. Read-only: edges are still edited with the CLI/API.
-  Server: `GET /api/issues/dependency-graph` returns `{nodes, edges}` in one call (nodes carry
-  `critical_path`, read from the workspace property named "Critical path"; edges are
-  `{from: blocker, to: blocked}`). Fork CI builds `ghcr.io/contango-xyz/multica-web`. Web only:
-  the desktop router has no `dependencies` route, so the shared sidebar entry has no desktop page.
-- **Commits:** `feat(server): workspace dependency graph endpoint (contango)`, `feat(views):
-  issue dependency sections, card markers and graph page (contango)`, `ci: build the web image
-  from contango branches (contango)`.
-- **Touches:** ours: `packages/views/issues/components/issue-dependencies{,.test}.tsx`,
-  `packages/views/dependencies/`, `apps/web/app/[workspaceSlug]/(dashboard)/dependencies/`,
-  `.github/workflows/contango-web-image.yml`. Upstream files: `packages/core/types/{issue,api,
-  index}.ts`, `packages/core/api/{schemas,client}.ts`, `packages/core/issues/queries.ts`,
-  `packages/core/paths/{paths,route-icons,tab-subject,reserved-slugs,consistency.test}.ts`,
-  `packages/core/diagnostics/diagnostic-context.ts`, the workspace-paths mocks in
-  `packages/views/{search,layout}/*.test.tsx`,
-  `packages/views/issues/components/{issue-detail,board-card,list-row}.tsx`,
-  `packages/views/layout/route-icon-components.tsx`, `packages/views/layout/panels/work-panel.tsx`
-  (the Dependencies row; upstream's rail replaced `app-sidebar.tsx` in v0.8.0),
-  `packages/core/paths/spaces.ts` (`dependencies` belongs to the Work space),
-  `packages/views/search/use-root-model.ts` (palette keywords),
-  `packages/views/editor/utils/link-handler.ts`,
-  `packages/views/package.json`, `packages/views/locales/*/{issues,layout}.json`,
-  `apps/web/proxy.ts`, `server/internal/handler/reserved_slugs.json`, plus the server files of
-  patch 9 (`issue_dependency.sql`, `contango_issue_dependency{,_test}.go`, `router.go`).
-- **Migrations:** none. **Lockfile:** unchanged (the graph is hand-rolled SVG).
-- **Upstream status:** none as of v0.7.0.
-- **Drop when:** patch 9 is dropped, or upstream ships an issue relations UI.
+- **What:** since v0.14.1 issue dependencies are upstream's issue blockers (MUL-8860, `issue_blocker`;
+  owner decision 2026-12-04). The fork keeps only the workspace dependency graph: page
+  `/{slug}/dependencies` (a row at the bottom of the Work panel, web and desktop) drawing every issue on a
+  blocker edge as a layered left-to-right graph, blockers on the left, coloured by status, the "Critical
+  path" number property as a badge and nodes at 3 or more outlined; filters hide done/cancelled (on by
+  default) and show only the critical path; stage waits are dashed. Read-only. Server:
+  `GET /api/issues/dependency-graph` returns `{nodes, edges}` in one call, read from
+  `effective_issue_blocker` (manual edges, and sub-issue stage waits between neighbouring stages only).
+  Nodes carry `id, identifier, number, title, status, critical_path` (the workspace property named
+  "Critical path"); edges are `{from: blocker, to: waiting issue, via: "manual" | "stage"}`. Issues in a
+  private project the caller cannot see are dropped with their edges, and a node is listed only with a
+  visible edge.
+- **What changed for users, agents and scripts at v0.14.1:**
+  - Removed fork API: `GET/POST /api/issues/{id}/dependencies`, `DELETE /api/issues/{id}/dependencies/{blockerId}`,
+    the `blocks` field on issues, the `dependency_added` / `dependency_removed` activities (upstream writes
+    no activity for blocker edits; its `issue:updated` event carries `blockers_changed`).
+  - `blocked_by` on issue responses is now upstream's: `[{id, identifier, title, status, via, closed}]`
+    (no `number`; `via` is `manual` or `stage`; closed blockers are listed with `closed: true`), plus
+    `blocked_count` (open blockers, including ones the caller cannot see). `GET /api/issues/{id}` also
+    returns `blocking` (the issues waiting on it). Edges are written through `blocked_by` /
+    `remove_blocked_by` (arrays of issue UUIDs) on `POST /api/issues` and `PUT /api/issues/{id}`;
+    `GET /api/issues?blocked=true` lists issues still waiting.
+  - CLI (upstream's, identifiers or UUIDs):
+    `multica issue dependency list X` → `multica issue get X` (JSON `blocked_by`, `blocked_count`, `blocking`);
+    `multica issue dependency add X --blocked-by Y` → `multica issue update X --blocked-by Y` (repeatable;
+    also on `issue create`);
+    `multica issue dependency remove X --blocked-by Y` → `multica issue update X --remove-blocked-by Y`;
+    issues still waiting: `multica issue list --blocked`.
+  - Behaviour: an issue with an open blocker (manual, or an earlier sub-issue stage) gets no agent run
+    until every blocker is done or cancelled; then upstream's `blockers_done` system wakeup starts the
+    assignee's run (owner OK'd). Upstream refuses edges between a parent and its descendants and cycles
+    through stages (400; the fork answered a cycle with 409).
+  - SQL: `issue_dependency` is frozen (kept, nothing reads or writes it). Read `issue_blocker`
+    (`issue_id` waits on `blocker_issue_id`, `created_by_type/id`, `created_at`) or the view
+    `effective_issue_blocker` (adds stage waits, column `via`); `issue_has_open_blockers(ws, issue)` is
+    the run gate.
+  - Web UI: upstream's Relations section in the issue sidebar, the blocked marker on cards and rows and
+    the "Blocked" filter replace our "Blocked by"/"Blocks" sidebar sections and pills.
+- **Commit:** `feat(issues): dependency graph on upstream issue blockers; copy issue_dependency edges
+  (contango patch 9)`.
+- **Touches:** ours: `server/pkg/db/queries/contango_dependency_graph.sql` (+ generated),
+  `server/internal/handler/contango_dependency_graph{,_test}.go`,
+  `server/cmd/migrate/contango_issue_dependency_to_blocker_test.go`, `packages/views/dependencies/`,
+  `apps/web/app/[workspaceSlug]/(dashboard)/dependencies/`. Upstream files: `server/cmd/server/router.go`
+  (one route), `server/cmd/migrate/main.go` (593 in `concurrentIndexCleanups`),
+  `server/internal/migrations/migrations_lint_test.go` (593 exemption),
+  `server/internal/handler/reserved_slugs.json` + generated `packages/core/paths/reserved-slugs.ts`,
+  `packages/core/types/api.ts`, `packages/core/api/{schemas,client,schema.test}.ts`,
+  `packages/core/issues/queries.ts`, `packages/core/paths/{paths,route-icons,tab-subject,spaces,consistency.test}.ts`,
+  `packages/core/diagnostics/diagnostic-context.ts`, `packages/views/layout/{route-icon-components.tsx,panels/work-panel.tsx}`,
+  the workspace-paths mocks in `packages/views/layout/global-shortcuts.*.test.tsx`,
+  `packages/views/search/use-root-model.ts`, `packages/views/editor/utils/link-handler.ts`,
+  `packages/views/package.json`, `packages/views/locales/*/{issues,layout}.json` (every locale),
+  `apps/web/proxy.ts`, `apps/desktop/src/renderer/src/routes.tsx`. The web image workflow lives in patch 0.
+- **Migrations:** `593_issue_dependency_edge_unique` (unique index on `issue_dependency(issue_id,
+  depends_on_issue_id, type)`; ran in production, kept; upstream also uses 593, so it is in
+  `contangoMigrationStems`). The table itself is upstream's `001_init`.
+  `779_issue_dependency_to_blocker` copies every edge into `issue_blocker`: `blocked_by` rows as
+  (issue_id waits on depends_on_issue_id), `blocks` rows reversed, `related` ignored; both issues must
+  exist in the same workspace; `created_by` is the actor of the edge's last `dependency_added` activity,
+  else the waiting issue's creator; `created_at` that activity's time. Edges are inserted one by one with
+  ON CONFLICT DO NOTHING: an edge upstream's rules refuse (parent/descendant, cycle through stages) is
+  skipped and named in a `migration report` log line, so the upgrade never fails on one. Upstream's insert
+  trigger arms the `blockers_done` wakeup of every issue that still has an open blocker, the same as an
+  API write. Down is a no-op (copied rows are not tagged and may have been edited since; rolling back past
+  743 drops `issue_blocker`).
+- **Upstream status:** v0.14.1 has issue blockers, API, CLI and UI (MUL-8860) but no workspace graph.
+- **Drop when:** upstream ships a dependency graph view.
 
 ### 11. Desktop build for macOS (own app id, push, update feed)
 

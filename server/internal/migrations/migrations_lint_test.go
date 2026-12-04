@@ -18,6 +18,9 @@ var contangoMigrationStems = map[string]bool{
 	"564_push_device":             true,
 	"565_push_device_token_index": true,
 	"566_push_device_user_index":  true,
+	// Patch 9/10 (issue dependencies, now copied to issue_blocker by 779):
+	// upstream also uses 593.
+	"593_issue_dependency_edge_unique": true,
 }
 
 func TestMigrationNumericPrefixesAreUnique(t *testing.T) {

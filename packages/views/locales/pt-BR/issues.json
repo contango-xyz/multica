@@ -2157,5 +2157,13 @@
     "marker_notify": "{{name}} é notificado assim que terminarem.",
     "marker_unavailable": "{{name}} não pode executar agora, então nada inicia quando terminarem.",
     "marker_unassigned": "Sem responsável, então nada inicia quando terminarem."
+  },
+  "dependencies": {
+    "page_title": "Dependências",
+    "hide_closed": "Ocultar concluídas e canceladas",
+    "only_critical": "Somente caminho crítico",
+    "empty": "Ainda não há dependências entre tarefas abertas.",
+    "critical_one": "{{count}} cartão aguarda esta",
+    "critical_other": "{{count}} cartões aguardam esta"
   }
 }

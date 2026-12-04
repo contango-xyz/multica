@@ -2063,5 +2063,12 @@
     "marker_notify": "すべて終了すると {{name}} に通知されます。",
     "marker_unavailable": "{{name}} は現在実行できないため、すべて終了しても自動では開始しません。",
     "marker_unassigned": "担当者がいないため、すべて終了しても自動では開始しません。"
+  },
+  "dependencies": {
+    "page_title": "依存関係",
+    "hide_closed": "完了とキャンセルを非表示",
+    "only_critical": "クリティカルパスのみ",
+    "empty": "未完了の課題間に依存関係はまだありません。",
+    "critical_other": "{{count}} 件が待機中"
   }
 }
