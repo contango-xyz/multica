@@ -147,6 +147,7 @@ import {
   useSmartInboxOn,
   useSmartInboxUrlChoice,
 } from "./use-smart-inbox";
+import { SignalBody } from "./signal-body";
 
 
 /** The phone's Inbox list, apart from the Work panel section's. */
@@ -1297,6 +1298,8 @@ export function InboxPage() {
         <div className="mt-4 text-body leading-relaxed text-foreground">
           {t(($) => $.detail.project_owner_joined_body, { name: detailItem.details.joined_by })}
         </div>
+      ) : detailItem.body && detailItem.type === "signal" ? (
+        <SignalBody body={detailItem.body} className="mt-4 text-body text-foreground" />
       ) : detailItem.body ? (
         <div className="mt-4 whitespace-pre-wrap text-body leading-relaxed text-foreground">
           {detailItem.body}

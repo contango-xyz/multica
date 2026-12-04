@@ -419,7 +419,10 @@
       "confirm_archive_description": "Todas as entradas da caixa de entrada nesses cartões vão para Arquivados. Você pode restaurá-las de lá.",
       "confirm_archive": "Arquivar",
       "archive": "Arquivar",
-      "notice": "Lembrete"
+      "notice": "Lembrete",
+      "col_holds_mvp": "Segura MVP",
+      "col_oldest_wait": "Espera mais antiga",
+      "mvp_note": "Segura MVP: cartões abertos do MVP que os pedidos abertos desta pessoa seguram (cada cartão uma vez). Espera mais antiga: o pedido aberto mais antigo dela."
     }
   }
 }
