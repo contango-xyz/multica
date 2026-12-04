@@ -1995,6 +1995,10 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 		r.With(handler.RequireHumanActor).Get("/api/me/deletion/preflight", h.GetAccountDeletionPreflight)
 		r.With(handler.RequireHumanActor).Post("/api/me/deletion/code", h.SendAccountDeletionCode)
 		r.With(handler.RequireHumanActor).Post("/api/me/deletion", h.DeleteAccount)
+		// Push devices (contango patch 1) belong to the person's phone: no agent
+		// run or machine token registers or removes one.
+		r.With(handler.RequireHumanActor).Post("/api/push/devices", h.RegisterPushDevice)
+		r.With(handler.RequireHumanActor).Delete("/api/push/devices/{token}", h.UnregisterPushDevice)
 		// Credential minting is human-only (MUL-8154): an agent task token
 		// (mat_) authenticates as its owner, so
 		// without this guard a prompt-injected agent could trade its scoped,

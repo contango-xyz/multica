@@ -55,25 +55,29 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
 
 - **What:** native APNs push for inbox items and chat replies. `push_device` table,
   `POST/DELETE /api/push/devices`, APNs token-auth client, dispatcher that follows the desktop
-  notification preferences; skips devices silent for 30 days and IM-channel chats. Mobile registers,
-  routes taps (once per tap across workspace switches), syncs the badge. Inert unless
-  `MULTICA_APNS_*` is set.
-- **Commits:** `docs: design for iOS push notifications …` through
-  `fix(mobile): handle each notification tap once across workspace switches` (14 commits), and
-  `feat(server): richer push text — ticket id + what happened, issue title as subtitle` (CTG-823).
+  notification preferences (`system_notifications`; chat replies also `chat_replies`); skips devices
+  silent for 30 days and IM-channel chats. Push text: ticket id + what happened, issue title as
+  subtitle (CTG-823). Mobile registers, routes taps (once per tap across workspace switches), syncs
+  the badge. Inert unless `MULTICA_APNS_*` is set.
+- **Commit:** `feat(push): iOS push notifications for inbox items and chat replies (contango patch 1)`.
 - **Touches:** `server/internal/push/*` (ours), `server/cmd/server/{main,router}.go`,
-  `server/internal/handler/handler.go`, `server/pkg/db/queries/push_device.sql`, `apps/mobile/*`,
-  `apps/mobile/package.json` (`expo-application`, `expo-notifications`), `pnpm-lock.yaml`.
+  `server/internal/handler/push_device.go`, `account_deletion_cleanup.go` (one call),
+  `server/pkg/db/queries/push_device.sql`, `apps/mobile/*`,
+  `apps/mobile/package.json` (`expo-application`, `expo-notifications`), `pnpm-lock.yaml`; tests
+  `cmd/server/contango_push_device_routes_test.go`, `handler/contango_push_device_account_deletion_test.go`,
+  one entry each in upstream's `private_project_routes_test.go` and `workspace_delete_manifest_test.go`.
 - **Migrations:** `564_push_device`, `565_push_device_token_index`, `566_push_device_user_index`
   (applied in production; permanent). Upstream also uses 564–566, so
-  `server/internal/migrations/migrations_lint_test.go` exempts these three stems from
-  `TestMigrationNumericPrefixesAreUnique` (commit `test(migrations): exempt the fork's push_device
-  migrations from the unique-prefix lint (contango)`). Number new fork migrations after upstream's
-  highest (778 at v0.14.1) to avoid adding to that list.
-- **Also carries:** `.github/workflows/contango-backend-image.yml` (builds
-  `ghcr.io/contango-xyz/multica-backend:<sha7>` on every `contango/**` push) and
-  `docs/contango/push-rollout.md`.
-- **Upstream status:** none as of v0.7.0 (no APNs or device push).
+  `server/internal/migrations/migrations_lint_test.go` exempts these stems (`contangoMigrationStems`,
+  added in this commit) from `TestMigrationNumericPrefixesAreUnique`. Number new fork migrations after
+  upstream's highest (778 at v0.14.1, so ≥ 779) to avoid adding to that list.
+- **Also carries:** `docs/contango/push-rollout.md` (the backend image workflow moved to patch 0).
+- **Upstream status:** none as of v0.14.1 (no APNs or device push). Upstream's snoozed rows publish
+  `inbox:snoozed`, not `inbox:new`, so a snoozed notification is not pushed.
+- **v0.14.1 port:** `/api/push/devices` routes take upstream's `RequireHumanActor` (a run's task token
+  authenticates as its owner and must not register or remove the owner's phone); a chat reply push
+  honours the new `chat_replies` preference like desktop's banner; upstream's account deletion
+  (MUL-10578) now also deletes the account's push devices (`DeletePushDevicesByUser`).
 - **Drop when:** upstream ships mobile push. Then migrate our `push_device` rows or drop the table
   in a new migration.
 

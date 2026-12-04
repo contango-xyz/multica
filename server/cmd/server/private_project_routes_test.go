@@ -79,6 +79,7 @@ var routeParamsOutsideProjects = map[string]outsideProjectParam{
 	"share-links/{linkId}":           {why: "a workspace join link"},
 	"tokens/{id}":                    {why: "the caller's own access token"},
 	"grants/{id}":                    {why: "the caller's own MCP OAuth grant"},
+	"devices/{token}":                {why: "the caller's own push device (contango patch 1)"},
 	"checkout-sessions/{sessionId}":  {why: "a billing checkout"},
 	"themes/{themeId}":               {why: "a theme store entry"},
 	"screenshots/{mode}":             {why: "a theme screenshot variant"},
