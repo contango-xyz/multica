@@ -290,18 +290,28 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
 
 - **What:** when the web server has `MULTICA_DESKTOP_FEED_URL` (runtime env, absolute feed base),
   `/download` offers the macOS DMG and version read from `<base>/contango-mac.yml` instead of
-  upstream's GitHub release, and the Help menu's "Desktop app" link points at `/download`. Feed
-  failure or unset env keeps upstream behaviour. Only bare `.dmg` file names under the base are
-  accepted; the page then shows only that Mac build (no upstream links or other platforms).
-  Optional `MULTICA_DESKTOP_FEED_DIR` reads the yml from a mounted copy of the feed directory
-  instead of over HTTP (for a web container that cannot reach the feed host); links stay under the URL.
-- **Touches:** ours: `apps/web/features/landing/utils/desktop-feed{,.test}.ts`. Upstream files:
-  `apps/web/features/landing/utils/github-release{,.test}.ts`,
-  `apps/web/app/(landing)/download/download-client{,.test}.tsx`, `apps/web/app/layout.tsx`,
-  `apps/web/components/web-providers.tsx`, `packages/core/config/index.ts` (`desktopDownloadUrl`),
-  `packages/views/layout/help-launcher{,.test}.tsx`, `packages/views/layout/account-menu.tsx` (the
-  account menu's download item, new upstream in v0.8.0).
-- **Upstream status:** none as of v0.7.0.
+  upstream's GitHub release, and the Help menu's and account menu's "Desktop app" links point at
+  `/download`. Feed failure or unset env keeps upstream behaviour. Only bare `.dmg` file names under
+  the base are accepted; the page then shows only that Mac build (no platform list, CLI section or
+  upstream release links). Optional `MULTICA_DESKTOP_FEED_DIR` reads the yml from a mounted copy of
+  the feed directory instead of over HTTP (for a web container that cannot reach the feed host); links stay
+  under the URL.
+- **Commit:** `feat(web): download page offers the fork's desktop build when configured (contango patch 12)`.
+- **Touches:** ours: `apps/web/features/landing/utils/desktop-feed{,.test}.ts`,
+  `apps/web/features/landing/components/download/hero.test.tsx`. Upstream files:
+  `apps/web/features/landing/utils/github-release{,.test}.ts` (`forkOnly`, feed first),
+  `apps/web/app/(landing)/download/download-client.tsx`, `apps/web/features/landing/components/download/hero.tsx`,
+  `apps/web/app/layout.tsx`, `apps/web/components/web-providers.tsx`, `packages/core/config/index.ts`
+  (`desktopDownloadUrl`), `packages/views/layout/help-launcher{,.test}.tsx`,
+  `packages/views/layout/account-menu.tsx`.
+- **Upstream status:** none as of v0.14.1: the homepage relaunch rewrote `/download` (hero with every
+  platform, CLI section, download-started screen) and `DOWNLOAD_URL` is a constant in
+  `packages/views/layout/help-links.ts` (absolute multica.ai). The download source is not configurable.
+- **v0.14.1 port:** re-implemented on the new page: the feed result carries upstream's new `sizes`
+  field (empty), the hero hides its platform list and "What's new" link in fork mode, and the page
+  hides the CLI section. The Help/account-menu links keep reading `desktopDownloadUrl` from the config
+  store, falling back to upstream's constant. The homepage hero uses the same release, so it offers our
+  DMG to Mac visitors in fork mode.
 - **Drop when:** upstream offers a configurable download source.
 
 ### 13. Daemon owner allowlist

@@ -221,3 +221,42 @@ describe("fetchLatestRelease", () => {
     expect(result.assets).toEqual({});
   });
 });
+
+describe("fetchLatestRelease with MULTICA_DESKTOP_FEED_URL (contango patch 12)", () => {
+  const FEED = "https://srv.example.test/desktop/";
+  const YML =
+    "version: 0.14.1-contango.1\nfiles:\n  - url: M-arm64.dmg\n  - url: M-arm64-mac.zip\n";
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("serves the fork build and never calls GitHub when the feed works", async () => {
+    vi.stubEnv("MULTICA_DESKTOP_FEED_URL", FEED);
+    const fetchMock = vi.fn().mockResolvedValue(new Response(YML));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await fetchLatestRelease();
+    expect(result.version).toBe("0.14.1-contango.1");
+    expect(result.forkOnly).toBe(true);
+    expect(result.assets).toEqual({ macArm64Dmg: `${FEED}M-arm64.dmg` });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0]?.[0])).not.toContain("github");
+  });
+
+  it("falls back to upstream releases when the feed fails", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubEnv("MULTICA_DESKTOP_FEED_URL", FEED);
+    const upstream = new Response(
+      JSON.stringify([releasePayload({ tag: "v0.2.14", assets: completeAssets("0.2.14") })]),
+      { status: 200 },
+    );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("", { status: 502 }))
+      .mockResolvedValueOnce(upstream);
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await fetchLatestRelease();
+    expect(result.version).toBe("v0.2.14");
+    expect(result.forkOnly).toBeUndefined();
+  });
+});
