@@ -2079,6 +2079,12 @@ func (d *Daemon) evictRepoCacheLockedWithContext(ctx context.Context, barePath s
 	if d.repoBarePathIsLive(barePath) {
 		return
 	}
+	// contango patch 35: a cache a live process is reading (a git command, a
+	// worktree another daemon made) is kept; the next pass tries again.
+	if pid, busy := dirInUse(barePath); busy {
+		d.logger.Info("gc: skipping repo cache in use by a live process; retrying next pass", "repo", barePath, "pid", pid)
+		return
+	}
 
 	if err := os.RemoveAll(barePath); err != nil {
 		d.logger.Warn("gc: repo cache remove failed", "repo", barePath, "error", err)

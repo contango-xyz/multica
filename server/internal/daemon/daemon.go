@@ -11857,18 +11857,28 @@ func (d *Daemon) reserveEnvRootForGC(envRoot string) (release func(), ok bool) {
 		return nil, false
 	}
 	d.activeEnvRootsMu.Lock()
-	defer d.activeEnvRootsMu.Unlock()
 	d.ensureActiveEnvRootStateLocked()
 	if d.activeEnvRoots[key] > 0 || d.deletingEnvRoots[key] {
+		d.activeEnvRootsMu.Unlock()
 		return nil, false
 	}
 	d.deletingEnvRoots[key] = true
-	return func() {
+	d.activeEnvRootsMu.Unlock()
+	release = func() {
 		d.activeEnvRootsMu.Lock()
 		delete(d.deletingEnvRoots, key)
 		d.activeEnvRootsCond.Broadcast()
 		d.activeEnvRootsMu.Unlock()
-	}, true
+	}
+	// contango patch 35: a live process working inside the directory (its cwd or
+	// an open file) keeps it, whatever the metadata says; the next pass tries
+	// again. Every path that removes from a task directory reserves it here.
+	if pid, busy := dirInUse(envRoot); busy {
+		release()
+		d.logger.Info("gc: skipping task dir in use by a live process; retrying next pass", "dir", envRoot, "pid", pid)
+		return nil, false
+	}
+	return release, true
 }
 
 // markActiveStore records that a task is about to use the given persistent
@@ -11915,6 +11925,12 @@ func (d *Daemon) reserveStoreForDeletion(store string) (commit func(), ok bool) 
 	d.activeStoresMu.Lock()
 	defer d.activeStoresMu.Unlock()
 	if d.activeStores[store] > 0 || d.deletingStores[store] {
+		return nil, false
+	}
+	// contango patch 35: a store a live process (another daemon's agent, a
+	// resumed session) still uses is kept; the next pass tries again.
+	if pid, busy := dirInUse(store); busy {
+		d.logger.Info("gc: skipping store in use by a live process; retrying next pass", "dir", store, "pid", pid)
 		return nil, false
 	}
 	d.deletingStores[store] = true
