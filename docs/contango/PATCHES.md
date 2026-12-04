@@ -171,22 +171,6 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   waiting) is related but still accepts a wait on the run's own events. Ported without changes.
 - **Drop when:** upstream rejects it, or lets a run's own completion satisfy the wakeup.
 
-### 8. A Codex preamble before tool calls is not the run's output
-
-- **What:** on the v2 item protocol, a turn that narrates ("I'll check …"), runs tools and ends
-  without a `final_answer` reported the preamble as `Result.Output`. Commentary-phase messages no
-  longer feed the fallback, and a tool item started after the last message clears it
-  (`onToolActivity`). Legacy `agent_message` protocol unchanged.
-- **Commit:** `fix(agent): a Codex preamble before tool calls is not the run's output (contango)`.
-- **Touches:** `server/pkg/agent/codex.go` (`codexClient` fields, item/started and agent message
-  handlers). Daemon code, so it ships in the fork CLI, not the backend image.
-- **Upstream status:** half fixed in v0.7.2 by MUL-8240 (#9521, `codexOutputSelection`): a message
-  labelled with any phase other than `final_answer` (e.g. `commentary`) no longer becomes the output.
-  Since the v0.8.1 rebase our patch is only the other half: `onToolActivity` →
-  `codexOutputSelection.observeToolActivity()` forgets an unlabelled preamble once a tool item starts
-  after it.
-- **Drop when:** upstream's fallback also ignores an unlabelled message followed by tool activity.
-
 ### 9. Issue dependencies ("blocked by")
 
 - **What:** "issue X is blocked by issue Y" as data, so the board and its automation can rank the
@@ -1031,6 +1015,31 @@ Files: `server/internal/handler/inbox_signal{,_test}.go`, `packages/views/inbox/
 `apps/mobile/components/inbox/{inbox-tabs,signal-detail}.tsx`, `inbox-tabs-archive.test.ts`, `docs/contango/SMART-INBOX.md`.
 Rebase check: none beyond patches 14/43/45 (signal API, tabs, iOS tabs). Drop when: fold into patch 14 (body limit and
 renderer) and 43/45 (Squad columns).
+
+## Dropped at v0.14.1
+
+Patches whose "Drop when" held at the v0.14.1 rebase. Kept here for the record; none of their code is
+on the branch.
+
+### 8. A Codex preamble before tool calls is not the run's output
+
+- **What:** on the v2 item protocol, a turn that narrates ("I'll check …"), runs tools and ends
+  without a `final_answer` reported the preamble as `Result.Output`. Commentary-phase messages no
+  longer feed the fallback, and a tool item started after the last message clears it
+  (`onToolActivity`). Legacy `agent_message` protocol unchanged.
+- **Commit:** `fix(agent): a Codex preamble before tool calls is not the run's output (contango)`.
+- **Touches:** `server/pkg/agent/codex.go` (`codexClient` fields, item/started and agent message
+  handlers). Daemon code, so it ships in the fork CLI, not the backend image.
+- **Upstream status:** half fixed in v0.7.2 by MUL-8240 (#9521, `codexOutputSelection`): a message
+  labelled with any phase other than `final_answer` (e.g. `commentary`) no longer becomes the output.
+  Since the v0.8.1 rebase our patch is only the other half: `onToolActivity` →
+  `codexOutputSelection.observeToolActivity()` forgets an unlabelled preamble once a tool item starts
+  after it.
+- **Drop when:** upstream's fallback also ignores an unlabelled message followed by tool activity.
+- **Dropped at v0.14.1:** upstream MUL-10116 (`3f81d3933`, `fix(agent): stop reporting Codex narration as
+  a run's result`, #11472) ships `codexOutputSelection.observeToolActivity(callID, started)` with
+  start/end pairing, which covers everything ours did. Not ported; the old commit stays on the pre-rebase
+  `contango/main` history only.
 
 ## Last rebase
 
