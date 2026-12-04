@@ -1655,7 +1655,8 @@ WHERE id = (
           JOIN agent_runtime r ON r.id = atq.runtime_id
           WHERE a.id = atq.agent_id
             -- A task's persisted runtime is not authority after an agent rebind.
-            AND a.runtime_id = atq.runtime_id
+            -- A pinned run (context.run_override) stays on the seat it was started on.
+            AND (a.runtime_id = atq.runtime_id OR atq.context->'run_override' IS NOT NULL)
             -- Queued private-runtime rows are claimable so the handler can
             -- settle an owner mismatch through the existing FailTask path
             -- before daemon delivery. Public runtimes remain shareable across
@@ -3091,13 +3092,13 @@ INSERT INTO agent_task_queue (
     channel_context_revision, handoff_note, workflow_step, id
 )
 SELECT
-    p.agent_id, COALESCE(a.runtime_id, p.runtime_id), p.issue_id, p.chat_session_id, p.autopilot_run_id,
+    p.agent_id, CASE WHEN p.context->'run_override' IS NOT NULL THEN p.runtime_id ELSE COALESCE(a.runtime_id, p.runtime_id) END, p.issue_id, p.chat_session_id, p.autopilot_run_id,
     p.doc_id, p.doc_thread_id, p.doc_comment_id,
     CASE WHEN $2::timestamptz IS NOT NULL THEN 'deferred' ELSE 'queued' END,
     CASE WHEN p.chat_session_id IS NOT NULL THEN GREATEST(p.priority, 3) ELSE p.priority END,
     p.trigger_comment_id, p.coalesced_comment_ids, p.trigger_summary, p.context,
     CASE WHEN p.failure_reason IS NOT DISTINCT FROM 'codex_semantic_inactivity'
-              OR COALESCE(a.runtime_id, p.runtime_id) IS DISTINCT FROM p.runtime_id THEN NULL
+              OR CASE WHEN p.context->'run_override' IS NOT NULL THEN p.runtime_id ELSE COALESCE(a.runtime_id, p.runtime_id) END IS DISTINCT FROM p.runtime_id THEN NULL
          ELSE p.session_id END,
     p.work_dir,
     p.attempt + 1, COALESCE($3::int, p.max_attempts), p.id,
@@ -3123,7 +3124,7 @@ SELECT
 FROM agent_task_queue p
 LEFT JOIN agent a ON a.id = p.agent_id
 WHERE p.id = $1
-  AND lock_task_owner_rows(p.agent_id, p.issue_id, COALESCE(a.runtime_id, p.runtime_id))
+  AND lock_task_owner_rows(p.agent_id, p.issue_id, CASE WHEN p.context->'run_override' IS NOT NULL THEN p.runtime_id ELSE COALESCE(a.runtime_id, p.runtime_id) END)
 ON CONFLICT (issue_id, agent_id, (COALESCE(comment_thread_id, '00000000-0000-0000-0000-000000000000'::uuid))) WHERE status IN ('queued', 'dispatched')
        OR (status = 'deferred' AND context->>'channel_issue_media_pending' = 'true')
 DO NOTHING
@@ -3164,6 +3165,8 @@ type CreateRetryTaskParams struct {
 // Chat retry priority keeps older input ahead of newer turns. A non-NULL fire_at
 // defers dispatch until promotion. max_attempts optionally persists the effective
 // ceiling; it does not re-enable tasks whose retry budget was disabled.
+// A pinned run (context.run_override, contango patch 29) retries on the seat it
+// was pinned to, so the retry's runtime and its run_override stay consistent.
 func (q *Queries) CreateRetryTask(ctx context.Context, arg CreateRetryTaskParams) (AgentTaskQueue, error) {
 	row := q.db.QueryRow(ctx, createRetryTask,
 		arg.ID,
@@ -3378,7 +3381,7 @@ func (q *Queries) DeleteUnstartedQuickCreateRetryTask(ctx context.Context, taskI
 const expireStaleQueuedTasks = `-- name: ExpireStaleQueuedTasks :many
 WITH victims AS (
     SELECT id FROM agent_task_queue
-    WHERE status = 'queued' AND context->>'wakeup_id' IS NULL
+    WHERE status = 'queued' AND (context->>'wakeup_id' IS NULL OR context->'run_override' IS NOT NULL)
       AND created_at < now() - make_interval(secs => $1::double precision)
       AND (
           runtime_id IS NULL
@@ -4814,6 +4817,9 @@ WITH retired_sessions AS (
       AND COALESCE(t.context->>'type', '') <> 'triage'
       AND t.session_id IS NOT NULL
       AND t.status IN ('completed', 'failed', 'cancelled')
+      -- A pinned run's session stays out of the agent's own conversation;
+      -- only a retry of a pinned run (also pinned) may continue it.
+      AND (t.context->'run_override' IS NULL OR $3::bool)
     ORDER BY t.session_id, COALESCE(t.completed_at, t.started_at, t.dispatched_at, t.created_at) DESC
 )
 SELECT session_id, work_dir, runtime_id, status, started_at, issue_snapshot FROM latest_per_session
@@ -4867,8 +4873,9 @@ LIMIT 1
 `
 
 type GetLastTaskSessionParams struct {
-	AgentID pgtype.UUID `json:"agent_id"`
-	IssueID pgtype.UUID `json:"issue_id"`
+	AgentID       pgtype.UUID `json:"agent_id"`
+	IssueID       pgtype.UUID `json:"issue_id"`
+	IncludePinned bool        `json:"include_pinned"`
 }
 
 type GetLastTaskSessionRow struct {
@@ -4905,7 +4912,7 @@ type GetLastTaskSessionRow struct {
 // newest one. Measuring against the newest one would then tell an agent whose
 // resumed memory predates an edit that the issue is unchanged.
 func (q *Queries) GetLastTaskSession(ctx context.Context, arg GetLastTaskSessionParams) (GetLastTaskSessionRow, error) {
-	row := q.db.QueryRow(ctx, getLastTaskSession, arg.AgentID, arg.IssueID)
+	row := q.db.QueryRow(ctx, getLastTaskSession, arg.AgentID, arg.IssueID, arg.IncludePinned)
 	var i GetLastTaskSessionRow
 	err := row.Scan(
 		&i.SessionID,
@@ -5302,6 +5309,28 @@ func (q *Queries) HasPendingTaskForIssueAndAgentInThread(ctx context.Context, ar
 	var has_pending bool
 	err := row.Scan(&has_pending)
 	return has_pending, err
+}
+
+const hasQueuedPinnedTask = `-- name: HasQueuedPinnedTask :one
+SELECT EXISTS (
+    SELECT 1 FROM agent_task_queue
+    WHERE agent_id = $1 AND runtime_id = $2 AND status = 'queued'
+      AND context->'run_override' IS NOT NULL
+)::bool AS pinned
+`
+
+type HasQueuedPinnedTaskParams struct {
+	AgentID   pgtype.UUID `json:"agent_id"`
+	RuntimeID pgtype.UUID `json:"runtime_id"`
+}
+
+// Whether this agent has a queued run pinned to a runtime it is not bound to
+// (contango patch 29), so the claim's early rebind check lets it through.
+func (q *Queries) HasQueuedPinnedTask(ctx context.Context, arg HasQueuedPinnedTaskParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasQueuedPinnedTask, arg.AgentID, arg.RuntimeID)
+	var pinned bool
+	err := row.Scan(&pinned)
+	return pinned, err
 }
 
 const hasRetryTaskForParent = `-- name: HasRetryTaskForParent :one
@@ -6574,7 +6603,8 @@ WHERE atq.runtime_id = $1
       FROM agent a
       JOIN agent_runtime r ON r.id = atq.runtime_id
       WHERE a.id = atq.agent_id
-        AND a.runtime_id = atq.runtime_id
+        -- A pinned run (context.run_override) stays on the seat it was started on.
+        AND (a.runtime_id = atq.runtime_id OR atq.context->'run_override' IS NOT NULL)
         AND (
             r.visibility = 'public'
             OR r.visibility = 'private'
@@ -6690,7 +6720,8 @@ WHERE atq.runtime_id = ANY($1::uuid[])
       FROM agent a
       JOIN agent_runtime r ON r.id = atq.runtime_id
       WHERE a.id = atq.agent_id
-        AND a.runtime_id = atq.runtime_id
+        -- A pinned run (context.run_override) stays on the seat it was started on.
+        AND (a.runtime_id = atq.runtime_id OR atq.context->'run_override' IS NOT NULL)
         AND (
             r.visibility = 'public'
             OR r.visibility = 'private'
@@ -8819,6 +8850,8 @@ reassigned AS (
     WHERE agent_id = $1
       AND status IN ('queued', 'deferred')
       AND runtime_id IS DISTINCT FROM $2
+      -- A run pinned to a seat (contango patch 29) must not follow the agent.
+      AND context->'run_override' IS NULL
       AND (SELECT ok FROM fence)
     RETURNING id
 )
@@ -8952,7 +8985,8 @@ WHERE id = (
           FROM agent a
           JOIN agent_runtime r ON r.id = atq.runtime_id
           WHERE a.id = atq.agent_id
-            AND a.runtime_id = atq.runtime_id
+            -- A pinned run (context.run_override) stays on the seat it was started on.
+            AND (a.runtime_id = atq.runtime_id OR atq.context->'run_override' IS NOT NULL)
             AND (
                 r.visibility = 'public'
                 OR (
@@ -9087,7 +9121,8 @@ WITH candidates AS MATERIALIZED (
           FROM agent a
           JOIN agent_runtime r ON r.id = atq.runtime_id
           WHERE a.id = atq.agent_id
-            AND a.runtime_id = atq.runtime_id
+            -- A pinned run (context.run_override) stays on the seat it was started on.
+            AND (a.runtime_id = atq.runtime_id OR atq.context->'run_override' IS NOT NULL)
             AND (
                 r.visibility = 'public'
                 OR (
@@ -9350,7 +9385,8 @@ WITH candidates AS MATERIALIZED (
           FROM agent a
           JOIN agent_runtime r ON r.id = atq.runtime_id
           WHERE a.id = atq.agent_id
-            AND a.runtime_id = atq.runtime_id
+            -- A pinned run (context.run_override) stays on the seat it was started on.
+            AND (a.runtime_id = atq.runtime_id OR atq.context->'run_override' IS NOT NULL)
             AND (
                 r.visibility = 'public'
                 OR (
