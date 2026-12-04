@@ -1823,6 +1823,11 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 	// Daemon API routes (require daemon token or valid user token)
 	r.Route("/api/daemon", func(r chi.Router) {
 		r.Use(middleware.DaemonAuth(queries, patCache, daemonTokenCache))
+		// contango patch 13: only allowlisted accounts may run a daemon.
+		r.Use(middleware.DaemonOwnerAllowlist(
+			middleware.ParseDaemonAllowedEmails(os.Getenv("MULTICA_DAEMON_ALLOWED_EMAILS")),
+			middleware.UserEmailLookupFor(queries),
+		))
 
 		r.Post("/register", h.DaemonRegister)
 		r.Post("/deregister", h.DaemonDeregister)
