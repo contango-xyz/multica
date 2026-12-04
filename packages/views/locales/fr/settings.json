@@ -1085,7 +1085,7 @@
     },
     "work_hours": {
       "label": "Heures de travail",
-      "description": "Les rappels sur les demandes qui vous attendent n'arrivent que pendant ces heures. Les nouvelles demandes vous notifient toujours immédiatement.",
+      "description": "En dehors de ces heures, seules les notifications critiques arrivent sur votre téléphone et votre bureau, et les rappels de demandes qui vous attendent encore attendent aussi. Tout arrive quand même dans votre boîte de réception.",
       "not_set": "Non défini : les rappels suivent l'horaire de l'équipe (07:00–22:00 UTC, tous les jours). Les nouvelles demandes vous notifient toujours immédiatement.",
       "zone": "Fuseau horaire",
       "days": "Jours travaillés",
@@ -1094,6 +1094,38 @@
       "save": "Enregistrer",
       "clear": "Effacer",
       "saved": "Heures de travail enregistrées"
+    },
+    "levels": {
+      "title": "Niveaux de notification",
+      "description": "Chaque notification a un niveau. Choisissez le niveau minimum qui arrive sur votre téléphone et votre bureau ; la boîte de réception affiche toujours tout. En dehors de vos heures de travail, seul le Critique passe.",
+      "phone": "Notifications téléphone à partir de",
+      "desktop": "Alertes bureau à partir de",
+      "names": {
+        "low": "Faible",
+        "normal": "Normal",
+        "high": "Élevé",
+        "critical": "Critique",
+        "off": "Désactivé"
+      },
+      "categories": {
+        "merge_requests": "Demandes de merge et d’approbation",
+        "status_changes": "Changements de statut",
+        "subscribed": "Activité sur les tâches que vous suivez",
+        "comments": "Commentaires et réactions",
+        "updates": "Changements de priorité et de dates",
+        "agent_activity": "Un agent a terminé une tâche",
+        "fyi": "Pour information",
+        "mentions": "Mentions",
+        "assignments": "Tâches qui vous sont assignées",
+        "agent_problems": "Un agent a échoué ou est bloqué",
+        "stalled": "Travail à l’arrêt",
+        "automation": "Automatisation en pause ou sans quota",
+        "review_requested": "Revues demandées",
+        "asks": "Questions et décisions pour vous",
+        "blocking": "Vous bloquez du travail",
+        "alerts": "Alertes (main ou déploiements en panne)",
+        "production_security": "Tâches production et sécurité"
+      }
     }
   },
   "tokens": {

@@ -1085,7 +1085,7 @@
     },
     "work_hours": {
       "label": "Horário de trabalho",
-      "description": "Lembretes de pedidos que ainda esperam por você só chegam dentro deste horário. Pedidos novos continuam notificando na hora.",
+      "description": "Fora deste horário, só notificações críticas chegam ao seu celular e desktop, e os lembretes de pedidos que ainda esperam por você também esperam. Tudo continua chegando à sua caixa de entrada.",
       "not_set": "Não definido: os lembretes seguem o padrão da equipe (07:00–22:00 UTC, todos os dias). Pedidos novos continuam notificando na hora.",
       "zone": "Fuso horário",
       "days": "Dias de trabalho",
@@ -1094,6 +1094,38 @@
       "save": "Salvar",
       "clear": "Limpar",
       "saved": "Horário de trabalho salvo"
+    },
+    "levels": {
+      "title": "Níveis de notificação",
+      "description": "Cada notificação tem um nível. Escolha o nível mínimo que chega ao seu celular e ao seu desktop; a caixa de entrada sempre mostra tudo. Fora do seu horário de trabalho, só o Crítico passa.",
+      "phone": "Notificações no celular a partir de",
+      "desktop": "Alertas no desktop a partir de",
+      "names": {
+        "low": "Baixo",
+        "normal": "Normal",
+        "high": "Alto",
+        "critical": "Crítico",
+        "off": "Desativado"
+      },
+      "categories": {
+        "merge_requests": "Pedidos de merge e aprovação",
+        "status_changes": "Mudanças de status",
+        "subscribed": "Atividade em tarefas que você segue",
+        "comments": "Comentários e reações",
+        "updates": "Mudanças de prioridade e datas",
+        "agent_activity": "Um agente concluiu uma tarefa",
+        "fyi": "Para sua informação",
+        "mentions": "Menções",
+        "assignments": "Tarefas atribuídas a você",
+        "agent_problems": "Um agente falhou ou está bloqueado",
+        "stalled": "Trabalho parado",
+        "automation": "Automação pausada ou sem cota",
+        "review_requested": "Revisões pedidas a você",
+        "asks": "Perguntas e decisões para você",
+        "blocking": "Você está bloqueando trabalho",
+        "alerts": "Alertas (main ou deploys fora do ar)",
+        "production_security": "Tarefas de produção e segurança"
+      }
     }
   },
   "tokens": {

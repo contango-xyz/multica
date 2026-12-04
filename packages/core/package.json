@@ -95,6 +95,7 @@
     "./notification-preferences/patch": "./notification-preferences/patch.ts",
     "./notification-preferences/auto-archive-presets": "./notification-preferences/auto-archive-presets.ts",
     "./notification-preferences/work-hours": "./notification-preferences/work-hours.ts",
+    "./notification-preferences/levels": "./notification-preferences/levels.ts",
     "./chat": "./chat/index.ts",
     "./chat/queries": "./chat/queries.ts",
     "./chat/mutations": "./chat/mutations.ts",
