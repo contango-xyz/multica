@@ -103,8 +103,9 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
 
 - **What:** `ITSAppUsesNonExemptEncryption = false`, so each TestFlight build skips the export
   compliance question.
-- **Commit:** `chore(mobile): declare exempt-only encryption (skip per-build export compliance)`.
-- **Upstream status:** none. **Drop when:** upstream declares it in `app.config.ts`.
+- **Commit:** `chore(mobile): declare exempt-only encryption (contango patch 3)`.
+- **Touches:** `apps/mobile/app.config.ts` (`ios.config.usesNonExemptEncryption`).
+- **Upstream status:** none as of v0.14.1. **Drop when:** upstream declares it in `app.config.ts`.
 
 ### 4. An agent's answer to a human who named it does not wake the squad leader (CTG-839)
 
