@@ -123,9 +123,10 @@ export function useFilteredInboxRows(wsId: string, openKey: string | null, enabl
     const sections = filterSmartSections(
       buildSmartSections(rows.items.filter((row) => passing.has(inboxRowKey(row))), now),
       smartFilters,
+      openKey,
     );
     return { rows, sections, allSections: buildSmartSections(rows.items, now) };
-  }, [smartOn, notifications, filtered, smartFilters, now]);
+  }, [smartOn, notifications, filtered, smartFilters, now, openKey]);
   const listed = useMemo(
     () => (smart ? smart.sections.flatMap((section) => section.entries.map((entry) => entry.item)) : filtered),
     [smart, filtered],
