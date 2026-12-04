@@ -153,10 +153,11 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   `issue_comment` on a PR enqueue the same snapshot refresh as CI events. That bumps the PR row's
   `updated_at`, which our PR-watching ops job uses to see approvals and comments within a minute.
 - **Commit:** `feat(server): review and PR-comment webhooks trigger the PR snapshot refresh
-  (contango)`.
-- **Touches:** `server/internal/handler/github.go`. Needs those events enabled on the GitHub App.
-- **Upstream status:** v0.6.4 rewrote snapshot fetching (#9332, no Contents permission needed) but
-  still ignores review/comment events.
+  (contango patch 6)`.
+- **Touches:** `server/internal/handler/github.go` (one `case` plus two functions at the end),
+  `github_review_event_test.go`. Needs those events enabled on the GitHub App.
+- **Upstream status:** as of v0.14.1 upstream still ignores review/comment events; its periodic sweep
+  (4b3be67ea) adds refreshes of its own. Ported without changes.
 - **Drop when:** upstream refreshes on review events.
 
 ### 7. Refuse a wakeup that waits for the run creating it
