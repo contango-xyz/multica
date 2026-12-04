@@ -1042,25 +1042,6 @@ Rebase check: `computeCommentAgentTriggers` member path, `comment_row.go` copies
   cancels never touch it. pt-BR and ru strings added (ru plurals).
 - **Drop when:** never on its own (ours); fold into patch 14 when the tabs replace the sections for everyone.
 
-### 44. The inbox opens nothing on its own
-
-Owner 2026-11-12: with nothing selected, the inbox's content pane shows nothing. The content pane holds a card only while the user picked one (click, arrow key, deep link / `?issue=`);
-otherwise it shows the existing empty state ("Select a notification to view details"). Tabs, Smart and Classic.
-
-- Archive / restore of the open row clears the selection (`clearSelectionIfOn`) instead of upstream's
-  `advanceSelectionPast`, which opened the next (or previous) row.
-- Tabs: switching tabs clears the selection (`InboxTabsView` `onClearSelection`); so does the open row leaving the
-  tab in view (re-ranked out of Today, a finished merge ask). A selection the tab never listed (a deep link to a card
-  on another tab) stays open.
-- Unchanged: mark read never moves the selection; a row that leaves the list already cleared it; the first arrow
-  press with nothing selected opens the first row; compact widths show the list until a tap; a click still scrolls
-  to the tagging comment.
-
-Files: `packages/views/inbox/components/{inbox-page,smart-tabs}.tsx`; tests `inbox-page.test.tsx` ("empty content
-pane"), `smart-tabs.test.tsx` ("selection"), `smart-inbox-list.test.tsx`, `inbox-page-query.test.tsx` (restore).
-Rebase check: upstream's archive handler in `InboxPage` (`advanceSelectionPast` must not come back).
-Drop when: never on its own (ours).
-
 ### 45. Inbox tabs on iOS
 
 Owner 2026-11-13: the inbox is hard to work through on a small screen. The tabs of patch 43 in the iOS app, same flag (`inbox_tabs` + `smart_inbox` on
@@ -1329,6 +1310,33 @@ Drop when: upstream filters the comment scan by the eligible issues, or indexes 
   `include_closed=true` is unchanged. A cherry-pick would have stacked our `IN` clause on top of it. Not ported; the
   old commit stays on the pre-rebase `contango/main` history only. Upstream's `search_open_comments_test.go` covers
   the closed-issue-comment case.
+
+### 44. The inbox opens nothing on its own
+
+Owner 2026-11-12: with nothing selected, the inbox's content pane shows nothing. The content pane holds a card only while the user picked one (click, arrow key, deep link / `?issue=`);
+otherwise it shows the existing empty state ("Select a notification to view details"). Tabs, Smart and Classic.
+
+- Archive / restore of the open row clears the selection (`clearSelectionIfOn`) instead of upstream's
+  `advanceSelectionPast`, which opened the next (or previous) row.
+- Tabs: switching tabs clears the selection (`InboxTabsView` `onClearSelection`); so does the open row leaving the
+  tab in view (re-ranked out of Today, a finished merge ask). A selection the tab never listed (a deep link to a card
+  on another tab) stays open.
+- Unchanged: mark read never moves the selection; a row that leaves the list already cleared it; the first arrow
+  press with nothing selected opens the first row; compact widths show the list until a tap; a click still scrolls
+  to the tagging comment.
+
+Files: `packages/views/inbox/components/{inbox-page,smart-tabs}.tsx`; tests `inbox-page.test.tsx` ("empty content
+pane"), `smart-tabs.test.tsx` ("selection"), `smart-inbox-list.test.tsx`, `inbox-page-query.test.tsx` (restore).
+Rebase check: upstream's archive handler in `InboxPage` (`advanceSelectionPast` must not come back).
+Drop when: never on its own (ours).
+
+- **Dropped at v0.14.1 (owner 2026-12-04):** upstream's inbox selection replaces it. Upstream moves an archive,
+  delete or auto-archive of the open row on to the next row (`advanceSelectionPast`, the settled notice's "Next"),
+  keeps a row taken out by something else in place as a kept row (`use-kept-open-inbox-row`), and J/K walk the
+  listed rows. Since patch 43's port the Work panel lists the open tab's rows, so moving on stays on that tab, and
+  switching tabs keeps the open card. Not ported; the old commits stay on the pre-rebase `contango/main` history
+  only.
+
 
 ## Last rebase
 
