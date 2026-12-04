@@ -25,7 +25,8 @@
   },
   "execution_mode": {
     "create_issue": "Criar tarefa",
-    "run_only": "Apenas executar"
+    "run_only": "Apenas executar",
+    "job": "Job de ops"
   },
   "relative_date": {
     "today": "Hoje",
@@ -100,7 +101,8 @@
     "summary": {
       "create_issue": "{{agent}} cria uma tarefa a cada execução",
       "run_only": "{{agent}} executa sem criar uma tarefa",
-      "with_trigger": "{{trigger}} · {{action}}"
+      "with_trigger": "{{trigger}} · {{action}}",
+      "job": "Executa o job de ops {{job}}"
     },
     "add_trigger": "Adicionar acionador",
     "no_triggers": "Nenhum acionador configurado. Adicione um agendamento ou webhook para executar automaticamente.",
@@ -115,7 +117,8 @@
       "confirm": "Excluir",
       "deleting": "Excluindo..."
     },
-    "paused_project_archived": "Pausada porque o projeto foi arquivado. Restaure o projeto e reative esta automação."
+    "paused_project_archived": "Pausada porque o projeto foi arquivado. Restaure o projeto e reative esta automação.",
+    "field_job": "Job"
   },
   "access": {
     "title": "Gerenciar acesso",
@@ -136,7 +139,9 @@
     "running": "Em execução",
     "skipped": "Ignorada",
     "completed": "Concluída",
-    "failed": "Falhou"
+    "failed": "Falhou",
+    "pending": "Pendente",
+    "expired": "Expirado"
   },
   "run_source": {
     "schedule": "Agendamento",
@@ -152,6 +157,12 @@
     "skipped_group": {
       "label": "Ignoradas",
       "summary": "{{count}} execuções ignoradas"
+    },
+    "job": {
+      "exit_code": "saída {{code}}",
+      "output": "Saída",
+      "no_output": "Sem saída",
+      "duration": "levou {{duration}}"
     }
   },
   "webhook_payload": {
@@ -391,9 +402,18 @@
       "run_only": {
         "label": "Apenas executar",
         "description": "Execução silenciosa, sem criar tarefa"
+      },
+      "job": {
+        "label": "Job de ops (sem agente)",
+        "description": "O runner de ops executa um comando fixo; sem agente nem issue"
       }
     },
-    "event_filter_condition_all": "E o payload atende a todas as condições"
+    "event_filter_condition_all": "E o payload atende a todas as condições",
+    "section_job_name": "Nome do job",
+    "job_name_placeholder": "ex.: nightly-report",
+    "job_name_hint": "O runner de ops associa este nome a um comando.",
+    "error_job_name_required": "Informe um nome de job",
+    "error_job_name_invalid": "Use letras minúsculas, dígitos e hífens (até 64)"
   },
   "schedule_editor": {
     "time_label": "Horário",

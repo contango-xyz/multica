@@ -597,6 +597,7 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   (`--execution-mode` alias). UI: "Ops job (no agent)" mode with a job-name field; list and detail
   show the job name, last run, next run, and per run status, duration, exit code and a collapsible
   monospace output tail. Spec and runner contract: [AUTOPILOT-JOBS.md](AUTOPILOT-JOBS.md).
+- **Commit:** `feat(autopilots): ops jobs, an execution mode that fires without an agent (contango patch 22)`.
 - **Touches:** ours: `server/internal/service/autopilot_job{,_test}.go`,
   `server/internal/handler/autopilot_job{,_test}.go`, `server/cmd/server/autopilot_job_expirer.go`,
   `server/cmd/server/autopilot_ops_job_test.go`, `server/pkg/db/queries/autopilot_job.sql` (+ generated),
@@ -620,9 +621,24 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   `job_name` and no assignee, other modes an assignee and no `job_name`; `autopilot_run` status
   check gains `pending` and `expired`; `autopilot_run.started_at`, `exit_code`, `output_tail`) and
   `618_autopilot_run_job_active_index` (partial `(autopilot_id, triggered_at) WHERE status IN
-  ('pending','running')`, CONCURRENTLY). Numbered after upstream's highest (616), so no lint
-  exemption. The down migration deletes job autopilots (they cannot exist under the old schema).
-- **Upstream status:** none.
+  ('pending','running')`, CONCURRENTLY). Upstream later took 617 and 618 too, so both stems are in
+  `contangoMigrationStems`. The down migration deletes job autopilots (they cannot exist under the old schema).
+- **Upstream status:** none as of v0.14.1 (upstream added squad assignees, run-quota metering,
+  request idempotency keys, the archived-project refusal and private-project guards; no agentless
+  mode).
+- **v0.14.1 port:** the job branch is still the first thing `dispatchAutopilot` and
+  `DispatchAutopilotForPlan` do, so a job fire never reaches the admission gate or
+  `createAutopilotRunWithQuota` (no quota reserved, metered or not); a webhook on a job autopilot is
+  admitted as skipped by `shouldSkipDispatch` before any reservation. A job "Run now" stores the
+  request's `Idempotency-Key` in upstream's `autopilot_run.idempotency_key`, so a retried request
+  returns the first run (`TestAutopilotJobRunNowIsIdempotent`); schedule fires keep the
+  (trigger, planned_at) dedupe; the runner's claim/finish update by run id and never touch the key.
+  `autopilot.sql.go` regenerated with sqlc. The job-runs list, claim and finish hide runs of an
+  autopilot in a private project the caller is not in (route walk entry `job-runs/{runId}`,
+  `TestAutopilotJobRunsHidePrivateProjects`). CLI: `create --mode job` refuses `--agent`, `--squad`
+  and `--squad-id`; other modes take upstream's squad flags. The dialog's edit sends only changed
+  fields (upstream) and always `execution_mode` + `job_name` for a job. No upstream query joins on
+  `autopilot.assignee_id`, so job autopilots stay listed. Strings in all 9 locales (ru, pt-BR new).
 - **Drop when:** upstream has autopilots that fire without an agent; until then permanent (the
   migrations will have run in production).
 

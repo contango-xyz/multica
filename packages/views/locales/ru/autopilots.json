@@ -25,7 +25,8 @@
   },
   "execution_mode": {
     "create_issue": "Создавать задачу",
-    "run_only": "Только запуск"
+    "run_only": "Только запуск",
+    "job": "Ops-задание"
   },
   "relative_date": {
     "today": "Сегодня",
@@ -98,7 +99,8 @@
     "summary": {
       "create_issue": "{{agent}} создаёт задачу при каждом запуске",
       "run_only": "{{agent}} выполняет запуск без создания задачи",
-      "with_trigger": "{{trigger}} · {{action}}"
+      "with_trigger": "{{trigger}} · {{action}}",
+      "job": "Запускает ops-задание {{job}}"
     },
     "add_trigger": "Добавить триггер",
     "no_triggers": "Триггеры не настроены. Добавьте расписание или вебхук для автоматического запуска.",
@@ -115,7 +117,8 @@
     },
     "not_found_description": "Возможно, он удалён или у вас нет доступа.",
     "back_to_list": "Все автопилоты",
-    "paused_project_archived": "Приостановлен, потому что его проект архивирован. Восстановите проект, затем снова активируйте этот автопилот."
+    "paused_project_archived": "Приостановлен, потому что его проект архивирован. Восстановите проект, затем снова активируйте этот автопилот.",
+    "field_job": "Задание"
   },
   "access": {
     "title": "Управление доступом",
@@ -136,7 +139,9 @@
     "running": "Выполняется",
     "skipped": "Пропущен",
     "completed": "Завершён",
-    "failed": "Ошибка"
+    "failed": "Ошибка",
+    "pending": "Ожидает",
+    "expired": "Истекло"
   },
   "run_source": {
     "schedule": "Расписание",
@@ -152,7 +157,13 @@
       "summary": "{{count}} пропущенных запусков"
     },
     "stop": "Остановить запуск",
-    "stop_failed": "Не удалось остановить запуск."
+    "stop_failed": "Не удалось остановить запуск.",
+    "job": {
+      "exit_code": "код выхода {{code}}",
+      "output": "Вывод",
+      "no_output": "Нет вывода",
+      "duration": "заняло {{duration}}"
+    }
   },
   "webhook_payload": {
     "label": "Событие вебхука:",
@@ -377,6 +388,10 @@
       "run_only": {
         "label": "Только запуск",
         "description": "Тихий запуск, задача не создаётся"
+      },
+      "job": {
+        "label": "Ops-задание (без агента)",
+        "description": "Ops-раннер выполняет фиксированную команду; без агента и задачи"
       }
     },
     "event_filter_condition_remove_label": "Удалить условие",
@@ -395,7 +410,12 @@
     "event_filter_condition_value_placeholder": "например, main",
     "event_filter_condition_values_placeholder": "main, release",
     "event_filter_condition_ignore_case": "Без учёта регистра",
-    "event_filter_condition_all": "И содержимое соответствует всем условиям"
+    "event_filter_condition_all": "И содержимое соответствует всем условиям",
+    "section_job_name": "Имя задания",
+    "job_name_placeholder": "например, nightly-report",
+    "job_name_hint": "Ops-раннер сопоставляет это имя с командой.",
+    "error_job_name_required": "Введите имя задания",
+    "error_job_name_invalid": "Строчные буквы, цифры и дефисы (до 64)"
   },
   "schedule_editor": {
     "time_label": "Время",

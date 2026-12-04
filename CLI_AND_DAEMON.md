@@ -1196,8 +1196,8 @@ multica autopilot update <id> --clear-subscribers
 multica autopilot delete <id>
 ```
 
-`--mode` accepts `create_issue` (creates a new issue on each run and assigns it to the agent) or `run_only` (enqueues a direct agent task without creating an issue). `--agent` accepts either a name or UUID.
-To assign a squad instead, use `--squad` (name or ID) or `--squad-id` (canonical UUID); the run goes to the squad's leader, and in `create_issue` mode the created issue is assigned to the squad. `--agent`, `--squad`, and `--squad-id` are mutually exclusive, and `create` requires one of them. On `update` they switch the assignee (sending `assignee_type` with `assignee_id`); an update without any of them leaves the current assignee untouched. Table output labels the assignee by type, e.g. `squad:Backend Squad`.
+`--mode` accepts `create_issue` (creates a new issue on each run and assigns it to the agent), `run_only` (enqueues a direct agent task without creating an issue) or `job` (an ops job: no agent; see below). `--execution-mode` is an alias. `--agent` accepts either a name or UUID; a `job` takes `--job-name` instead.
+To assign a squad instead, use `--squad` (name or ID) or `--squad-id` (canonical UUID); the run goes to the squad's leader, and in `create_issue` mode the created issue is assigned to the squad. `--agent`, `--squad`, and `--squad-id` are mutually exclusive, and `create` requires one of them (except for a `job`, which takes none). On `update` they switch the assignee (sending `assignee_type` with `assignee_id`); an update without any of them leaves the current assignee untouched. Table output labels the assignee by type, e.g. `squad:Backend Squad`.
 `--subscriber` accepts a workspace member name or user ID and may be repeated; on update it replaces the autopilot's subscriber template. Subscribers receive inbox notifications for issues created by a `create_issue` autopilot. Use `--clear-subscribers` to remove all autopilot subscribers.
 
 ### Manual Trigger
@@ -1206,8 +1206,8 @@ To assign a squad instead, use `--squad` (name or ID) or `--squad-id` (canonical
 multica autopilot trigger <id>            # Fires the autopilot once, returns the run
 ```
 
-The command exits non-zero unless the run actually started (`issue_created` or
-`running`). If a run is `skipped` (for example, the runtime is offline
+The command exits non-zero unless the run actually started (`issue_created`,
+`running`, or `pending` for an ops job). If a run is `skipped` (for example, the runtime is offline
 or a duplicate is already in flight), the CLI prints its
 `failure_reason` and `reason_code` to stderr. With `--output json`,
 it first writes the full run to stdout.
@@ -1218,6 +1218,19 @@ human needs exactly the write access they would need to trigger it themselves â€
 and it is the only access checked: the machine's owner needs no grant on the
 autopilot, only workspace membership. A run carrying no originator cannot
 trigger at all, and says so rather than failing generically.
+
+### Ops Jobs (contango)
+
+An autopilot with `--mode job --job-name <name>` fires without waking an agent: each fire records a
+`pending` run that an external ops runner claims and finishes. See
+[docs/contango/AUTOPILOT-JOBS.md](docs/contango/AUTOPILOT-JOBS.md).
+
+```bash
+multica autopilot create --title "Nightly report" --mode job --job-name nightly-report
+multica autopilot job-runs list                       # pending runs, JSON
+multica autopilot job-runs claim <run-id>             # 409 if already claimed
+multica autopilot job-runs finish <run-id> --status succeeded --exit-code 0 --output-tail-file out.log
+```
 
 ### Run History
 

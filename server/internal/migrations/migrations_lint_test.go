@@ -28,6 +28,9 @@ var contangoMigrationStems = map[string]bool{
 	// Patch 15 (GitHub PR reviews): upstream also uses 608. Upstream has no
 	// 609, so 609_github_pull_request_review_unique_index needs no entry.
 	"608_github_pull_request_review": true,
+	// Patch 22 (autopilot ops jobs): upstream also uses 617 and 618.
+	"617_autopilot_job":                  true,
+	"618_autopilot_run_job_active_index": true,
 }
 
 func TestMigrationNumericPrefixesAreUnique(t *testing.T) {
