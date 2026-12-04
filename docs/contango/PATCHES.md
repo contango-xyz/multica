@@ -136,11 +136,15 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   comment skipped the create-time trigger path, so its @agent / @squad mentions woke nobody. `TaskService.FallbackCommentPosted` now dispatches them with the same
   guards as a posted comment. An untagged final message still starts nobody.
 - **Commit:** `fix(server): explicit @mentions in a run's completion-fallback comment start their
-  targets`.
-- **Touches:** `server/internal/handler/daemon.go`, `handler.go` (wiring line next to
-  `taskSvc.PRSnapshotsEnabled`), `server/internal/service/task.go` (`TaskService` field).
-- **Upstream status:** not fixed as of v0.7.0 (conflicted with upstream's `PRSnapshotsEnabled`
-  addition only).
+  targets (contango patch 5)`.
+- **Touches:** `server/internal/handler/daemon.go` (`dispatchFallbackCommentMentions`), `handler.go`
+  (wiring line next to `taskSvc.PRSnapshotsEnabled`), `server/internal/service/task.go` (`TaskService`
+  field; `createAgentComment` returns the comment), `contango_fallback_mentions_test.go`.
+- **Upstream status:** not fixed as of v0.14.1 (`createAgentComment` still returns nothing and the
+  fallback skips the trigger path).
+- **v0.14.1 port:** the dispatch passes a `squadHandoffPlan` and calls `recordSquadHandoffs`, so in
+  upstream's direct handoff mode (MUL-9986) a member's fallback handoff is recorded and round-limited
+  like a posted comment's (`TestFallbackCommentDirectHandoffIsRecorded`).
 - **Drop when:** upstream's fallback comment goes through the mention trigger path.
 
 ### 6. PR review and comment webhooks refresh the PR snapshot
