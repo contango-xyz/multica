@@ -82,12 +82,17 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
 - **What:** the mobile Issues tab shows "All" plus the workspace's saved views (web order, server-side
   filters via `POST /api/issues/table/rows`), collapsible status sections remembered per view; view
   pins open the Issues tab; More→Issues retired.
-- **Commits:** `docs(mobile): design for showing saved issue views on mobile` through
-  `feat(mobile): collapsible status sections on the Issues tab, remembered per view` (13 commits),
-  including `refactor(core): move pure view-bar prefs into a client-free module`.
+- **Commit:** `feat(mobile): saved issue views on the Issues tab (contango patch 2)`.
 - **Touches:** `apps/mobile/app/(app)/[workspace]/(tabs)/my-issues.tsx` (rewritten),
-  `apps/mobile/data/*`, `packages/core` view-bar prefs.
-- **Upstream status:** none as of v0.7.0.
+  `apps/mobile/data/*`, `apps/mobile/lib/view-table-query.ts`, `packages/core` view-bar prefs
+  (`issue-views/view-bar-prefs.ts`).
+- **Upstream status:** none as of v0.14.1 (mobile still has the fixed Assigned/Created/Agents scopes).
+- **v0.14.1 port:** upstream's `buildMyIssuesFilter` change (MUL-3806: "Created" = `created_by_user_id`,
+  issues you asked an agent to create) lives in the deleted scope code, so the view mapping now sends a
+  view's `relationFilters` as `relations` (the server applies the same requester rule). It also learned
+  the saved-view conditions upstream added since v0.8.1: `dateFilter` (MUL-10472, presets resolved
+  against the viewer's day), `agentIdleFilter` (MUL-7703, `idle_only`) and `dueDateFilters`
+  (`due_dates` + `today`). "Agent running" and "unread" need client-held id sets and stay web-only.
 - **Drop when:** upstream mobile shows saved views.
 
 ### 3. Mobile export-compliance declaration
