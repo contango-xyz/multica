@@ -43,6 +43,7 @@ import { refreshSubscribedIssues } from "./subscribed";
 import { getCurrentWsId } from "../platform/workspace-storage";
 import { useRecentContextStore } from "../chat/recent-context-store";
 import { useRecentIssuesStore } from "./stores";
+import type { ReplyTarget } from "./stores/comment-draft-store";
 import { usePendingCommentsStore } from "./stores/pending-comments-store";
 import { useStarPromptStore } from "../star-prompt";
 import type { Attachment, InboxItem, Issue, IssueReaction } from "../types";
@@ -990,6 +991,8 @@ export interface CreateCommentVariables {
   content: string;
   type?: string;
   parentId?: string;
+  /** The comment the author aimed this reply at, when it is not for the whole thread. */
+  replyTarget?: ReplyTarget;
   attachmentIds?: string[];
   /** Optional preview attachments rendered on the optimistic pending bubble. */
   attachments?: Attachment[];
@@ -1025,19 +1028,13 @@ export function useCreateComment(issueId: string) {
       content,
       type,
       parentId,
+      replyTarget,
       attachmentIds,
       suppressAgentIds,
       steerTaskIds,
-    }: CreateCommentVariables) =>
-      api.createComment(
-        issueId,
-        content,
-        type,
-        parentId,
-        attachmentIds,
-        suppressAgentIds,
-        steerTaskIds,
-      ),
+    }: CreateCommentVariables) => replyTarget
+      ? api.createComment(issueId, content, type, parentId, attachmentIds, suppressAgentIds, steerTaskIds, true)
+      : api.createComment(issueId, content, type, parentId, attachmentIds, suppressAgentIds, steerTaskIds),
     onMutate: (vars) => {
       if (vars.optimistic === false) return { clientId: null as string | null };
       const store = usePendingCommentsStore.getState();
@@ -1058,6 +1055,7 @@ export function useCreateComment(issueId: string) {
         attachments: vars.attachments,
         suppressAgentIds: vars.suppressAgentIds,
         steerTaskIds: vars.steerTaskIds,
+        replyTarget: vars.replyTarget,
         createdAt: nextPendingCommentTimestamp(timeline),
       });
       return { clientId: pending.clientId };

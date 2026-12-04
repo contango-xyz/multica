@@ -868,6 +868,7 @@
     "cancel_edit": "Отмена",
     "copy_action": "Копировать",
     "copy_link_action": "Копировать ссылку",
+    "reply_to_action": "Ответить на этот комментарий",
     "link_copied": "Ссылка скопирована",
     "link_copy_failed": "Не удалось скопировать ссылку",
     "copied_toast": "Скопировано",
@@ -996,6 +997,9 @@
   "reply": {
     "recipients_changed": "Адресат ответа изменился. Проверьте получателей перед повторной отправкой.",
     "placeholder": "Оставить ответ...",
+    "replying_to_comment": "Ответ на комментарий {{name}}",
+    "clear_reply_target": "Ответить на весь тред",
+    "reply_target_deleted": "Этот комментарий удалён. Уберите его, чтобы ответить в треде.",
     "annotations": {
       "send_all": "Отправить всё",
       "send_with_annotations_and_body": "Будут отправлены сохранённые аннотации ({{count}}) и текст черновика.",

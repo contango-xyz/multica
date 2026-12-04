@@ -43,7 +43,7 @@ import {
 } from "@multica/core/issues/comment-trigger-outcomes";
 import { useWSEvent, useWSReconnect } from "@multica/core/realtime";
 import { removeCommentSubtree } from "@multica/core/issues/comment-deletion";
-import { useCommentDraftStore } from "@multica/core/issues/stores";
+import { useCommentDraftStore, type ReplyTarget } from "@multica/core/issues/stores";
 import {
   mergeTimelineWithPendingComments,
   selectPendingComments,
@@ -428,6 +428,7 @@ export function useIssueTimeline(issueId: string, userId?: string, focusCommentI
       suppressAgentIds?: string[],
       steerTaskIds?: string[],
       attachments?: Attachment[],
+      replyTarget?: ReplyTarget,
     ): Promise<string | false> => {
       if (!content.trim() || !userId) return false;
       try {
@@ -435,6 +436,7 @@ export function useIssueTimeline(issueId: string, userId?: string, focusCommentI
           content,
           type: "comment",
           parentId,
+          replyTarget,
           attachmentIds,
           attachments,
           suppressAgentIds,
@@ -465,6 +467,7 @@ export function useIssueTimeline(issueId: string, userId?: string, focusCommentI
           attachments: pending.attachments,
           suppressAgentIds: pending.suppressAgentIds,
           steerTaskIds: pending.steerTaskIds,
+          replyTarget: pending.replyTarget,
           clientId,
           authorId: userId,
         });
@@ -504,6 +507,9 @@ export function useIssueTimeline(issueId: string, userId?: string, focusCommentI
         draftStore.setDraft(draftKey, pending.content);
         if (pending.attachments.length > 0) {
           draftStore.setAttachments(draftKey, pending.attachments);
+        }
+        if (pending.replyTarget) {
+          draftStore.setReplyTarget(draftKey, { ...pending.replyTarget, pinned: true });
         }
         replyComposerFocusFor(draftKey)?.();
       } else {

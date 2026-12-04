@@ -825,6 +825,7 @@
     "cancel_edit": "Annuler",
     "copy_action": "Copier",
     "copy_link_action": "Copier le lien",
+    "reply_to_action": "Répondre à ce commentaire",
     "link_copied": "Lien copié",
     "link_copy_failed": "Échec de la copie du lien",
     "copied_toast": "Copié",
@@ -941,6 +942,9 @@
   "reply": {
     "recipients_changed": "La cible de la réponse a changé. Vérifiez les destinataires avant de réessayer.",
     "placeholder": "Laisser une réponse...",
+    "replying_to_comment": "Réponse au commentaire de {{name}}",
+    "clear_reply_target": "Répondre à tout le fil",
+    "reply_target_deleted": "Ce commentaire a été supprimé. Retirez-le pour répondre au fil.",
     "annotations": {
       "send_all": "Tout envoyer",
       "send_with_annotations_and_body": "Sera envoyé avec les annotations enregistrées ({{count}}) et le texte du brouillon.",

@@ -825,6 +825,7 @@
     "cancel_edit": "Cancelar",
     "copy_action": "Copiar",
     "copy_link_action": "Copiar link",
+    "reply_to_action": "Responder a este comentário",
     "link_copied": "Link copiado",
     "link_copy_failed": "Falha ao copiar o link",
     "copied_toast": "Copiado",
@@ -941,6 +942,9 @@
   "reply": {
     "recipients_changed": "O destino da resposta mudou. Revise os destinatários antes de enviar novamente.",
     "placeholder": "Deixe uma resposta...",
+    "replying_to_comment": "Respondendo ao comentário de {{name}}",
+    "clear_reply_target": "Responder à thread inteira",
+    "reply_target_deleted": "Esse comentário foi excluído. Remova-o para responder à thread.",
     "annotations": {
       "send_all": "Enviar tudo",
       "send_with_annotations_and_body": "Será enviado com as anotações salvas ({{count}}) e o texto do rascunho.",

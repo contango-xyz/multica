@@ -915,6 +915,7 @@ describe("useIssueTimeline", () => {
       authorId: "user-1",
       content: "Failed reply text",
       parentId: "reply-1",
+      replyTarget: { commentId: "reply-1", actorName: "Ada" },
       createdAt: "2026-05-06T06:07:00Z",
     });
     act(() => {
@@ -926,6 +927,8 @@ describe("useIssueTimeline", () => {
     releaseReplyFocus();
 
     expect(useCommentDraftStore.getState().getDraft("reply:issue-1:root-1")).toBe("Failed reply text");
+    expect(useCommentDraftStore.getState().drafts["reply:issue-1:root-1"]?.replyTarget)
+      .toEqual({ commentId: "reply-1", actorName: "Ada", pinned: true });
     expect(focusReplySpy).toHaveBeenCalledTimes(1);
     expect(usePendingCommentsStore.getState().getById("issue-1", failedReply.clientId)).toBeUndefined();
   });
