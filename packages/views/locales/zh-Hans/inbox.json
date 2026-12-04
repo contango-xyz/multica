@@ -324,6 +324,7 @@
       "today_empty": "没有等你处理的事项",
       "today_more_other": "另有 {{count}} 个请求在",
       "alert": "团队警报",
+      "notice": "提醒",
       "frees_other": "放行 {{count}} 张卡片",
       "card_hours": "已损失 {{hours}} 卡片小时",
       "asked": "提问于 {{time}}",
@@ -393,7 +394,8 @@
         "decisions": "决策",
         "approval": "需要你批准",
         "post_merge": "未经你合并",
-        "else": "其他"
+        "else": "其他",
+        "notices": "提醒"
       },
       "tab_empty": "此标签页中没有内容",
       "open_squad": "打开团队页面"

@@ -340,6 +340,7 @@
       "today_more_one": "{{count}} pregunta más está en",
       "today_more_other": "{{count}} preguntas más están en",
       "alert": "Alerta del equipo",
+      "notice": "Recordatorio",
       "frees_one": "libera {{count}} tarjeta",
       "frees_other": "libera {{count}} tarjetas",
       "card_hours": "{{hours}} horas-tarjeta perdidas",
@@ -414,7 +415,8 @@
         "decisions": "Decisiones",
         "approval": "Necesitan tu aprobación",
         "post_merge": "Fusionados sin ti",
-        "else": "Todo lo demás"
+        "else": "Todo lo demás",
+        "notices": "Recordatorios"
       },
       "tab_empty": "Nada en esta pestaña",
       "open_squad": "Abrir la pantalla del equipo"

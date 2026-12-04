@@ -1178,29 +1178,38 @@ Rebase check: `computeCommentAgentTriggers` member path, `comment_row.go` copies
 
 ### 49. Every inbox entry the badge counts is on a tab (card-less reminders, finished merge asks)
 
-Owner 2026-11-16: the unread count showed an entry no tab listed, findable only in the sections view. The
-example: the feeder's `reminder:pending` signal ("2 asks waiting on you", no card, buttons opening two cards). The badge (`CountUnreadInboxByWorkspace`) counts every unarchived card whose newest entry is unread, a
-card-less entry as its own card; patch 43's tab model dropped two kinds:
-
-- `digest:` / `reminder:` signals (left out on purpose in patch 43; all card-less). Now Today's **notices**: with any
-  other card-less decision/access/blocking/merge ask, a compact banner on top of Today (title, summary, body, link
-  buttons; a link to a card on this deployment opens in the app) with the row archive (hover icon, compact menu,
-  right-click; iOS swipe). Today's badge adds unread notices.
-- Finished merge asks (PR merged/queued/closed, card done/queued/cancelled), and whatever folded into them (a comment
-  on that card): hidden on screen. Now in Everything else, never archived.
-- Every other kind was already listed: mentions incl. patch 48's "via @group" (Everything else, or folded into the
-  card's ask), card-less system entries (autopilot, quick create: Everything else), fyi/stalled/alert signals with or
-  without a card, Held cards (Decisions). There are no chat inbox entries. Classic's header filters can still hide rows.
-- `tabHomeEntries(model)` lists each tab's own entries (each entry once); `smart-tabs.fixture.ts` (`everyInboxKind`,
-  `unreadBadgeKeys`, the badge's SQL rule) drives core/web/iOS tests: badge == the tabs' unread cards, and every
-  badge card has a row on some tab.
-
-Files: `packages/core/inbox/smart-tabs{,.test}.ts`, `packages/core/inbox/smart-tabs.fixture.ts` (+ `package.json`
-export), `packages/views/inbox/components/smart-tabs{,.test}.tsx`, `apps/mobile/components/inbox/inbox-tabs.tsx`
-(`NoticeCard`, `TabActions.onOpenUrl`), `apps/mobile/app/(app)/[workspace]/(tabs)/inbox.tsx`, tests
-`apps/mobile/components/inbox/{inbox-tabs-archive,inbox-screen}.test.ts`, locales `inbox.json` (`smart.tabs.notice`,
-web 7 + mobile 3), `docs/contango/SMART-INBOX.md`.
-Rebase check: none beyond patches 43/45. Drop when: fold into patch 43 (web) and 45 (iOS).
+- **What:** owner 2026-11-16: the unread count showed an entry no tab listed, findable only in the sections view. The
+  example: the feeder's `reminder:pending` signal ("2 asks waiting on you", no card, buttons opening two cards). The badge (`CountUnreadInboxByWorkspace`) counts every unarchived card whose newest entry is unread, a
+  card-less entry as its own card; patch 43's tab model dropped two kinds:
+  - `digest:` / `reminder:` signals (left out on purpose in patch 43; all card-less). Now Today's **notices**: with any
+    other card-less decision/access/blocking/merge ask, a compact banner on top of Today (title, summary, body, link
+    buttons; a link to a card on this deployment opens in the app) with the row archive (hover icon, compact menu,
+    right-click; iOS swipe). Today's badge adds unread notices.
+  - Finished merge asks (PR merged/queued/closed, card done/queued/cancelled), and whatever folded into them (a comment
+    on that card): hidden on screen. Now in Everything else, never archived.
+  - Every other kind was already listed: mentions incl. patch 48's "via @group" (Everything else, or folded into the
+    card's ask), card-less system entries (autopilot, quick create: Everything else), fyi/stalled/alert signals with or
+    without a card, Held cards (Decisions). There are no chat inbox entries. Classic's header filters can still hide rows.
+  - `tabHomeEntries(model)` lists each tab's own entries (each entry once); `smart-tabs.fixture.ts` (`everyInboxKind`,
+    `unreadBadgeKeys(items, now)`, the badge's SQL rule) drives core/web/iOS tests: badge == the tabs' unread cards,
+    and every badge card has a row on some tab.
+- **Commit:** `fix(inbox): every entry the unread badge counts is on a tab (contango patch 49)`.
+- **Touches:** `packages/core/inbox/smart-tabs{,.test}.ts`, `packages/core/inbox/smart-tabs.fixture.ts` (+ `package.json`
+  export), `packages/views/inbox/components/smart-tabs{,.test}.tsx`, `apps/mobile/components/inbox/inbox-tabs.tsx`
+  (`NoticeCard`, `TabActions.onOpenUrl`), `apps/mobile/app/(app)/[workspace]/(tabs)/inbox.tsx`, tests
+  `apps/mobile/components/inbox/{inbox-tabs-archive,inbox-screen}.test.ts`, locales `inbox.json` (`smart.tabs.notice`,
+  web 9 + mobile 3; `smart.tabs.lists.notices`), `docs/contango/SMART-INBOX.md`.
+- **Upstream status (v0.14.1):** upstream's badge SQL (`CountUnreadInboxByWorkspace`) now also leaves out snoozed
+  rows (MUL-9333), issues in private projects the reader can't see (MUL-8472) and, for a guest, anything outside its
+  projects (MUL-9420). The list API leaves out the same rows, so the tabs only had to follow on snooze.
+- **v0.14.1 port:** the fixture's badge rule follows upstream's: `unreadBadgeKeys(items, now)` skips rows snoozed at
+  `now`, and the fixture gained a snoozed mention, a snoozed decision ask (both "not counted": on no tab, not in the
+  badge) and a mention whose snooze ran out (back on a tab and in the badge); a core test pins "snoozed is out of the
+  badge and every tab alike" (core's `buildInboxTabs` drops snoozed rows since patch 43's port). Upstream's archive
+  paths (auto-archive, the 2,000-row cap) archive rows, which leave the badge and the tabs together. The group
+  mention case uses patch 48's new `mention_via: "group"` details. Today's notices are also a headed list
+  ("Reminders") at the top of the Work panel's Today rows. pt-BR and ru strings added.
+- **Drop when:** fold into patch 43 (web) and 45 (iOS).
 
 ### 50. Find an issue by id on the Issues screen, the ⌘K palette and iOS search
 

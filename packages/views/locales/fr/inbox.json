@@ -340,6 +340,7 @@
       "today_more_one": "{{count}} autre demande se trouve dans",
       "today_more_other": "{{count}} autres demandes se trouvent dans",
       "alert": "Alerte d'équipe",
+      "notice": "Rappel",
       "frees_one": "libère {{count}} carte",
       "frees_other": "libère {{count}} cartes",
       "card_hours": "{{hours}} heures-carte perdues",
@@ -414,7 +415,8 @@
         "decisions": "Décisions",
         "approval": "À approuver",
         "post_merge": "Fusionnées sans vous",
-        "else": "Tout le reste"
+        "else": "Tout le reste",
+        "notices": "Rappels"
       },
       "tab_empty": "Rien dans cet onglet",
       "open_squad": "Ouvrir l'écran de l'équipe"

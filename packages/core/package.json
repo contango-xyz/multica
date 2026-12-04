@@ -89,6 +89,7 @@
     "./inbox/smart-filter-store": "./inbox/smart-filter-store.ts",
     "./inbox/smart-fold": "./inbox/smart-fold.ts",
     "./inbox/smart-tabs": "./inbox/smart-tabs.ts",
+    "./inbox/smart-tabs.fixture": "./inbox/smart-tabs.fixture.ts",
     "./inbox/squad": "./inbox/squad.ts",
     "./inbox/smart-view-store": "./inbox/smart-view-store.ts",
     "./inbox/via-group": "./inbox/via-group.ts",
