@@ -1002,21 +1002,6 @@ A person's untagged reply from a thread's reply box wakes only the last agent to
 Rebase check: `computeCommentAgentTriggers` member path, `comment_row.go` copies `TargetsParent`, and every caller passes `TargetsParent`.
 - **Drop when:** upstream routes untagged thread replies to the thread's agent and lets a reply target one comment.
 
-### 42. Issue search skips comments on closed issues
-
-`GET /api/issues/search` hit its statement timeout (503) on a large workspace. Upstream's candidate-first query
-lowercases and aggregates **every** comment in the workspace before joining to the eligible issues, even when closed
-issues are excluded and only a fraction of those comments can match; the plan showed a large on-disk sort.
-
-- `buildSearchQuery`: when closed issues are excluded (the default), the comment scan is limited to
-  `c.issue_id IN (open issues of the workspace)`, the same predicate as `issue_matches`. Results are unchanged
-  (comments on other issues could never reach `ranked_candidates`); `include_closed=true` still scans every comment.
-  The sort then fits in memory.
-
-Files: `server/internal/handler/issue.go`; tests `search_test.go`, `search_candidate_parity_test.go` (closed issue
-matched only by a comment).
-Drop when: upstream filters the comment scan by the eligible issues, or indexes it.
-
 ### 43. Smart inbox tabs (flagged)
 
 Owner 2026-11-12: the smart inbox as five tabs (Today, Decisions, Merges, Squad, Everything else), owner first.
@@ -1309,6 +1294,28 @@ on the branch.
   Inbox action left (`leftRowKeyByWorkspace`), a row taken out by something else stays in place as a
   kept row (`keepOpenInboxRow`), and archiving auto-advances to the next row. Smart rows are keyed
   like every Inbox row since patch 14's port, so a signal id is never a selection key. Not ported.
+
+### 42. Issue search skips comments on closed issues
+
+`GET /api/issues/search` hit its statement timeout (503) on a large workspace. Upstream's candidate-first query
+lowercases and aggregates **every** comment in the workspace before joining to the eligible issues, even when closed
+issues are excluded and only a fraction of those comments can match; the plan showed a large on-disk sort.
+
+- `buildSearchQuery`: when closed issues are excluded (the default), the comment scan is limited to
+  `c.issue_id IN (open issues of the workspace)`, the same predicate as `issue_matches`. Results are unchanged
+  (comments on other issues could never reach `ranked_candidates`); `include_closed=true` still scans every comment.
+  The sort then fits in memory.
+
+Files: `server/internal/handler/issue.go`; tests `search_test.go`, `search_candidate_parity_test.go` (closed issue
+matched only by a comment).
+Drop when: upstream filters the comment scan by the eligible issues, or indexes it.
+
+- **Dropped at v0.14.1:** upstream #10098 (`10d4496df`, `perf(search): prune terminal-issue comments in open-only
+  issue search`, in v0.8.2) is the same fix: with `include_closed` false, `comment_matches` gets an `EXISTS` on
+  `issueWhere`, so closed issues' comments are skipped before `LOWER(c.content)` and the aggregation;
+  `include_closed=true` is unchanged. A cherry-pick would have stacked our `IN` clause on top of it. Not ported; the
+  old commit stays on the pre-rebase `contango/main` history only. Upstream's `search_open_comments_test.go` covers
+  the closed-issue-comment case.
 
 ## Last rebase
 
