@@ -110,16 +110,23 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
 ### 4. An agent's answer to a human who named it does not wake the squad leader (CTG-839)
 
 - **What:** an untagged agent reply under a live human comment that mentions that agent no longer
-  falls back to waking the assigned squad's leader. Narrow on purpose: worker→leader replies under a
-  comment that did not name the worker still wake the leader.
-- **Commits:** `fix(server): an agent's untagged answer to a human who named it does not wake the
-  squad leader`; refined by `fix(server): an agent's reply to a bot member's post still wakes the
-  squad leader (contango)` — members in `MULTICA_BOT_USER_IDS` (comma-separated UUIDs, e.g.
-  a bot account that posts automated PR prompts) count as automation, not people.
-- **Touches:** `server/internal/handler/comment.go`, `contango_bot_members.go`,
-  `contango_agent_reply_to_member_test.go`.
+  falls back to waking the squad's leader (assigned or guest squad). Narrow on purpose:
+  worker→leader replies under a comment that did not name the worker still wake the leader. Members in
+  `MULTICA_BOT_USER_IDS` (comma-separated UUIDs, e.g. a bot account that posts automated PR prompts) count as
+  automation, not people, so an agent's reply to their post still wakes the leader.
+- **Commit:** `fix(server): an agent's answer to a human who named it does not wake the squad leader
+  (contango patch 4)`.
+- **Touches:** `server/internal/handler/comment.go` (one guard in `computeCommentAgentTriggers`),
+  `contango_bot_members.go`, `contango_agent_reply_to_member_test.go`.
 - **Config:** `MULTICA_BOT_USER_IDS` in the backend env.
-- **Upstream status:** upstream did not touch `comment.go` in v0.6.2–v0.7.0.
+- **Upstream status:** as of v0.14.1 upstream rebuilt the agent fallback (guest-squad leader fallback
+  GH-8301, direct member-handoff mode MUL-9986, agents who mention people still fall back MUL-9436) but
+  still has no "answering the human who named me" exemption and no bot members.
+- **v0.14.1 port:** the guard sits first in the `actorType != "member"` block, before
+  `routeGuestSquadLeaderFallback`. In direct handoff mode such an answer records no squad handoff and
+  wakes nobody; any other reply naming no next owner still goes back to the leader (tested in
+  `TestDirectHandoffMemberAnswerToHumanWhoNamedIt`). Upstream deleted
+  `shouldEnqueueSquadLeaderOnReplyForTest` (MUL-9128), so our test file defines it.
 - **Drop when:** upstream stops the squad-leader fallback for replies to a human who addressed the
   agent, and has a notion of bot members.
 
