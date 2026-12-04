@@ -87,5 +87,10 @@
     "system": "系统",
     "system_notifications": "系统通知",
     "chat_replies": "包含聊天回复"
+  },
+  "inbox": {
+    "title": "收件箱",
+    "tabs": "分标签收件箱",
+    "tabs_off_hint": "关闭后显示分组视图。"
   }
 }
