@@ -299,6 +299,36 @@ export function useDeleteInbox() {
 }
 
 /**
+ * One-tap answer to a smart-inbox signal (contango patch 18). Not optimistic:
+ * the caller confirms first and waits for the server, which posts the comment
+ * as the caller and archives the signal for them.
+ */
+export function useReplyToSignal() {
+  const qc = useQueryClient();
+  const wsId = useWorkspaceId();
+  return useMutation({
+    mutationFn: ({
+      id,
+      index,
+      content,
+      idempotencyKey,
+    }: {
+      id: string;
+      index: number;
+      content: string;
+      /** One per confirm dialog, so a retried tap posts once. */
+      idempotencyKey: string;
+    }) => api.replyToInboxSignal(id, index, content, idempotencyKey),
+    onSettled: (data) => {
+      refreshInboxAfterWrite(qc, wsId);
+      if (data?.commentIssueId) {
+        void qc.invalidateQueries({ queryKey: issueKeys.timeline(data.commentIssueId) });
+      }
+    },
+  });
+}
+
+/**
  * Restore an archived notification to the main inbox.
  *
  * Optimistic on the ARCHIVED cache only: flipping `archived` there makes the

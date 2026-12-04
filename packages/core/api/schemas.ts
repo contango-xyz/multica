@@ -3657,6 +3657,15 @@ export const ArchivedInboxFacetsSchema = z.object({
   labels: facets.labels ?? {}, unreadCount: facets.unread_count,
 }));
 
+// One-tap answer (`/api/inbox/{id}/signal-reply` POST, contango patch 18). The
+// client only needs the posted comment's issue to refresh its timeline; a
+// malformed body still means the reply was posted.
+export const InboxSignalReplyResponseSchema = z
+  .object({
+    comment: z.object({ issue_id: z.string() }).loose().nullable().catch(null),
+  })
+  .loose();
+
 export const EMPTY_INBOX_ITEMS: InboxItem[] = [];
 export const EMPTY_SNOOZED_INBOX: SnoozedInboxIssue[] = [];
 
