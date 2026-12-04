@@ -709,6 +709,7 @@
     "cancel_edit": "キャンセル",
     "copy_action": "コピー",
     "copy_link_action": "リンクをコピー",
+    "reply_to_action": "このコメントに返信",
     "link_copied": "リンクをコピーしました",
     "link_copy_failed": "リンクをコピーできませんでした",
     "copied_toast": "コピーしました",
@@ -794,6 +795,9 @@
   "reply": {
     "recipients_changed": "返信先が変更されました。送信先を確認してから、もう一度送信してください。",
     "placeholder": "返信を残す...",
+    "replying_to_comment": "{{name}} さんのコメントに返信中",
+    "clear_reply_target": "スレッド全体に返信する",
+    "reply_target_deleted": "このコメントは削除されました。解除するとスレッドに返信できます。",
     "annotations": {
       "send_all": "すべて送信",
       "send_with_annotations_and_body": "保存済みの注釈 {{count}} 件と下書きの本文もまとめて送信します。",

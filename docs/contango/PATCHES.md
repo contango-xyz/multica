@@ -981,7 +981,26 @@ A person's untagged reply from a thread's reply box wakes only the last agent to
 
 `comment.targets_parent` (migration 624) stores "Reply to this comment", from a new button on each comment once a thread has replies. An agent answering the person whose thread reply started its run does not fall back to the squad leader (`agentAnswersMemberInThread`).
 
+- **Commit:** `feat(comments): thread replies wake the last agent; "Reply to this comment" (contango patch 36)`.
+- **Touches:** ours: `server/internal/handler/contango_thread_reply_routing_test.go`, `server/migrations/624_*`.
+  Upstream files: `server/internal/handler/{comment,daemon}.go`, `server/pkg/db/queries/comment.sql` (+ generated,
+  `comment_row.go`), `packages/core/api/client.ts`, `packages/core/issues/{mutations.ts,stores/comment-draft-store{,.test}.ts}`,
+  `packages/views/issues/components/{comment-card,reply-input}.tsx`,
+  `packages/views/issues/hooks/{use-comment-trigger-preview,use-issue-timeline}.ts`, `packages/views/locales/*/issues.json`,
+  `server/internal/migrations/migrations_lint_test.go` (stem exemption).
+- **Migrations:** `624_comment_targets_parent` (`ADD COLUMN ... NOT NULL DEFAULT FALSE`, no rewrite). Upstream also
+  uses 624 (`624_app_action_request_pending_idx`); stem exempted.
+- **Upstream status:** none as of v0.14.1 (`ReplyToQuote` only shows which comment a run replied to; the new
+  `onFocusReply` focuses the thread's reply box without a target).
+- **v0.14.1 port:** `commentTriggerComputeOptions` carries both upstream's `handoffPlan` and our `TargetsParent`. The
+  draft store's pinned `replyTarget` sits next to upstream's `pendingAnnotation` (both persist; a pinned target alone
+  keeps the draft). The reply box submits with the target read from the store at submit time (upstream's
+  annotation-popup fix) and sends `targets_parent` when a target is set; the trigger preview keeps upstream's guest
+  gate and pending-annotation parent and adds `targets_parent`. Each reply row has both upstream's focus-reply action
+  and our "Reply to this comment". pt-BR and ru strings added.
+
 Rebase check: `computeCommentAgentTriggers` member path, `comment_row.go` copies `TargetsParent`, and every caller passes `TargetsParent`.
+- **Drop when:** upstream routes untagged thread replies to the thread's agent and lets a reply target one comment.
 
 ### 42. Issue search skips comments on closed issues
 

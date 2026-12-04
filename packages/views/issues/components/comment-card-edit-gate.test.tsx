@@ -374,6 +374,22 @@ describe("comment edit — upload submit gate", () => {
 
 // Keep the real card, annotation hook, reply composer and submit wiring together.
 // Source parsing and persistence boundary matrices live in their own suites.
+describe("comment thread — reply to one comment", () => {
+  it("aims the thread's reply box at the picked comment", () => {
+    const child: TimelineEntry = { ...entry, id: "agent-child", parent_id: entry.id, comment_type: "comment" };
+    renderCard(undefined, { replies: [child] });
+    const buttons = screen.getAllByRole("button", { name: "Reply to this comment" });
+    fireEvent.click(buttons[buttons.length - 1]!);
+    expect(useCommentDraftStore.getState().drafts[`reply:issue-1:${entry.id}`]?.replyTarget)
+      .toMatchObject({ commentId: "agent-child", pinned: true });
+  });
+
+  it("offers no target when the thread has no replies yet", () => {
+    renderCard(undefined, { replies: [] });
+    expect(screen.queryByRole("button", { name: "Reply to this comment" })).toBeNull();
+  });
+});
+
 describe("comment thread — selection reply", () => {
   it.each([[false, "agent", "agent-1", "comment", "lower"], [true, "agent", "agent-1", "comment", "lower"], [false, "member", "user-1", "comment", "lower"], [false, "member", "other-user", "comment", "lower"], [false, "member", "user-1", "note", "lower"], [false, "agent", "agent-1", "comment", "popup-button"], [false, "agent", "agent-1", "comment", "popup-shortcut"]] as const)("replies to the first annotated comment and clears overlays (open: %s, author: %s %s, type: %s, send: %s)", async (keepNoteOpen, actorType, actorId, commentType, sendFrom) => {
     Object.defineProperty(document.documentElement, "clientWidth", { configurable: true, value: 1024 });
@@ -414,7 +430,7 @@ describe("comment thread — selection reply", () => {
     if (sendFrom === "popup-shortcut") fireEvent.keyDown(screen.getByRole("textbox", { name: "Comment" }), { key: "Enter", ctrlKey: true });
     else fireEvent.click(within(sendFrom === "lower" ? container : document.querySelector<HTMLElement>("[data-reply-annotation-overlay]")!).getByRole("button", { name: "Send" }));
     await waitFor(() => expect(onReply).toHaveBeenCalledTimes(1));
-    expect(onReply).toHaveBeenCalledWith("agent-child", "> Selected agent text\n\nReply-specific note", undefined, undefined, undefined);
+    expect(onReply).toHaveBeenCalledWith("agent-child", "> Selected agent text\n\nReply-specific note", undefined, undefined, undefined, true);
     await waitFor(() => {
       expect(useCommentDraftStore.getState().getAnnotations("reply:issue-1:comment-1")).toHaveLength(0);
       expect(document.querySelector("[data-reply-annotation-overlay]")).not.toBeInTheDocument();

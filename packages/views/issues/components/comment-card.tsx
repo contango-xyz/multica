@@ -142,7 +142,9 @@ interface CommentCardProps {
    * `CommentRow` has to rerun the rule per row.
    */
   canModerate?: boolean;
-  onReply: (parentId: string, content: string, attachmentIds?: string[], suppressAgentIds?: string[], steerTaskIds?: string[]) => Promise<string | boolean>;
+  /** Aims this thread's reply box at one comment; absent when that adds nothing. */
+  onReplyTo?: (entry: TimelineEntry) => void;
+  onReply: (parentId: string, content: string, attachmentIds?: string[], suppressAgentIds?: string[], steerTaskIds?: string[], targetsParent?: boolean) => Promise<string | boolean>;
   onReplyAccepted?: (commentId: string) => void;
   onEdit: (commentId: string, content: string, attachmentIds: string[], suppressAgentIds?: string[], contentBase?: string) => Promise<void>;
   onDelete: (commentId: string) => void;
@@ -766,7 +768,9 @@ function CommentRow({
   onResolveToggle,
   onCopyLink,
   onFocusReply,
+  onReplyTo,
 }: {
+  onReplyTo?: (entry: TimelineEntry) => void;
   runHeader?: ReactNode;
   runMetadata?: ReactNode;
   replyTo?: ReactNode;
@@ -893,6 +897,17 @@ function CommentRow({
         )}
 
         <div data-comment-actions className="ml-auto flex shrink-0 items-center gap-0.5">
+          {!edit.editing && onReplyTo && entry.comment_type === "comment" && (
+            <DeferredTooltip
+              content={t(($) => $.comment.reply_to_action)}
+              trigger={
+                <Button variant="ghost" size="icon-sm" className={commentActionClassName}
+                  aria-label={t(($) => $.comment.reply_to_action)} onClick={() => onReplyTo(entry)}>
+                  <CornerUpLeft className="h-3.5 w-3.5" aria-hidden />
+                </Button>
+              }
+            />
+          )}
           {!edit.editing && <QuickEmojiPicker
             onSelect={(emoji) => onToggleReaction(entry.id, emoji)}
             ariaLabel={t(($) => $.comment.add_reaction)}
@@ -1302,7 +1317,7 @@ function CommentCardImpl({
       replyTo={row.replyTo && <ReplyToQuote entry={row.replyTo} onJump={onJumpToComment} />}
       commentProps={row.reply ? {
         issueId, entry: row.reply, replies: [], currentUserId, canModerate, onReply, onEdit, onDelete,
-        onToggleReaction, onCreateSubIssue, onResolveToggle, onCopyLink, highlightedCommentId, enteringRunIds,
+        onToggleReaction, onCreateSubIssue, onResolveToggle, onCopyLink, highlightedCommentId, enteringRunIds, onReplyTo,
       } : undefined} />
   ) : renderReply(row, managedAnchor);
 
@@ -1337,6 +1352,7 @@ function CommentCardImpl({
             onResolveToggle={onResolveToggle}
             onCopyLink={onCopyLink}
             onFocusReply={currentUserId ? focusReply : undefined}
+            onReplyTo={onReplyTo}
           />
         </div>
       )}
@@ -1344,6 +1360,15 @@ function CommentCardImpl({
   );
 
   const replyCount = visibleReplies.length;
+  const setReplyTarget = useCommentDraftStore((s) => s.setReplyTarget);
+  // Only useful once others have spoken, and only where the reply box is showing.
+  const onReplyTo = replyCount > 0 && !(deriveThreadResolution(entry, allNestedReplies).kind === "reply" && !expandedResolvedIds?.has(entry.id))
+    ? (target: TimelineEntry) => setReplyTarget(`reply:${issueId}:${entry.id}`, {
+        commentId: target.id,
+        actorName: target.actor_name || getActorName(target.actor_type, target.actor_id),
+        pinned: true,
+      })
+    : undefined;
   const repliedToIds = new Set(allNestedReplies.map((reply) => reply.parent_id));
   const deleted = isDeletedComment(entry);
   const contentPreview = (entry.content ?? "").replace(/\n/g, " ").slice(0, 80);
@@ -1514,6 +1539,17 @@ function CommentCardImpl({
 
               <div data-comment-actions className="ml-auto flex shrink-0 items-center gap-0.5">
                 {open && !deleted && <>
+                  {!edit.editing && onReplyTo && entry.comment_type === "comment" && (
+            <DeferredTooltip
+              content={t(($) => $.comment.reply_to_action)}
+              trigger={
+                <Button variant="ghost" size="icon-sm" className={commentActionClassName}
+                  aria-label={t(($) => $.comment.reply_to_action)} onClick={() => onReplyTo(entry)}>
+                  <CornerUpLeft className="h-3.5 w-3.5" aria-hidden />
+                </Button>
+              }
+            />
+          )}
                   {!edit.editing && <QuickEmojiPicker
                     onSelect={(emoji) => onToggleReaction(entry.id, emoji)}
                     ariaLabel={t(($) => $.comment.add_reaction)}
@@ -1749,6 +1785,7 @@ function CommentCardImpl({
                   parentId={replyTargetId}
                   targetMissing={replyTargetMissing}
                   annotationComposer={annotation.composer}
+                  targetsParent={!!replyTarget}
                   placeholder={t(($) => $.reply.placeholder)}
                   size="sm"
                   avatarType="member"
@@ -1758,9 +1795,10 @@ function CommentCardImpl({
                   steerByDefault={steerThreadRunByDefault}
                   onSubmit={(content, attachmentIds, suppressAgentIds, steerTaskIds) => {
                     // The popup can save the first annotation and submit in the same event.
-                    const targetId = useCommentDraftStore.getState().drafts[`reply:${issueId}:${entry.id}`]?.replyTarget?.commentId ?? entry.id;
+                    const target = useCommentDraftStore.getState().drafts[`reply:${issueId}:${entry.id}`]?.replyTarget;
+                    const targetId = target?.commentId ?? entry.id;
                     return isReplyTargetMissing(targetId) ? Promise.resolve(false)
-                      : onReply(targetId, content, attachmentIds, suppressAgentIds, steerTaskIds);
+                      : onReply(targetId, content, attachmentIds, suppressAgentIds, steerTaskIds, !!target);
                   }}
                   onAccepted={onReplyAccepted}
                 />

@@ -39,6 +39,8 @@ var contangoMigrationStems = map[string]bool{
 	"621_issue_ask":                      true,
 	"622_issue_ask_comment_unique_index": true,
 	"623_issue_ask_issue_created_index":  true,
+	// Patch 36 (thread replies): upstream also uses 624.
+	"624_comment_targets_parent": true,
 }
 
 func TestMigrationNumericPrefixesAreUnique(t *testing.T) {
