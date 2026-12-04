@@ -810,14 +810,25 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   release is needed for the daemon side (the `multica` CLI needs this build for the flags).
 - **Off switch:** `MULTICA_RUN_OVERRIDES=0` on the server refuses the flags with 403. Queued pinned runs still run.
 - **Touches:** ours: `server/internal/service/issue_wakeup_{now,run_override_test}.go`,
-  `server/internal/handler/issue_wakeup_run_override_test.go`, `server/migrations/620_*`. Upstream files:
+  `server/internal/handler/issue_wakeup_run_override_test.go`, `server/migrations/620_*`,
+  `server/internal/migrations/migrations_lint_test.go` (stem exemption). Upstream files:
   `server/internal/service/{issue_wakeup,issue_wakeup_join,issue_wakeup_manage,task}.go`,
   `server/internal/handler/{issue_wakeup,daemon}.go`, `server/pkg/agent/thinking.go` (`ThinkingLevelCheck.ModelUnknown`),
   `server/pkg/db/queries/{agent,wakeup}.sql` (+ generated), `server/cmd/multica/cmd_issue_wakeup{,_test}.go`,
   `server/internal/service/builtin_skills/multica-platform/references/issues.md`.
 - **Migrations:** `620_issue_wakeup_run_override` (`ADD COLUMN run_override jsonb`, nullable, no default, no rewrite: safe
   online; down drops it). Before rolling back the server, cancel queued pinned runs: an older server will not claim them.
-- **Upstream status:** none.
+- **Commit:** `feat(wakeups): per-run seat, model and effort overrides for wakeup now (contango patch 29)`.
+- **Upstream status:** none as of v0.14.1.
+- **v0.14.1 port:** upstream now stamps new and retried runs with the agent's **current** runtime
+  (`CreateWakeupTask`'s `enqueue_agent`, `CreateRetryTask`, #10717) and copies `context` into the retry, which would
+  have moved a pinned run (or its retry) to the agent's home seat while keeping its `run_override`. Both now keep the
+  pinned seat when the context carries `run_override` (the retry also keeps its session, since the runtime did not
+  change); the owner-row lock follows the same runtime. Deferred-retry promotion is per runtime with no agent fence,
+  so a pinned deferred retry stays on its seat; `ReassignPendingAgentTasksToRuntime` (agent rebind) skips pinned runs
+  as before. Upstream's `acpThinkingDecision` now takes the model and effort, and `canUseRuntimeForAgent` is a handler
+  method; the override check passes both. `cloud_pat` is no longer a machine credential upstream (only
+  `task_token`), so that test case went. Upstream also uses migration number 620; stem exempted in the lint.
 - **Drop when:** upstream has per-run runtime and model overrides.
 
 ### 30. Asks as real objects (stage 1)
