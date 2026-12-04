@@ -356,6 +356,13 @@ func (d *Daemon) applyGCActionWithChatMeta(ctx context.Context, taskDir string, 
 			stats.skipped++
 			return 0
 		}
+		// A live process working inside the directory (its cwd or an open file)
+		// keeps it, whatever the metadata says; the next pass tries again.
+		if pid, busy := dirInUse(taskDir); busy {
+			d.logger.Info("gc: skipping task dir in use by a live process; retrying next pass", "dir", taskDir, "pid", pid)
+			stats.skipped++
+			return 0
+		}
 	}
 	bytesBefore := stats.bytesReclaimed
 	removedBefore := stats.artifactRemoved
@@ -1516,6 +1523,12 @@ func (d *Daemon) evictRepoCacheLocked(ctx context.Context, barePath string, stat
 	// re-reading in-memory state costs one mutex and no network, and shrinks
 	// the window from "the whole .repos walk" to these two adjacent statements.
 	if d.repoBarePathIsLive(barePath) {
+		return
+	}
+	// contango patch 35: a cache a live process is reading (a git command, a
+	// worktree another daemon made) is kept; the next pass tries again.
+	if pid, busy := dirInUse(barePath); busy {
+		d.logger.Info("gc: skipping repo cache in use by a live process; retrying next pass", "repo", barePath, "pid", pid)
 		return
 	}
 

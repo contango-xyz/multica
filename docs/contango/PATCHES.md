@@ -959,8 +959,21 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
 
 ### 35. The workspace sweeper leaves a folder a live process is using
 
-- **What:** before any GC mutation of a task directory (`applyGCAction`: clean, orphan, artifact cleanup), the daemon checks whether a process other than itself has its working directory or an open file inside it (`dirInUse`; Linux scans `/proc/*/cwd` and `/proc/*/fd`, macOS asks `lsof -F pn` once, other platforms skip the check). A busy directory is logged (`gc: skipping task dir in use by a live process`) and counted as skipped; the next pass tries again. CTG-2260: an agent resumed inside another task's completed folder, the completed-task TTL expired, and the sweeper removed it under the running pass.
-- **Upstream conflict risk:** the ownership re-check block in `applyGCAction` (`server/internal/daemon/gc.go`); `gc_inuse*.go` are ours.
+- **What:** before any GC mutation of a task directory (`applyGCAction`: clean, orphan, artifact cleanup, Codex home), the daemon checks whether a process other than itself has its working directory or an open file inside it (`dirInUse`; Linux scans `/proc/*/cwd` and `/proc/*/fd`, macOS asks `lsof -F pn` once, other platforms skip the check). A busy directory is logged (`gc: skipping task dir in use by a live process`) and counted as skipped; the next pass tries again. CTG-2260: an agent resumed inside another task's completed folder, the completed-task TTL expired, and the sweeper removed it under the running pass.
+- **Commit:** `fix(daemon): GC leaves a folder a live process is using (contango patch 35)`.
+- **Touches:** ours: `server/internal/daemon/gc_inuse{,_darwin,_linux,_other}.go`, tests `gc_inuse{,_linux}_test.go`.
+  Upstream files: `server/internal/daemon/gc.go` (`applyGCActionWithChatMeta`, repo cache eviction),
+  `server/internal/daemon/daemon.go` (`reserveStoreForDeletion`), `server/internal/daemon/execenv/task_temp.go`
+  (`TaskTempDirInUse` hook in `PruneTaskTempDirs`).
+- **Upstream status:** none as of v0.14.1. Upstream's `reserveEnvRootForGC` / `isActiveEnvRoot` cover directories
+  this daemon runs in, not a foreign process.
+- **v0.14.1 port:** the task-directory check merged after `reserveEnvRootForGC` and the owner re-check, so it also
+  guards upstream's new expired local Codex home cleanup (MUL-9157, a GC action). Upstream's other new reclaim paths
+  ask the same probe now: per-conversation Codex and Hermes session stores and Hermes memory stores (through
+  `reserveStoreForDeletion`), idle bare repo caches (after `repoBarePathIsLive`), and per-task temp dirs (before
+  `RemoveTaskTempDir`, via the `execenv.TaskTempDirInUse` hook the daemon sets). Our path helper is renamed
+  `procPathWithin` (upstream added its own `pathWithin`). Daemon code: ships in the fork CLI, not the backend image.
+- **Drop when:** upstream's GC checks for live processes itself.
 
 ### 36. Thread replies wake the last agent; Reply to this comment
 

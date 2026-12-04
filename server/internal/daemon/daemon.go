@@ -11452,6 +11452,12 @@ func (d *Daemon) reserveStoreForDeletion(store string) (commit func(), ok bool) 
 	if d.activeStores[store] > 0 || d.deletingStores[store] {
 		return nil, false
 	}
+	// contango patch 35: a store a live process (another daemon's agent, a
+	// resumed session) still uses is kept; the next pass tries again.
+	if pid, busy := dirInUse(store); busy {
+		d.logger.Info("gc: skipping store in use by a live process; retrying next pass", "dir", store, "pid", pid)
+		return nil, false
+	}
 	d.deletingStores[store] = true
 	return func() {
 		d.activeStoresMu.Lock()
