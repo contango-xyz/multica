@@ -5,6 +5,7 @@ import { formatDateOnly } from "@multica/core/issues/date";
 import { useActorName } from "@multica/core/workspace/hooks";
 import { StatusIcon } from "../../issues/components/status-icon";
 import { PriorityIcon } from "../../issues/components/priority-icon";
+import { signalDetails } from "@multica/core/inbox/smart";
 import type { InboxItem, InboxItemType, IssueStatus, IssuePriority } from "@multica/core/types";
 import { getQuickCreateOutcomeDetail } from "./inbox-display";
 import { useLocale, useT } from "../../i18n";
@@ -49,6 +50,7 @@ export function useTypeLabels(): Record<InboxItemType, string> {
     app_action_reminder: t(($) => $.types.app_action_reminder),
     app_connect_requested: t(($) => $.types.app_connect_requested),
     app_action_result: t(($) => $.types.app_action_result),
+    signal: t(($) => $.types.signal),
   };
 }
 
@@ -64,7 +66,14 @@ function shortDate(dateStr: string, locale: string): string {
 // behind the ellipsis, leaving only "Name …" on the row. (MUL-9407)
 const INLINE_ICON_CLASS = "inline-block h-3 w-3 align-[-0.125em]";
 
-export function InboxDetailLabel({ item }: { item: InboxItem }) {
+export function InboxDetailLabel({
+  item,
+  signalGroup = true,
+}: {
+  item: InboxItem;
+  /** Prefix a signal's summary with its group; off where a section header names it. */
+  signalGroup?: boolean;
+}) {
   const { t } = useT("inbox");
   const { t: tIssues } = useT("issues");
   const locale = useLocale();
@@ -161,6 +170,14 @@ export function InboxDetailLabel({ item }: { item: InboxItem }) {
       const stage = details.stage != null ? String(details.stage) : "";
       if (stage) return <span>{t(($) => $.labels.children_done_stage, { stage })}</span>;
       return <span>{typeLabels[item.type]}</span>;
+    }
+    case "signal": {
+      // Smart-inbox signal (contango): the group names the system sender
+      // ("Stalled"), then the feeder's "why it's here".
+      const signal = signalDetails(item);
+      const group = signal ? t(($) => $.smart.sections[signal.group]) : typeLabels[item.type];
+      if (!signal?.summary) return <span>{group}</span>;
+      return <span>{signalGroup ? `${group} · ${signal.summary}` : signal.summary}</span>;
     }
     default:
       return <span>{typeLabels[item.type] ?? item.type}</span>;

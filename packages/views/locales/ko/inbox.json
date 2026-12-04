@@ -121,7 +121,8 @@
     "app_action_result": "앱 작업 결과",
     "doc_comment": "문서에 새 댓글",
     "doc_mentioned": "문서에서 멘션됨",
-    "blockers_done": "대기 중인 작업 종료"
+    "blockers_done": "대기 중인 작업 종료",
+    "signal": "신호"
   },
   "labels": {
     "set_status_to": "상태 변경:",
@@ -256,5 +257,50 @@
     "filtered_remaining_other": "인박스에 다른 알림 {{count}}개가 남아 있습니다",
     "clear_and_continue": "필터 지우고 계속하기",
     "undo_item": "{{label}} 실행 취소"
+  },
+  "smart": {
+    "sections": {
+      "merge": "병합 승인",
+      "decision": "결정",
+      "access": "접근 및 자금",
+      "stalled": "정체됨",
+      "blocking": "다른 작업 차단 중",
+      "alert": "알림",
+      "mentions": "멘션 및 리뷰",
+      "fyi": "참고"
+    },
+    "priority": {
+      "urgent": "긴급",
+      "high": "높음",
+      "medium": "보통",
+      "low": "낮음",
+      "none": "우선순위 없음"
+    },
+    "blocks_other": "{{count}}개 차단",
+    "empty": "지금 처리할 항목이 없습니다",
+    "section_actions": "섹션 작업",
+    "mark_section_read": "읽음으로 표시",
+    "archive_section": "모두 보관",
+    "filters": {
+      "tooltip": "그룹으로 필터",
+      "needs_you": "내 조치가 필요한 항목만",
+      "urgent_only": "긴급만"
+    },
+    "switch_to_classic": "클래식으로 전환",
+    "switch_to_smart": "스마트로 전환",
+    "dashboard": {
+      "do_first": "이것부터",
+      "nothing_waiting": "대기 중인 항목이 없습니다",
+      "waiting_other": "내 응답 대기 {{count}}개",
+      "oldest": "가장 오래된 {{age}}",
+      "urgent_other": "긴급 {{count}}개",
+      "blocks_cards_other": "{{count}}개 카드 차단",
+      "waiting_for": "{{age}} 대기 중",
+      "stalled_other": "정체 {{count}}개",
+      "blocking_other": "차단 중 {{count}}개",
+      "open": "열기",
+      "dashboard": "개요",
+      "health": "팀 상태"
+    }
   }
 }

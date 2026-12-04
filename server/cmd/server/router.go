@@ -3070,6 +3070,14 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 				r.Post("/{id}/snooze", h.SnoozeInboxItem)
 				r.Post("/{id}/unsnooze", h.UnsnoozeInboxItem)
 				r.Delete("/{id}", h.DeleteInboxItem)
+				// Smart inbox signals (contango patch 14): fed by the ops job as
+				// a workspace admin; machine credentials are refused.
+				r.Group(func(r chi.Router) {
+					r.Use(handler.RequireHumanActor)
+					r.Use(middleware.RequireWorkspaceRole(queries, "owner", "admin"))
+					r.Post("/signals", h.UpsertInboxSignal)
+					r.Post("/signals/resolve", h.ResolveInboxSignal)
+				})
 			})
 
 			// Notification preferences

@@ -127,7 +127,8 @@
     "app_action_result": "Результат действия приложения",
     "doc_comment": "Новый комментарий в документе",
     "doc_mentioned": "Вас упомянули в документе",
-    "blockers_done": "Ожидаемые задачи завершены"
+    "blockers_done": "Ожидаемые задачи завершены",
+    "signal": "Сигнал"
   },
   "labels": {
     "set_status_to": "Установлен статус",
@@ -283,5 +284,68 @@
     "filtered_remaining_other": "Во входящих осталось ещё {{count}} уведомлений",
     "clear_and_continue": "Сбросить фильтры и продолжить",
     "undo_item": "Отменить {{label}}"
+  },
+  "smart": {
+    "sections": {
+      "merge": "Одобрение слияний",
+      "decision": "Решения",
+      "access": "Доступ и финансирование",
+      "stalled": "Застряло",
+      "blocking": "Блокирует других",
+      "alert": "Оповещения",
+      "mentions": "Упоминания и ревью",
+      "fyi": "К сведению"
+    },
+    "priority": {
+      "urgent": "Срочно",
+      "high": "Высокий",
+      "medium": "Средний",
+      "low": "Низкий",
+      "none": "Без приоритета"
+    },
+    "blocks_one": "блокирует {{count}}",
+    "blocks_few": "блокирует {{count}}",
+    "blocks_many": "блокирует {{count}}",
+    "blocks_other": "блокирует {{count}}",
+    "empty": "Сейчас ничто не ждёт вас",
+    "section_actions": "Действия с разделом",
+    "mark_section_read": "Отметить прочитанным",
+    "archive_section": "Архивировать всё",
+    "filters": {
+      "tooltip": "Фильтр по группе",
+      "needs_you": "Только требующее моего действия",
+      "urgent_only": "Только срочное"
+    },
+    "switch_to_classic": "Переключить на классический вид",
+    "switch_to_smart": "Переключить на умный вид",
+    "dashboard": {
+      "do_first": "Сделать в первую очередь",
+      "nothing_waiting": "Ничто не ждёт вас",
+      "waiting_one": "{{count}} ждёт вас",
+      "waiting_few": "{{count}} ждут вас",
+      "waiting_many": "{{count}} ждут вас",
+      "waiting_other": "{{count}} ждут вас",
+      "oldest": "самое старое {{age}}",
+      "urgent_one": "{{count}} срочная",
+      "urgent_few": "{{count}} срочные",
+      "urgent_many": "{{count}} срочных",
+      "urgent_other": "{{count}} срочных",
+      "blocks_cards_one": "блокирует {{count}} карточку",
+      "blocks_cards_few": "блокирует {{count}} карточки",
+      "blocks_cards_many": "блокирует {{count}} карточек",
+      "blocks_cards_other": "блокирует {{count}} карточки",
+      "waiting_for": "ждёт {{age}}",
+      "stalled_one": "{{count}} застряла",
+      "stalled_few": "{{count}} застряли",
+      "stalled_many": "{{count}} застряло",
+      "stalled_other": "{{count}} застряло",
+      "blocking_one": "{{count}} блокирует",
+      "blocking_few": "{{count}} блокируют",
+      "blocking_many": "{{count}} блокируют",
+      "blocking_other": "{{count}} блокируют",
+      "open": "Открыть",
+      "dashboard": "Обзор",
+      "health": "Состояние команды"
+    }
   }
 }

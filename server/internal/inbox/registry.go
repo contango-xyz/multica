@@ -64,6 +64,11 @@ var typeGroups = map[string]string{
 	"app_action_requested":  "",
 	"app_action_reminder":   "",
 	"app_connect_requested": "",
+	// Smart-inbox signal raised by the ops feeder (contango patch 14,
+	// docs/contango/SMART-INBOX.md). Always delivered to the flagged
+	// recipient: its pushes have their own per-group preferences
+	// (signal_<group>), checked by the signal handler.
+	"signal": "",
 }
 
 // legacyTypes are types earlier releases wrote and this server no longer

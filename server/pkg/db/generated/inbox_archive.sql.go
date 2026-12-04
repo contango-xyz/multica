@@ -14,6 +14,7 @@ import (
 const archivedInboxFacets = `-- name: ArchivedInboxFacets :many
 WITH base AS MATERIALIZED (
     SELECT i.id, i.issue_id, COALESCE(i.issue_id, i.id) AS group_id, i.created_at, i.read,
+           i.type = 'signal' AS is_signal,
            CASE
                WHEN i.type = 'mentioned' THEN 'mention'
                WHEN i.type IN ('new_comment', 'reaction_added') THEN 'comment'
@@ -44,7 +45,7 @@ WITH base AS MATERIALIZED (
             AND active.issue_id = i.issue_id AND active.archived = false
       ))
 ), notification_match AS MATERIALIZED (
-    SELECT base.id, base.issue_id, base.group_id, base.created_at, base.read, base.type_group, base.actor,
+    SELECT base.id, base.issue_id, base.group_id, base.created_at, base.read, base.is_signal, base.type_group, base.actor,
            (cardinality($4::text[]) = 0
             OR (type_group = ANY($4::text[])) <> ('type' = ANY($5::text[]))) AS type_match,
            (cardinality($6::text[]) = 0
@@ -92,7 +93,8 @@ WITH base AS MATERIALIZED (
     SELECT DISTINCT ON (group_id) group_id, read
     FROM notification_match
     WHERE type_match AND actor_match AND received_match
-    ORDER BY group_id, created_at DESC, id DESC
+    -- Same representative as ListArchivedInboxPage: signals last (contango).
+    ORDER BY group_id, is_signal, created_at DESC, id DESC
 ), matched AS (
     SELECT issue_match.group_id, issue_match.issue_ref, issue_match.issue_status, issue_match.issue_priority, issue_match.project_key, issue_match.assignee_key, issue_match.due_date, issue_match.label_ids, issue_match.status_match, issue_match.priority_match, issue_match.project_match, issue_match.assignee_match, issue_match.label_match, issue_match.due_match, (NOT $15::boolean OR NOT reps.read) AS read_match, reps.read
     FROM reps JOIN issue_match USING (group_id)
@@ -249,7 +251,9 @@ WITH base AS MATERIALIZED (
       AND (cardinality($8::text[]) = 0
            OR COALESCE(actor = ANY($8::text[]), false) <> ('actor' = ANY($6::text[])))
       AND ($9::timestamptz IS NULL OR created_at >= $9::timestamptz)
-    ORDER BY group_id, created_at DESC, id DESC
+    -- A group is represented by its newest row a person or agent caused; a
+    -- contango smart-inbox signal only when the group has nothing else.
+    ORDER BY group_id, (type = 'signal'), created_at DESC, id DESC
 ), projected AS (
     SELECT newest.id, newest.created_at, newest.read,
            iss.id AS issue_ref, iss.status AS issue_status, iss.priority AS issue_priority,

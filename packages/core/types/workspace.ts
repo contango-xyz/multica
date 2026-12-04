@@ -106,6 +106,8 @@ export interface User {
   star_prompt_starred_at?: string | null;
   created_at: string;
   updated_at: string;
+  /** Smart inbox enabled for this user on the server (contango); absent = off. */
+  smart_inbox?: boolean;
 }
 
 export interface MemberWithUser {

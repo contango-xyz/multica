@@ -23,6 +23,7 @@ import { InboxSection, useInboxSectionRows } from "./inbox-section";
 const state = vi.hoisted(() => ({
   unread: 0,
   compact: false,
+  smart: false,
   archive: vi.fn(),
   unarchive: vi.fn(() => Promise.resolve()),
   unsubscribeArchive: vi.fn(),
@@ -105,6 +106,12 @@ vi.mock("@multica/ui/hooks/use-mobile", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@multica/ui/hooks/use-mobile")>()),
   useIsCompact: () => state.compact,
 }));
+// contango smart inbox: on for the tests that say so.
+vi.mock("../../inbox/components/use-smart-inbox", () => ({
+  useSmartInboxAvailable: () => state.smart,
+  useSmartInboxOn: () => state.smart,
+  useSmartInboxUrlChoice: () => {},
+}));
 vi.mock("@multica/ui/components/common/tooltip-hint", () => ({
   TooltipHint: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
@@ -181,6 +188,7 @@ const rows = () => Array.from(document.querySelectorAll<HTMLElement>("[data-inbo
 beforeEach(() => {
   state.unread = 0;
   state.compact = false;
+  state.smart = false;
   for (const spy of [
     state.archive,
     state.markAllRead,
@@ -1354,5 +1362,59 @@ describe("InboxSection kept open row while an agent works", () => {
     expect(
       await screen.findByText("Leo Park is working · Leaves the Inbox when you move on"),
     ).toBeInTheDocument();
+  });
+});
+
+describe("InboxSection with the smart inbox on (contango)", () => {
+  const signal = (id: string, issueId: string, group: string, priority: string, hoursAgo: number) =>
+    item({
+      id,
+      issue_id: issueId,
+      type: "signal",
+      actor_type: "system",
+      actor_id: null,
+      title: `Ask ${id}`,
+      created_at: new Date(Date.now() - hoursAgo * 3_600_000).toISOString(),
+      details: {
+        key: id,
+        group,
+        summary: `why ${id}`,
+        actions: [],
+        rank: { priority, blocks: 0, since: null },
+      } as unknown as InboxItem["details"],
+    });
+
+  it("lists one row per card in ranked sections, each headed by its group", () => {
+    state.smart = true;
+    renderSection([
+      item({ id: "comment", issue_id: "issue-c", title: "Plain comment", created_at: new Date().toISOString() }),
+      signal("merge-ask", "issue-a", "merge", "urgent", 5),
+      item({ id: "mention", issue_id: "issue-a", type: "mentioned", title: "Tagged", created_at: new Date().toISOString() }),
+      signal("decide", "issue-b", "decision", "low", 1),
+    ]);
+    const titles = rows().map((row) => row.querySelector("a")?.getAttribute("href"));
+    // The urgent merge ask ranks first, the plain comment (FYI) last; the
+    // mention on issue-a folds into its signal's row.
+    expect(titles).toEqual([
+      expect.stringContaining("issue-a"),
+      expect.stringContaining("issue-b"),
+      expect.stringContaining("issue-c"),
+    ]);
+    expect(rows()[0]!.textContent).toMatch(/Merge approvals\u00a0· 1/);
+    expect(rows()[1]).toHaveTextContent("Decisions");
+    expect(rows()[2]).toHaveTextContent("FYI");
+  });
+
+  it("keeps Classic's one row per card, newest first, when the smart inbox is off", () => {
+    renderSection([
+      signal("merge-ask", "issue-a", "merge", "urgent", 5),
+      item({ id: "comment", issue_id: "issue-c", title: "Plain comment", created_at: new Date().toISOString() }),
+    ]);
+    expect(rows().map((row) => row.querySelector("a")?.getAttribute("href"))).toEqual([
+      expect.stringContaining("issue-c"),
+      expect.stringContaining("issue-a"),
+    ]);
+    // A classic signal row names its group, but no section heading counts it.
+    expect(document.body.textContent).not.toMatch(/Merge approvals\u00a0· 1/);
   });
 });

@@ -133,6 +133,13 @@ import { useInboxShortcut } from "./use-inbox-shortcut";
 import { InboxAppRequest } from "../../common/app-requests";
 import { useT } from "../../i18n";
 import { useLimitRecoveryPrompt } from "../../modals/use-limit-recovery-prompt";
+import { rankInput, rankReason, signalDetails, type SmartEntry } from "@multica/core/inbox/smart";
+import { smartRowSignals } from "@multica/core/inbox/smart-fold";
+import { useArchiveInbox } from "@multica/core/inbox/mutations";
+import { SignalBriefs, SmartFilterMenu, SmartInboxToggle, useReasonText } from "./smart-inbox";
+import { SmartInboxList } from "./smart-inbox-list";
+import { SmartDashboard } from "./smart-dashboard";
+import { useSmartInboxAvailable, useSmartInboxOn, useSmartInboxUrlChoice } from "./use-smart-inbox";
 
 
 /** The phone's Inbox list, apart from the Work panel section's. */
@@ -176,6 +183,12 @@ export function InboxPage() {
   const wsId = useWorkspaceId();
   const isCompact = useIsCompact();
   const isArchivedView = tab === "archived";
+  // contango smart inbox (docs/contango/SMART-INBOX.md): a view of the Inbox
+  // tab. The Work panel lists it on desktop; a phone lists it here.
+  useSmartInboxUrlChoice();
+  const smartAvailable = useSmartInboxAvailable();
+  const smartList = useSmartInboxOn() && tab === "inbox";
+  const compactSmart = isCompact && smartList;
   // The Snoozed tab lists issues, not notifications: what it opens is the
   // issue, with the bar that says when it comes back.
   const isSnoozedView = tab === "snoozed";
@@ -278,7 +291,8 @@ export function InboxPage() {
   // The open notification stays in place when something other than an Inbox
   // action takes it out of the live list (`keepOpenInboxRow`). On desktop
   // that list is the Work panel section's; a phone keeps it in the page's own.
-  const sectionList = useFilteredInboxRows(wsId, selectedKey || null, opensAnyLiveRow);
+  const sectionList = useFilteredInboxRows(wsId, selectedKey || null, opensAnyLiveRow || compactSmart);
+  const smart = smartList ? sectionList.smart : null;
   const pageList = useKeptOpenInboxRow(
     wsId,
     INBOX_PAGE_LIST,
@@ -286,7 +300,7 @@ export function InboxPage() {
     activeRows,
     selectedKey || null,
     effectiveFilters,
-    isCompact && tab === "inbox",
+    isCompact && tab === "inbox" && !compactSmart,
   );
   // Leaving the page leaves its open row and releases any manual-unread guard,
   // so reopening the same notification later marks it read again.
@@ -298,13 +312,13 @@ export function InboxPage() {
     },
     [wsId],
   );
-  const keptRow = tab !== "inbox" ? null : opensAnyLiveRow ? sectionList.kept : pageList.kept;
+  const keptRow = tab !== "inbox" ? null : opensAnyLiveRow || compactSmart ? sectionList.kept : pageList.kept;
   // Left the Inbox rather than only the filters, so there is nothing left to act on.
   const settledRow = keptRow && keptRow.reason !== "filtered" ? keptRow : null;
   const selectionItems = useMemo(() => {
     if (isSnoozedView) return [];
     if (opensAnyLiveRow) return settledRow ? [...items, settledRow.item] : items;
-    if (!isArchivedView) return pageList.rows;
+    if (!isArchivedView) return compactSmart ? sectionList.rows : pageList.rows;
     if (selectedOnPage) {
       return opensAnyArchivedRow && !filteredItems.some((i) => (i.issue_id ?? i.id) === selectedKey)
         ? [...filteredItems, selectedOnPage]
@@ -326,6 +340,8 @@ export function InboxPage() {
     settledRow,
     items,
     isArchivedView,
+    compactSmart,
+    sectionList.rows,
     pageList.rows,
     selectedOnPage,
     opensAnyArchivedRow,
@@ -337,7 +353,13 @@ export function InboxPage() {
     presenceItems,
   ]);
   const visibleItems =
-    isArchivedView && pinnedKey ? selectionItems : isArchivedView || opensAnyLiveRow ? filteredItems : pageList.rows;
+    isArchivedView && pinnedKey
+      ? selectionItems
+      : isArchivedView || opensAnyLiveRow
+        ? filteredItems
+        : compactSmart
+          ? sectionList.rows
+          : pageList.rows;
 
   // Inbox zero: the bleeding m rises once, at the moment the last notification
   // leaves; opening an already-empty inbox shows it at rest. Archived and
@@ -660,7 +682,7 @@ export function InboxPage() {
   // unarchive.
   // The rows in the order the user sees them: on desktop the Work panel
   // section's, which applies the same filters.
-  const listedItems = opensAnyLiveRow ? sectionList.rows : selectionItems;
+  const listedItems = opensAnyLiveRow || compactSmart ? sectionList.rows : selectionItems;
   // Warm the next two rows around the active selection on Archived & compact
   // lists so unarchive/archive auto-advance renders from cache without flashing.
   useInboxIssuePrefetch(
@@ -871,6 +893,34 @@ export function InboxPage() {
       t(($) => $.errors.archive_completed_failed),
     );
 
+  // Smart section actions: one request per card, one toast for the section.
+  const archiveMutateAsync = useArchiveInbox().mutateAsync;
+  const markReadMutateAsync = markReadMutation.mutateAsync;
+  const handleArchiveSection = (entries: SmartEntry[]) => {
+    const keys = new Set(entries.map((entry) => inboxRowKey(entry.item)));
+    archiveBatch(
+      () =>
+        Promise.allSettled(entries.map((entry) => archiveMutateAsync(entry.item.id))).then((results) => {
+          if (results.some((r) => r.status === "rejected")) throw new Error(t(($) => $.errors.archive_failed));
+          return { count: results.length };
+        }),
+      (item) => keys.has(inboxRowKey(item)),
+      t(($) => $.errors.archive_failed),
+    );
+  };
+  const handleMarkSectionRead = (entries: SmartEntry[]) => {
+    const unread = entries.filter((entry) => entry.item.read !== true).map((entry) => entry.item.id);
+    void Promise.allSettled(unread.map((id) => markReadMutateAsync(id))).then((results) => {
+      if (results.some((r) => r.status === "rejected")) toast.error(t(($) => $.errors.mark_read_failed));
+    });
+  };
+  const reasonText = useReasonText();
+  const signalReason = (item: InboxItem) => {
+    if (!signalDetails(item)) return undefined;
+    const input = rankInput(item);
+    return reasonText({ item, signal: signalDetails(item), reason: rankReason(input, Date.now()) } as SmartEntry);
+  };
+
   // -- Shared sub-components --------------------------------------------------
 
   const tabLabel = {
@@ -896,6 +946,8 @@ export function InboxPage() {
       }
       leading={<CollapsedNavTrigger />}
     >
+      {smartList && <SmartFilterMenu wsId={wsId} />}
+      {smartAvailable && tab === "inbox" && <SmartInboxToggle />}
       {!isSnoozedView && (
         <InboxFilterMenu
           wsId={wsId}
@@ -994,6 +1046,22 @@ export function InboxPage() {
         canUnsubscribe: unsubscribable,
       }}
     >
+      {compactSmart && smart ? (
+        <>
+          {smart.allSections.length > 0 && (
+            <SmartDashboard wsId={wsId} sections={smart.allSections} onSelect={handleSelect} compact />
+          )}
+          <SmartInboxList
+            sections={smart.sections}
+            selectedKey={selectedKey}
+            onSelect={handleSelect}
+            onAction={handleArchive}
+            onArchiveSection={handleArchiveSection}
+            onMarkSectionRead={handleMarkSectionRead}
+            emptyLabel={smart.allSections.length > 0 ? t(($) => $.filters.empty) : undefined}
+          />
+        </>
+      ) : (
       <InboxList
         items={visibleItems}
         view={view}
@@ -1020,6 +1088,7 @@ export function InboxPage() {
           ) : undefined
         }
       />
+      )}
       {activeDeleteTarget && (
         <InboxDeleteDialog
           key={activeDeleteTarget.id}
@@ -1379,6 +1448,20 @@ export function InboxPage() {
     </>
   ) : null;
 
+  // contango smart inbox: the open card's live signals (the ask, why it ranks
+  // here, its actions) sit above the issue thread, so the thread is still one
+  // scroll away. A signal without a card shows its brief in the notice.
+  const detailSignals = smart && detailItem ? smartRowSignals(smart.rows, detailItem) : [];
+  const detailWithBriefs =
+    detailSignals.length > 0 && detailContent ? (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <SignalBriefs signals={detailSignals} reasonFor={signalReason} showTitleAndBody={!!detailIssueId} />
+        <div className="relative flex min-h-0 flex-1 flex-col">{detailContent}</div>
+      </div>
+    ) : (
+      detailContent
+    );
+
   // -- Compact layout: list / detail toggle -----------------------------------
 
   if (isCompact) {
@@ -1416,7 +1499,7 @@ export function InboxPage() {
       // no-op, and pointed both scroll restoration and the timeline
       // virtualizer at an element that never scrolls. This wrapper only has to
       // give the detail a definite height to fill.
-      return <div className="flex flex-1 flex-col min-h-0">{detailContent}</div>;
+      return <div className="flex flex-1 flex-col min-h-0">{detailWithBriefs}</div>;
     }
 
     if (detailItem) {
@@ -1425,7 +1508,7 @@ export function InboxPage() {
       return (
         <div className="relative flex flex-1 flex-col min-h-0">
           {compactHeader}
-          <div className="flex-1 min-h-0 overflow-y-auto">{detailContent}</div>
+          <div className="flex-1 min-h-0 overflow-y-auto">{detailWithBriefs}</div>
         </div>
       );
     }
@@ -1459,6 +1542,11 @@ export function InboxPage() {
       <PageHeader>
         <h1 className="text-body font-semibold">{tabLabel}</h1>
       </PageHeader>
+      {/* contango smart inbox: with nothing open, the Inbox page is Smart's
+          dashboard (do this first, counters, squad health). */}
+      {smart && smart.allSections.length > 0 && (
+        <SmartDashboard wsId={wsId} sections={smart.allSections} onSelect={handleSelect} />
+      )}
       {liveFailed ? (
         <div className="flex min-h-0 flex-1 flex-col justify-center">{liveLoadFailed}</div>
       ) : (
@@ -1495,7 +1583,7 @@ export function InboxPage() {
 
   return (
     <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
-      {detailContent ?? emptyDetail}
+      {detailWithBriefs ?? emptyDetail}
     </div>
   );
 }

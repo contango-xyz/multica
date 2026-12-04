@@ -49,6 +49,9 @@ export type WSEventType =
   | "inbox:deleted"
   | "inbox:batch-read"
   | "inbox:batch-archived"
+  // An item changed in place without a new notification (contango smart-inbox
+  // signals); the inbox refetches.
+  | "inbox:updated"
   | "workspace:updated"
   | "workspace:deleted"
   | "member:added"
@@ -766,6 +769,7 @@ export interface WSEventPayloadMap {
   "inbox:deleted": { item_id: string; recipient_id: string; count: number };
   "inbox:batch-read": InboxBatchReadPayload;
   "inbox:batch-archived": InboxBatchArchivedPayload;
+  "inbox:updated": unknown;
   "workspace:updated": WorkspaceUpdatedPayload;
   "workspace:deleted": WorkspaceDeletedPayload;
   "member:added": MemberAddedPayload;

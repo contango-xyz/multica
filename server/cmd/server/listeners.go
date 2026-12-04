@@ -126,6 +126,7 @@ func registerListeners(bus *events.Bus, b realtime.Broadcaster, audience ...priv
 		protocol.EventInboxBatchArchived: true,
 		protocol.EventInboxSnoozed:       true,
 		protocol.EventInboxUnsnoozed:     true,
+		protocol.EventInboxUpdated:       true,
 		protocol.EventInvitationCreated:  true,
 		protocol.EventInvitationRevoked:  true,
 		protocol.EventIssueUnreadChanged: true,
@@ -194,6 +195,7 @@ func registerListeners(bus *events.Bus, b realtime.Broadcaster, audience ...priv
 		protocol.EventInboxBatchRead, protocol.EventInboxBatchArchived,
 		protocol.EventInboxUnsnoozed,
 		protocol.EventIssueUnreadChanged,
+		protocol.EventInboxUpdated,
 	} {
 		bus.Subscribe(eventType, func(e events.Event) {
 			payload, ok := e.Payload.(map[string]any)

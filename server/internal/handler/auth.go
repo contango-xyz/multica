@@ -101,6 +101,8 @@ type UserResponse struct {
 	StarPromptStarredAt   *string `json:"star_prompt_starred_at"`
 	CreatedAt             string  `json:"created_at"`
 	UpdatedAt             string  `json:"updated_at"`
+	// SmartInbox: this user is on MULTICA_SMART_INBOX_EMAILS (contango).
+	SmartInbox bool `json:"smart_inbox,omitempty"`
 }
 
 // MaxProfileDescriptionLen caps the user-supplied profile_description body.
@@ -137,6 +139,7 @@ func (h *Handler) userToResponse(u db.User) UserResponse {
 		StarPromptStarredAt:     timestampToPtr(u.StarPromptStarredAt),
 		CreatedAt:               timestampToString(u.CreatedAt),
 		UpdatedAt:               timestampToString(u.UpdatedAt),
+		SmartInbox:              h.SmartInboxEnabledFor(u.Email),
 	}
 }
 
