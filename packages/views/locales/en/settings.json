@@ -1728,6 +1728,13 @@
       "toast_cleaned": "Freed {{size}} across {{count}} items",
       "toast_cleaned_partial": "Freed {{size}} across {{count}} items ({{failed}} skipped: {{error}})",
       "toast_clean_failed": "Cleanup failed: {{error}}"
+    },
+    "open_in_app": {
+      "tab": "Desktop app",
+      "toggle": "Open links in the desktop app",
+      "opened": "Opened in the desktop app",
+      "continue_in_browser": "Continue in browser",
+      "stop": "Stop opening links in the app"
     }
   },
   "members": {

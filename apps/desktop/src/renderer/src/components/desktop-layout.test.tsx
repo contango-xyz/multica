@@ -123,6 +123,7 @@ function renderShell(desktopOverrides: Record<string, unknown> = {}) {
   ).desktopAPI = {
     onNavigationGesture: () => () => {},
     onInboxOpen: () => () => {},
+    onRouteOpen: () => () => {},
     ...desktopOverrides,
   };
 

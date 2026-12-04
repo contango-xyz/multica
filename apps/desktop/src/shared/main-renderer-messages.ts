@@ -37,6 +37,7 @@ export const MAIN_RENDERER_MESSAGE_CHANNELS = [
   "issue:open",
   APP_CONNECT_CALLBACK_CHANNEL,
   "inbox:open",
+  "route:open",
   "settings:open",
   TAB_SELECTION_SHORTCUT_CHANNEL,
   WORKSPACE_OPEN_PATH_CHANNEL,

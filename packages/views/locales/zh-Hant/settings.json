@@ -1712,6 +1712,13 @@
       "toast_cleaned": "已清理 {{count}} 项，释放 {{size}}",
       "toast_cleaned_partial": "已清理 {{count}} 项并释放 {{size}}，另有 {{failed}} 项失败：{{error}}",
       "toast_clean_failed": "清理失败：{{error}}"
+    },
+    "open_in_app": {
+      "tab": "桌面端",
+      "toggle": "在桌面端開啟連結",
+      "opened": "已在桌面端開啟",
+      "continue_in_browser": "在瀏覽器中繼續",
+      "stop": "不再在桌面端開啟連結"
     }
   },
   "members": {

@@ -14,6 +14,7 @@ import { MulticaIcon } from "@multica/ui/components/common/multica-icon";
 import { Toaster } from "@multica/ui/components/ui/sonner";
 import { toast } from "sonner";
 import { useT } from "@multica/views/i18n";
+import { unregisterPushOnLogout } from "./components/desktop-push-bridge";
 import { DesktopLoginPage } from "./pages/login";
 import { DesktopAuthRecoveryPage } from "./pages/auth-recovery";
 import { DesktopShell } from "./components/desktop-layout";
@@ -619,6 +620,7 @@ export default function App() {
           <CoreProvider
             apiBaseUrl={runtimeConfigResult.config.apiUrl}
             wsUrl={runtimeConfigResult.config.wsUrl}
+            beforeLogout={unregisterPushOnLogout}
             onLogout={
               windowContext.kind === "main" ? handleDaemonLogout : undefined
             }

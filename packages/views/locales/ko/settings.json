@@ -1548,6 +1548,13 @@
       "toast_cleaned": "Freed {{size}} across {{count}} items",
       "toast_cleaned_partial": "Freed {{size}} across {{count}} items ({{failed}} skipped: {{error}})",
       "toast_clean_failed": "Cleanup failed: {{error}}"
+    },
+    "open_in_app": {
+      "tab": "데스크톱 앱",
+      "toggle": "링크를 데스크톱 앱에서 열기",
+      "opened": "데스크톱 앱에서 열었습니다",
+      "continue_in_browser": "브라우저에서 계속",
+      "stop": "앞으로 링크를 앱에서 열지 않기"
     }
   },
   "members": {

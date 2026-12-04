@@ -1760,6 +1760,13 @@
       "toast_cleaned": "Freed {{size}} across {{count}} items",
       "toast_cleaned_partial": "Freed {{size}} across {{count}} items ({{failed}} skipped: {{error}})",
       "toast_clean_failed": "Cleanup failed: {{error}}"
+    },
+    "open_in_app": {
+      "tab": "Десктоп-приложение",
+      "toggle": "Открывать ссылки в десктоп-приложении",
+      "opened": "Открыто в десктоп-приложении",
+      "continue_in_browser": "Продолжить в браузере",
+      "stop": "Больше не открывать ссылки в приложении"
     }
   },
   "members": {

@@ -247,32 +247,43 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
 - **What:** a signed, notarized arm64 desktop app with its own app id, APNs push (registration after
   login, click routing, one banner per event), our server's web links opening in the app, and a
   generic update feed on our server, and a per-browser web setting that hands workspace links to the
-  app (`multica://open?path=`). Server accepts macOS push devices. Build and release steps:
-  `docs/contango/desktop-release.md`.
-- **Commits:** `feat(server): accept macOS push devices` through `chore(desktop): fork release
-  publish script`; web link handoff: `feat(desktop): open multica://open?path= links in the app
-  (contango)` through `docs(contango): web link handoff`; native click reporting: `build(desktop):
-  native push-click addon for fork builds (contango)` and the `fix(desktop)` commits after it.
+  app (`multica://open?path=`). Server accepts macOS push devices (`/api/push/devices` keeps patch 1's
+  human-only guard). Build and release steps: `docs/contango/desktop-release.md`.
+- **Commit:** `feat(desktop): fork macOS build with push, update feed and link handoff (contango patch 11)`.
 - **Touches:** ours: `apps/desktop/scripts/contango-{build,publish}*`,
   `apps/desktop/build/entitlements.contango.template.plist`,
-  `apps/web/platform/desktop-handoff.ts`,
-  `apps/web/components/{desktop-handoff,open-in-desktop-setting}.tsx`,
+  `apps/web/platform/desktop-handoff{,.test}.ts`,
+  `apps/web/components/{desktop-handoff,open-in-desktop-setting}{,.test}.tsx`,
   `apps/desktop/native/push-click/**` (N-API addon reporting APNs notification clicks),
-  `apps/desktop/src/main/push-click{,.test}.ts`, `apps/desktop/scripts/push-click-smoke.mjs`.
-  Upstream files: desktop main process (push registration, link handling, `web-link.ts`, push-click
-  wiring in `src/main/index.ts`), `apps/desktop/package.json` (`node-gyp` devDependency, used only by
-  the fork build), `apps/desktop/electron-builder.yml` (`!native/**` in `files`), web handoff wiring
-  (`apps/web/app/[workspaceSlug]/{layout,(dashboard)/settings/page}.tsx`, `packages/views/locales/*/settings.json` `desktop.open_in_app`),
-  `packages/core` (push device API, `beforeLogout` hook),
-  `server/internal/handler` push-device handlers.
-- **Migrations:** `594_push_device_platform_macos` (adds `macos` to the platform check).
-  **Lockfile:** `node-gyp` for `apps/desktop` (`apps/desktop/package.json` also gains the
-  `contango:build` script).
-- **Migration numbering:** upstream v0.8.1 also has `593_runtime_profile_add_devin` and
-  `594_agent_task_process_cleanup_index`. The runner keys `schema_migrations` by the whole filename
-  stem, so both apply; `593_issue_dependency_edge_unique` and `594_push_device_platform_macos` are in
-  `contangoMigrationStems` (`migrations_lint_test.go`).
-- **Upstream status:** none as of v0.7.0.
+  `apps/desktop/src/main/{push,push-click,web-link}{,.test}.ts`, `apps/desktop/scripts/push-click-smoke.mjs`,
+  `apps/desktop/src/renderer/src/components/desktop-push-bridge{,.test}.tsx`,
+  `apps/desktop/src/renderer/src/platform/open-external-target{,.test}.ts`.
+  Upstream files: `apps/desktop/src/main/index.ts` (push registration and click wiring, `open?path=`
+  and http(s) link handling), `notification-gate{,.test}.ts`, `updater.ts` (contango channel),
+  `src/shared/{runtime-config{,.test},main-renderer-messages}.ts`, `src/preload/index{,.d}.ts`,
+  `src/renderer/src/{App.tsx,env.d.ts}`, `src/renderer/src/components/desktop-layout{,.test,.workspace-gate.test}.tsx`,
+  `electron.vite.config.ts` (build-time server URL and app id), `electron-builder.yml` (`!native/**`),
+  `apps/desktop/package.json` (`contango:build`, `node-gyp: catalog:`), `pnpm-workspace.yaml`
+  (catalog `node-gyp`), `pnpm-lock.yaml`, web handoff wiring
+  (`apps/web/app/[workspaceSlug]/{layout,layout.test,(dashboard)/settings/page}.tsx`,
+  `packages/views/settings/components/settings-page.tsx` (doc comment),
+  `packages/views/locales/*/settings.json` `desktop.open_in_app`, every locale),
+  `packages/core` (`api/client{,.test}.ts` push device API, `auth/store{,.test}.ts` +
+  `platform/{core-provider.tsx,types.ts}` `beforeLogout` hook), `server/internal/handler/push_device{,_test}.go`.
+- **Migrations:** `594_push_device_platform_macos` (adds `macos` to the platform check; ran in
+  production). Upstream also uses 594, so it is in `contangoMigrationStems` (`migrations_lint_test.go`).
+- **Upstream status:** none as of v0.14.1 (no APNs; updates from GitHub releases). Upstream added
+  `multica://open/issue?url=` and `multica://open/chat?url=` and a web "Open in desktop" action.
+- **v0.14.1 port:** our `multica://open?path=` shares the `open` host with upstream's new links; the
+  app routes by pathname (`isOpenPathLink`: ours has none), so both work. Push clicks on chat replies
+  now go through upstream's `inbox:open` payload with `chatSessionId` (upstream's own banner routing)
+  instead of our `route:open` chat path; `route:open` stays for link handoffs and http(s) links.
+  `node-gyp` goes through the dependency catalog. `contango-build.mjs` now follows upstream's
+  per-target packaging (7d5af76dc): electron-vite build, then the darwin/arm64 CLI into
+  `resources/bin/` (the build refuses without it, so the build Mac needs Go) and the voice engine with
+  `--required`. Our entitlements template gained upstream's `com.apple.security.device.audio-input`
+  (voice input); a test keeps the template a superset of `entitlements.mac.plist`. The build script's
+  tests run under vitest (they used `node:test`, which vitest counted as no tests).
 - **Drop when:** upstream ships desktop push and a first-party macOS distribution.
 
 ### 12. Download page offers the fork's desktop build (opt-in)
