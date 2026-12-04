@@ -156,7 +156,7 @@ function ListRowContent({
           <span className="min-w-16 shrink-0 text-caption text-issue-row-identifier">
             {issue.identifier}
           </span>
-          <IssueAgentActivityIndicator issueId={issue.id} />
+          <IssueAgentActivityIndicator issueId={issue.id} waitingOnProperties={issue.properties} />
 
           <span className="flex min-w-0 flex-1 items-center gap-1.5">
             <span className="truncate">{issue.title}</span>
