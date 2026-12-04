@@ -1,6 +1,8 @@
 import type { NotificationPreferences } from "../types";
 
-type PreferenceKey = keyof NotificationPreferences;
+// work_hours (contango patch 17) is free text with its own editor and save
+// (work-hours.ts), not a switch the settings toggles patch.
+type PreferenceKey = Exclude<keyof NotificationPreferences, "work_hours">;
 type PreferenceValues = Record<PreferenceKey, string | undefined>;
 
 /**

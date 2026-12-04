@@ -1082,6 +1082,18 @@
       "granted": "Este navegador pode exibir banners de notificação.",
       "denied": "Bloqueado pelo seu navegador. Ative as notificações para este site nas configurações do navegador.",
       "enabled_badge": "Ativado"
+    },
+    "work_hours": {
+      "label": "Horário de trabalho",
+      "description": "Lembretes de pedidos que ainda esperam por você só chegam dentro deste horário. Pedidos novos continuam notificando na hora.",
+      "not_set": "Não definido: os lembretes seguem o padrão da equipe (07:00–22:00 UTC, todos os dias). Pedidos novos continuam notificando na hora.",
+      "zone": "Fuso horário",
+      "days": "Dias de trabalho",
+      "from": "De",
+      "to": "Até",
+      "save": "Salvar",
+      "clear": "Limpar",
+      "saved": "Horário de trabalho salvo"
     }
   },
   "tokens": {

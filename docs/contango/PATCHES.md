@@ -485,6 +485,7 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   Settings > Notifications > Working hours. The ops inbox feeder (outside this repo)
   sends its periodic "asks waiting on you" reminders only inside it; new asks still notify at once.
   Owner 2026-11-04.
+- **Commit:** `feat(settings): working hours notification preference (contango patch 17)`.
 - **Touches:** ours: `server/internal/handler/work_hours{,_test}.go`,
   `packages/core/notification-preferences/work-hours{,.test}.ts`,
   `packages/views/settings/components/work-hours-setting.tsx`. Upstream files:
@@ -493,7 +494,13 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   `packages/core/package.json` (one export), `packages/views/settings/components/notifications-tab.tsx`
   (one section), `packages/views/locales/*/settings.json` (`notifications.work_hours`).
 - **Migrations:** none (a key in the existing preferences JSON).
-- **Upstream status:** none.
+- **Upstream status:** none as of v0.14.1 (no quiet hours).
+- **v0.14.1 port:** the key is validated ahead of upstream's per-group value check
+  (`validNotifValue`) and stored through upstream's PATCH merge; the response keeps upstream's
+  `inbox.WithDefaults` shape. Upstream's switch patch logic (`notification-preferences/patch.ts`)
+  leaves `work_hours` out: it has its own editor and save. The zone picker is upstream's `Select`
+  (a native `<select>` put 400 time zones into the Notifications tab's option queries). Strings in all
+  9 locales (es, zh-Hant from the v0.8.1 port; ru and pt-BR new).
 - **Drop when:** upstream has per-user quiet hours the feeder can read.
 
 ### 18. Smart inbox one-tap answers
