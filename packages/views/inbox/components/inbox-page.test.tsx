@@ -1134,6 +1134,47 @@ describe("InboxPage", () => {
     expect(replace).not.toHaveBeenCalledWith("/acme/inbox");
   });
 
+  it("tries a failed read once per opening, however often the row re-renders unread", () => {
+    // A failed read rolls the row back to unread. Without the guard every
+    // rollback fired the read again, for as long as the server stayed slow
+    // (contango patch 33).
+    reset();
+    layout.width = DESKTOP;
+    searchParams = new URLSearchParams("issue=issue-a");
+    listData.active = [item({ id: "inbox-a", issue_id: "issue-a", read: false })];
+
+    markReadMutate.mockImplementation((_id: string, options?: { onError?: (err: Error) => void }) =>
+      options?.onError?.(new Error("busy")),
+    );
+
+    const { rerender } = render(<InboxPage />);
+    for (let i = 0; i < 3; i++) {
+      listData.active = [item({ id: "inbox-a", issue_id: "issue-a", read: false })];
+      rerender(<InboxPage />);
+    }
+
+    expect(markReadMutate).toHaveBeenCalledTimes(1);
+  });
+
+  it("still reads a row that turns unread again after a successful read", () => {
+    // Upstream reads new arrivals on the open row; the failure guard must not
+    // stop that.
+    reset();
+    layout.width = DESKTOP;
+    searchParams = new URLSearchParams("issue=issue-a");
+    listData.active = [item({ id: "inbox-a", issue_id: "issue-a", read: false })];
+
+    const { rerender } = render(<InboxPage />);
+    listData.active = [item({ id: "inbox-a", issue_id: "issue-a", read: true })];
+    rerender(<InboxPage />);
+    const before = markReadMutate.mock.calls.length;
+    listData.active = [item({ id: "inbox-a", issue_id: "issue-a", read: false })];
+    rerender(<InboxPage />);
+
+    expect(before).toBeGreaterThan(0);
+    expect(markReadMutate.mock.calls.length).toBeGreaterThan(before);
+  });
+
   it("keeps an explicitly unread row unread while it stays open", () => {
     // Without the guard the auto-read effect fires on the very next commit and
     // silently undoes the user's "mark as unread" — the action looks like a

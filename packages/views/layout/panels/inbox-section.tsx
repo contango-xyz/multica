@@ -52,6 +52,7 @@ import { InboxContextMenuProvider, useInboxContextMenu } from "../../inbox/compo
 import type { InboxRowActions } from "../../inbox/components/inbox-item-actions";
 import { InboxDeleteDialog } from "../../inbox/components/inbox-delete-dialog";
 import { formatSnoozeTime } from "../../inbox/components/inbox-snooze-time";
+import { markReadInBatches } from "../../inbox/components/mark-read-batches";
 import {
   useArchivedInboxRows,
   useInboxTabPrefetch,
@@ -410,11 +411,10 @@ export function InboxSection({
   const sectionAction = (section: SmartSection, action: "read" | "archive") => {
     const entries = section.entries.map((entry) => entry.item);
     if (action === "read") {
-      void Promise.allSettled(entries.filter((item) => item.read !== true).map((item) => markRead.mutateAsync(item.id))).then(
-        (results) => {
-          if (results.some((r) => r.status === "rejected")) toast.error(tInbox(($) => $.errors.mark_read_failed));
-        },
-      );
+      const unread = entries.filter((item) => item.read !== true).map((item) => item.id);
+      void markReadInBatches(unread, markRead.mutateAsync).then((failed) => {
+        if (failed) toast.error(tInbox(($) => $.errors.mark_read_failed));
+      });
       return;
     }
     const keys = new Set(entries.map(inboxRowKey));

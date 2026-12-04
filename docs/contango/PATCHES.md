@@ -911,8 +911,27 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
 
 ### 33. Mark-as-read can't flood the server
 
-- **What:** opening a row tries each unread id once per opening (a failed read rolled the row back to unread, which re-ran the effect without end); "mark section read" goes four at a time; the server allows four `POST /api/inbox/{id}/read` in flight per person and answers 429 past that, so old clients still looping stay cheap.
-- **Upstream conflict risk:** the auto-read effect and `handleMarkSectionRead` in `inbox-page.tsx`, `MarkInboxRead` in `inbox.go`.
+- **What:** a read that fails while a row is open is not retried until the row is opened again (its rollback made
+  the row unread, which re-ran the auto-read effect without end); "mark section read" goes four at a time;
+  the server lets four `POST /api/inbox/{id}/read` per person hold a database connection at once, queues the next
+  ones for up to 5 s (holding no connection) and answers 429 (`Retry-After: 2`) after that.
+- **Commit:** `fix(inbox): mark-as-read can't flood the server (contango patch 33)`.
+- **Touches:** ours: `server/internal/handler/inbox_read_limit{,_test}.go`,
+  `packages/views/inbox/components/mark-read-batches{,.test}.ts`. Upstream files: `server/internal/handler/inbox.go`
+  (`MarkInboxRead` takes a slot), `packages/views/inbox/components/inbox-page{,.test}.tsx` (auto-read effect, section
+  read), `packages/views/layout/panels/inbox-section.tsx` (Work panel section read).
+- **Upstream status (v0.14.1):** upstream's auto-read effect tracks the opening apart from the optimistic patch
+  (since v0.8.1, MUL-8618), which stops a *successful* read from looping, but a failed read still rolls the row back
+  to unread and fires again (the new test fails on upstream's code). Upstream has no server limit and sends a
+  section's reads all at once.
+- **v0.14.1 port:** upstream's effect is kept; the delta is narrower than before: only a *failed* read of the open
+  row is not retried (the old "each id once per opening" also stopped upstream's "read new arrivals while the row stays
+  open"; a test covers both). Smart rows fold siblings server-side now (`MarkInboxRead` reads the whole issue), so the
+  effect sends one read per opening. The server cap now queues instead of refusing at once: moving through the inbox
+  with J/K (one read per row) waits for a slot instead of hitting a 429 and upstream's `mark_read_failed` toast. The
+  cap stays because patch 34's per-person lock makes a person's concurrent reads wait on each other while holding
+  connections. Section batching is shared by the Inbox page and the Work panel's Inbox section.
+- **Drop when:** upstream stops retrying failed reads and limits per-person read concurrency.
 
 ### 34. One person's mark-as-read writes queue instead of deadlocking
 
