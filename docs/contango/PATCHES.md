@@ -933,10 +933,29 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   connections. Section batching is shared by the Inbox page and the Work panel's Inbox section.
 - **Drop when:** upstream stops retrying failed reads and limits per-person read concurrency.
 
-### 34. One person's mark-as-read writes queue instead of deadlocking
+### 34. One person's inbox writes queue instead of deadlocking
 
-- **What:** `MarkInboxRead`, `MarkIssueInboxRead` and `MarkAllInboxRead` run in a transaction that first takes `pg_advisory_xact_lock(hashtext('inbox-read:' || recipient))`, and retry once on a deadlock (40P01). Reading a row reads every unread row on its issue, so two parallel reads on one issue locked the same rows in different orders: Postgres aborted one after `deadlock_timeout` (1s) and the client got a 500. The mark-read and archived-page 500 paths now log the error.
-- **Upstream conflict risk:** the three handlers in `inbox.go`; the `ListArchivedInboxPage` error branch in `inbox_archive.go`.
+- **What:** each inbox write of one person runs in a transaction that first takes
+  `pg_advisory_xact_lock(hashtext('inbox-read:' || recipient))`, and retries once on a deadlock (40P01). Reading a row
+  reads every unread row on its issue, so two parallel reads on one issue locked the same rows in different orders:
+  Postgres aborted one after `deadlock_timeout` (1s) and the client got a 500. The
+  inbox 500 paths now log the error.
+- **Commit:** `fix(inbox): one person's inbox writes queue instead of deadlocking (contango patch 34)`.
+- **Touches:** ours: `server/internal/handler/inbox_write_lock.go`, `server/internal/handler/inbox_read_parallel_test.go`.
+  Upstream files: `server/internal/handler/inbox.go` (`MarkInboxRead`, `MarkInboxUnread`, `DeleteInboxItem`,
+  `ArchiveInboxItem`, `UnarchiveInboxItem`, `MarkAllInboxRead`, `MarkIssueInboxRead`),
+  `server/internal/handler/inbox_snooze.go` (`SnoozeInboxItem`, `UnsnoozeInboxItem`),
+  `server/internal/handler/inbox_archive.go` (log line on the archived-page error).
+- **Upstream status:** none as of v0.14.1: `MarkInboxRead` still reads every sibling with no lock, and upstream added
+  more issue-level writes (snooze, delete, mark unread).
+- **v0.14.1 port:** adapted to `MarkInboxReadRow` (`sqlc.embed(item)` + `siblings_read`). The lock now covers
+  upstream's new mark-unread, delete (`DeleteInboxGroup`), snooze/unsnooze (`SnoozeInboxGroup`, unsnooze plus its
+  optional mark-read in one transaction) and archive/restore (item plus `ArchiveInboxByIssue` /
+  `UnarchiveInboxByIssue`, now one transaction). Writers outside handlers (delivery, auto-archive, the 2,000-row
+  trimmer) don't take it; a deadlock with them is retried once. The lock key keeps its `inbox-read:` name so the old
+  and the new server serialize on it during a deploy. The archived-page error keeps upstream's `writeInboxReadError`
+  (503 when the read replica is busy) and logs first. New test `TestParallelMixedInboxWritesOnOneIssueAllSucceed`.
+- **Drop when:** upstream orders or serializes issue-level inbox writes.
 
 ### 35. The workspace sweeper leaves a folder a live process is using
 

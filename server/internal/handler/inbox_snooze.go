@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"time"
 
@@ -119,9 +120,14 @@ func (h *Handler) SnoozeInboxItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rows, err := h.Queries.SnoozeInboxGroup(r.Context(), db.SnoozeInboxGroupParams{
-		ID:           prev.ID,
-		SnoozedUntil: pgtype.Timestamptz{Time: until, Valid: true},
+	var rows []db.InboxItem
+	err = h.withInboxWriteLock(r.Context(), uuidToString(prev.RecipientID), func(q *db.Queries) error {
+		var err error
+		rows, err = q.SnoozeInboxGroup(r.Context(), db.SnoozeInboxGroupParams{
+			ID:           prev.ID,
+			SnoozedUntil: pgtype.Timestamptz{Time: until, Valid: true},
+		})
+		return err
 	})
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to snooze")
@@ -168,21 +174,33 @@ func (h *Handler) UnsnoozeInboxItem(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	rows, err := h.Queries.UnsnoozeInboxGroup(r.Context(), db.UnsnoozeInboxGroupParams{
-		WorkspaceID:   prev.WorkspaceID,
-		RecipientType: prev.RecipientType,
-		RecipientID:   prev.RecipientID,
-		IssueID:       prev.IssueID,
+	var rows []db.InboxItem
+	errMarkRead := errors.New("mark read")
+	err := h.withInboxWriteLock(r.Context(), uuidToString(prev.RecipientID), func(q *db.Queries) error {
+		var err error
+		rows, err = q.UnsnoozeInboxGroup(r.Context(), db.UnsnoozeInboxGroupParams{
+			WorkspaceID:   prev.WorkspaceID,
+			RecipientType: prev.RecipientType,
+			RecipientID:   prev.RecipientID,
+			IssueID:       prev.IssueID,
+		})
+		if err != nil {
+			return err
+		}
+		if req.Read {
+			if _, err := q.MarkInboxRead(r.Context(), prev.ID); err != nil {
+				return errors.Join(errMarkRead, err)
+			}
+		}
+		return nil
 	})
+	if errors.Is(err, errMarkRead) {
+		writeError(w, http.StatusInternalServerError, "failed to mark read")
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to unsnooze")
 		return
-	}
-	if req.Read {
-		if _, err := h.Queries.MarkInboxRead(r.Context(), prev.ID); err != nil {
-			writeError(w, http.StatusInternalServerError, "failed to mark read")
-			return
-		}
 	}
 	logAgentInboxWrite(r, "unsnooze", "item_id", uuidToString(prev.ID), "issue_id", uuidToPtr(prev.IssueID), "count", len(rows))
 
