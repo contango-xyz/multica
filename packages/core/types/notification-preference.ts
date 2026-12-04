@@ -42,6 +42,8 @@ export type OthersIssuesValue = "all" | "key_updates";
 
 export type NotificationPreferences = Partial<Record<NotificationGroupKey, NotificationGroupValue>> & {
   others_issues?: OthersIssuesValue;
+  /** When the person works (contango): "<IANA zone>|<days>|<HH:MM-HH:MM>"; "" or absent = not set. */
+  work_hours?: string;
 };
 
 export interface NotificationPreferenceResponse {
