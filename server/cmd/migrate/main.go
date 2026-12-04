@@ -140,6 +140,8 @@ var pgBigmOperatorClass = extensionOperatorClass{
 // they are still pending: a fresh self-hosted install, which is exactly where an
 // interrupted build would otherwise leave a permanently unusable index.
 var concurrentIndexCleanups = map[string]string{
+	"623_issue_ask_issue_created_index":                         "idx_issue_ask_issue_created", // contango patch 30
+	"622_issue_ask_comment_unique_index":                        "idx_issue_ask_comment",       // contango patch 30
 	"778_chat_pinned_agent_user_idx":                            "idx_chat_pinned_agent_user",
 	"777_plugin_storage_user_scope_idx":                         "idx_plugin_storage_user_scope",
 	"776_member_search_access_user_idx":                         "idx_member_search_access_user",
