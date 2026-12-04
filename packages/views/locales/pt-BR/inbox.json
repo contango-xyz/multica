@@ -325,6 +325,7 @@
       "cancel": "Cancelar",
       "posted": "“{{content}}” publicado",
       "failed": "Não foi possível publicar a resposta"
-    }
+    },
+    "resize_brief": "Redimensionar o painel de resumo"
   }
 }

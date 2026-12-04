@@ -137,6 +137,7 @@ import { rankInput, rankReason, signalDetails, type SmartEntry } from "@multica/
 import { smartRowSignals } from "@multica/core/inbox/smart-fold";
 import { useArchiveInbox } from "@multica/core/inbox/mutations";
 import { SignalBriefs, SmartFilterMenu, SmartInboxToggle, useReasonText } from "./smart-inbox";
+import { ResizableSignalBrief } from "./resizable-signal-brief";
 import { SmartInboxList } from "./smart-inbox-list";
 import { SmartDashboard } from "./smart-dashboard";
 import { useSmartInboxAvailable, useSmartInboxOn, useSmartInboxUrlChoice } from "./use-smart-inbox";
@@ -1454,10 +1455,11 @@ export function InboxPage() {
   const detailSignals = smart && detailItem ? smartRowSignals(smart.rows, detailItem) : [];
   const detailWithBriefs =
     detailSignals.length > 0 && detailContent ? (
-      <div className="flex min-h-0 flex-1 flex-col">
-        <SignalBriefs signals={detailSignals} reasonFor={signalReason} showTitleAndBody={!!detailIssueId} />
+      <ResizableSignalBrief
+        brief={<SignalBriefs signals={detailSignals} reasonFor={signalReason} showTitleAndBody={!!detailIssueId} />}
+      >
         <div className="relative flex min-h-0 flex-1 flex-col">{detailContent}</div>
-      </div>
+      </ResizableSignalBrief>
     ) : (
       detailContent
     );

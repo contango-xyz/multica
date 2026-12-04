@@ -310,6 +310,7 @@
       "cancel": "取消",
       "posted": "已发布\"{{content}}\"",
       "failed": "无法发布回复"
-    }
+    },
+    "resize_brief": "调整摘要面板大小"
   }
 }

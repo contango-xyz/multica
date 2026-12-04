@@ -325,6 +325,7 @@
       "cancel": "Cancel",
       "posted": "Posted “{{content}}”",
       "failed": "Could not post the reply"
-    }
+    },
+    "resize_brief": "Resize summary panel"
   }
 }

@@ -325,6 +325,7 @@
       "cancel": "Cancelar",
       "posted": "Publicado «{{content}}»",
       "failed": "No se pudo publicar la respuesta"
-    }
+    },
+    "resize_brief": "Cambiar el tamaño del panel de resumen"
   }
 }
