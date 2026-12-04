@@ -7,7 +7,8 @@ WORKDIR /src
 
 # Cache dependencies
 COPY server/go.mod server/go.sum ./server/
-RUN cd server && go mod download
+# contango: retry, since proxy.golang.org dropped a module zip mid-stream and failed the image build (2026-11-02)
+RUN cd server && for i in 1 2 3; do go mod download && exit 0; echo "go mod download failed (attempt $i), retrying" >&2; sleep 10; done; exit 1
 
 # Copy server source
 COPY server/ ./server/
@@ -16,14 +17,14 @@ COPY server/ ./server/
 ARG VERSION=dev
 ARG COMMIT=unknown
 ARG DATE=unknown
-RUN cd server && CGO_ENABLED=0 go build -ldflags "-s -w -X main.version=${VERSION} -X main.commit=${COMMIT}" -o bin/server ./cmd/server
-RUN cd server && CGO_ENABLED=0 go build -ldflags "-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.date=${DATE}" -o bin/multica ./cmd/multica
-RUN cd server && CGO_ENABLED=0 go build -ldflags "-s -w" -o bin/migrate ./cmd/migrate
-RUN cd server && CGO_ENABLED=0 go build -ldflags "-s -w" -o bin/maintenance ./cmd/maintenance
-RUN cd server && CGO_ENABLED=0 go build -ldflags "-s -w" -o bin/backfill_task_usage_hourly ./cmd/backfill_task_usage_hourly
-RUN cd server && CGO_ENABLED=0 go build -ldflags "-s -w" -o bin/backfill_codex_usage_cache ./cmd/backfill_codex_usage_cache
-RUN cd server && CGO_ENABLED=0 go build -ldflags "-s -w" -o bin/agent_secrets ./cmd/agent_secrets
-RUN cd server && CGO_ENABLED=0 go build -ldflags "-s -w" -o bin/rekey_secrets ./cmd/rekey_secrets
+RUN cd server && CGO_ENABLED=0 go build -tags oss -ldflags "-s -w -X main.version=${VERSION} -X main.commit=${COMMIT}" -o bin/server ./cmd/server
+RUN cd server && CGO_ENABLED=0 go build -tags oss -ldflags "-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.date=${DATE}" -o bin/multica ./cmd/multica
+RUN cd server && CGO_ENABLED=0 go build -tags oss -ldflags "-s -w" -o bin/migrate ./cmd/migrate
+RUN cd server && CGO_ENABLED=0 go build -tags oss -ldflags "-s -w" -o bin/maintenance ./cmd/maintenance
+RUN cd server && CGO_ENABLED=0 go build -tags oss -ldflags "-s -w" -o bin/backfill_task_usage_hourly ./cmd/backfill_task_usage_hourly
+RUN cd server && CGO_ENABLED=0 go build -tags oss -ldflags "-s -w" -o bin/backfill_codex_usage_cache ./cmd/backfill_codex_usage_cache
+RUN cd server && CGO_ENABLED=0 go build -tags oss -ldflags "-s -w" -o bin/agent_secrets ./cmd/agent_secrets
+RUN cd server && CGO_ENABLED=0 go build -tags oss -ldflags "-s -w" -o bin/rekey_secrets ./cmd/rekey_secrets
 
 # --- Runtime stage ---
 FROM alpine:3.21

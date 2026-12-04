@@ -53,6 +53,8 @@ RUN pnpm install --frozen-lockfile --offline
 ARG NEXT_PUBLIC_APP_VERSION=dev
 ENV NEXT_PUBLIC_APP_VERSION=$NEXT_PUBLIC_APP_VERSION
 ENV STANDALONE=true
+# contango: next build's typecheck exceeds Node's default heap on small build boxes
+ENV NODE_OPTIONS=--max-old-space-size=4096
 
 # Build the web app (standalone output for minimal runtime)
 RUN pnpm --filter @multica/web build

@@ -1,0 +1,1144 @@
+# Contango patches on upstream multica
+
+Every change our fork carries on top of upstream `multica-ai/multica`, one entry per patch.
+Read this before each rebase onto a new upstream tag: for every entry, check the upstream release
+notes for the same fix and drop the patch when its "Drop when" holds.
+
+**Base:** upstream `v0.14.1` (rebase in progress 2026-12-04 from `v0.8.1`, branch `contango/rebase-v0.14.1`;
+one squashed commit per patch). Branch `contango/main`. Upgrade runbook: [UPGRADE.md](UPGRADE.md).
+
+Commits are named by subject, not hash: hashes change on every rebase. Find one with
+`git log --oneline v0.8.1..contango/main --grep '<subject words>'`.
+
+## Rules
+
+- **Prefer upstream (owner 2026-12-04).** Our code exists only because upstream lacked the feature. When upstream ships
+  it, move onto upstream's version and keep only the delta it lacks, never a parallel system. Same for our tooling
+  outside the fork. Ask the owner only when adopting upstream changes live behaviour.
+- Since the v0.14.1 rebase each patch is ONE commit, subject `<type>(<area>): <what> (contango patch N)`.
+- Every fork commit's subject ends in `(contango)`, so `git log --grep '(contango)'` lists them.
+  Patches 1–6 predate the rule and are matched by subject below.
+- A new patch gets an entry here in the same PR.
+- Fork migrations keep their own filenames. Migration versions are the whole filename stem
+  (`564_push_device`), so ours can share a number with upstream's. A fork migration that has run in
+  production can never be dropped, only followed by a new migration.
+
+## Rebase checklist
+
+1. `git fetch upstream --tags`, read the release notes since the base above.
+2. Go through each entry below: is it fixed or replaced upstream? Drop it, or note the overlap.
+3. `git rebase <tag>` on a new `contango/rebase-<tag>` branch; record the conflicts in "Last rebase".
+4. Lockfile: resolve with upstream's, then regenerate under the 4-day release age. Put
+   `minimumReleaseAge: 5760` (and, only for packages upstream itself pinned and we don't ship, a
+   `minimumReleaseAgeExclude` list) in `pnpm-workspace.yaml` temporarily — list settings don't work as
+   `--config` flags — run `pnpm install --lockfile-only`, revert the yaml, and check that
+   `pnpm install --frozen-lockfile` passes. Stop the rebase if pnpm errors; don't commit upstream's
+   lockfile as-is, it lacks our mobile packages.
+5. `go test ./...` against a scratch Postgres — a clean rebase can still break our tests; also migrate a DB at the old `contango/main` schema up
+   to the new one (the production path).
+6. Update **Base** and "Last rebase" here.
+
+## Patches
+
+### 0. OSS build (no commercial `ee` code)
+
+- **What:** upstream v0.13+ ships `server/ee` and `packages/ee` (project folders) under a placeholder commercial licence
+  that grants no rights. Our images build the server and tools with `-tags oss` (drops `server/cmd/server/ee.go`), and
+  web/desktop no longer call `registerEE()`. Dockerfile also retries `go mod download` (proxy dropped a zip, 2026-11-02).
+  `Dockerfile.web`'s builder stage sets `NODE_OPTIONS=--max-old-space-size=4096`: `next build`'s typecheck ran out of
+  Node's default heap on a small build box (2026-12-04). Builder stage only; the runtime image has no `NODE_OPTIONS`.
+- **Touches:** `Dockerfile`, `Dockerfile.web`, `apps/web/components/web-providers.tsx`, `apps/desktop/src/renderer/src/main.tsx`;
+  `.github/workflows/contango-{backend,web}-image.yml` (fork image builds).
+- **Drop when:** the `ee` licence grants self-hosted use, or we buy one.
+
+### 1. iOS push notifications (server + mobile)
+
+- **What:** native APNs push for inbox items and chat replies. `push_device` table,
+  `POST/DELETE /api/push/devices`, APNs token-auth client, dispatcher that follows the desktop
+  notification preferences; skips devices silent for 30 days and IM-channel chats. Mobile registers,
+  routes taps (once per tap across workspace switches), syncs the badge. Inert unless
+  `MULTICA_APNS_*` is set.
+- **Commits:** `docs: design for iOS push notifications …` through
+  `fix(mobile): handle each notification tap once across workspace switches` (14 commits), and
+  `feat(server): richer push text — ticket id + what happened, issue title as subtitle` (CTG-823).
+- **Touches:** `server/internal/push/*` (ours), `server/cmd/server/{main,router}.go`,
+  `server/internal/handler/handler.go`, `server/pkg/db/queries/push_device.sql`, `apps/mobile/*`,
+  `apps/mobile/package.json` (`expo-application`, `expo-notifications`), `pnpm-lock.yaml`.
+- **Migrations:** `564_push_device`, `565_push_device_token_index`, `566_push_device_user_index`
+  (applied in production; permanent). Upstream also uses 564–566, so
+  `server/internal/migrations/migrations_lint_test.go` exempts these three stems from
+  `TestMigrationNumericPrefixesAreUnique` (commit `test(migrations): exempt the fork's push_device
+  migrations from the unique-prefix lint (contango)`). Number new fork migrations after upstream's
+  highest (778 at v0.14.1) to avoid adding to that list.
+- **Also carries:** `.github/workflows/contango-backend-image.yml` (builds
+  `ghcr.io/contango-xyz/multica-backend:<sha7>` on every `contango/**` push) and
+  `docs/contango/push-rollout.md`.
+- **Upstream status:** none as of v0.7.0 (no APNs or device push).
+- **Drop when:** upstream ships mobile push. Then migrate our `push_device` rows or drop the table
+  in a new migration.
+
+### 2. Saved issue views on mobile
+
+- **What:** the mobile Issues tab shows "All" plus the workspace's saved views (web order, server-side
+  filters via `POST /api/issues/table/rows`), collapsible status sections remembered per view; view
+  pins open the Issues tab; More→Issues retired.
+- **Commits:** `docs(mobile): design for showing saved issue views on mobile` through
+  `feat(mobile): collapsible status sections on the Issues tab, remembered per view` (13 commits),
+  including `refactor(core): move pure view-bar prefs into a client-free module`.
+- **Touches:** `apps/mobile/app/(app)/[workspace]/(tabs)/my-issues.tsx` (rewritten),
+  `apps/mobile/data/*`, `packages/core` view-bar prefs.
+- **Upstream status:** none as of v0.7.0.
+- **Drop when:** upstream mobile shows saved views.
+
+### 3. Mobile export-compliance declaration
+
+- **What:** `ITSAppUsesNonExemptEncryption = false`, so each TestFlight build skips the export
+  compliance question.
+- **Commit:** `chore(mobile): declare exempt-only encryption (skip per-build export compliance)`.
+- **Upstream status:** none. **Drop when:** upstream declares it in `app.config.ts`.
+
+### 4. An agent's answer to a human who named it does not wake the squad leader (CTG-839)
+
+- **What:** an untagged agent reply under a live human comment that mentions that agent no longer
+  falls back to waking the assigned squad's leader. Narrow on purpose: worker→leader replies under a
+  comment that did not name the worker still wake the leader.
+- **Commits:** `fix(server): an agent's untagged answer to a human who named it does not wake the
+  squad leader`; refined by `fix(server): an agent's reply to a bot member's post still wakes the
+  squad leader (contango)` — members in `MULTICA_BOT_USER_IDS` (comma-separated UUIDs, e.g.
+  a bot account that posts automated PR prompts) count as automation, not people.
+- **Touches:** `server/internal/handler/comment.go`, `contango_bot_members.go`,
+  `contango_agent_reply_to_member_test.go`.
+- **Config:** `MULTICA_BOT_USER_IDS` in the backend env.
+- **Upstream status:** upstream did not touch `comment.go` in v0.6.2–v0.7.0.
+- **Drop when:** upstream stops the squad-leader fallback for replies to a human who addressed the
+  agent, and has a notion of bot members.
+
+### 5. @mentions in a completion-fallback comment start their targets (CTG-281)
+
+- **What:** when a run posts nothing itself, completion posts its final output as a comment. That
+  comment skipped the create-time trigger path, so its @agent / @squad mentions woke nobody. `TaskService.FallbackCommentPosted` now dispatches them with the same
+  guards as a posted comment. An untagged final message still starts nobody.
+- **Commit:** `fix(server): explicit @mentions in a run's completion-fallback comment start their
+  targets`.
+- **Touches:** `server/internal/handler/daemon.go`, `handler.go` (wiring line next to
+  `taskSvc.PRSnapshotsEnabled`), `server/internal/service/task.go` (`TaskService` field).
+- **Upstream status:** not fixed as of v0.7.0 (conflicted with upstream's `PRSnapshotsEnabled`
+  addition only).
+- **Drop when:** upstream's fallback comment goes through the mention trigger path.
+
+### 6. PR review and comment webhooks refresh the PR snapshot
+
+- **What:** `pull_request_review`, `pull_request_review_comment`, `pull_request_review_thread` and
+  `issue_comment` on a PR enqueue the same snapshot refresh as CI events. That bumps the PR row's
+  `updated_at`, which our PR-watching ops job uses to see approvals and comments within a minute.
+- **Commit:** `feat(server): review and PR-comment webhooks trigger the PR snapshot refresh
+  (contango)`.
+- **Touches:** `server/internal/handler/github.go`. Needs those events enabled on the GitHub App.
+- **Upstream status:** v0.6.4 rewrote snapshot fetching (#9332, no Contents permission needed) but
+  still ignores review/comment events.
+- **Drop when:** upstream refreshes on review events.
+
+### 7. Refuse a wakeup that waits for the run creating it
+
+- **What:** wakeup capture ignores the registering run's own events, so an event wakeup filtered on
+  that run could only fire at expiry (its timeout). It
+  is now rejected with `ErrWakeupInput` and a reason.
+- **Commit:** `fix(server): refuse a wakeup that waits for the run creating it (contango)`.
+- **Touches:** `server/internal/service/issue_wakeup.go`.
+- **Upstream status:** v0.6.2–v0.7.0 wakeup fixes (#9066, #9069, #9202, #9039) don't cover it.
+- **Drop when:** upstream rejects it, or lets a run's own completion satisfy the wakeup.
+
+### 8. A Codex preamble before tool calls is not the run's output
+
+- **What:** on the v2 item protocol, a turn that narrates ("I'll check …"), runs tools and ends
+  without a `final_answer` reported the preamble as `Result.Output`. Commentary-phase messages no
+  longer feed the fallback, and a tool item started after the last message clears it
+  (`onToolActivity`). Legacy `agent_message` protocol unchanged.
+- **Commit:** `fix(agent): a Codex preamble before tool calls is not the run's output (contango)`.
+- **Touches:** `server/pkg/agent/codex.go` (`codexClient` fields, item/started and agent message
+  handlers). Daemon code, so it ships in the fork CLI, not the backend image.
+- **Upstream status:** half fixed in v0.7.2 by MUL-8240 (#9521, `codexOutputSelection`): a message
+  labelled with any phase other than `final_answer` (e.g. `commentary`) no longer becomes the output.
+  Since the v0.8.1 rebase our patch is only the other half: `onToolActivity` →
+  `codexOutputSelection.observeToolActivity()` forgets an unlabelled preamble once a tool item starts
+  after it.
+- **Drop when:** upstream's fallback also ignores an unlabelled message followed by tool activity.
+
+### 9. Issue dependencies ("blocked by")
+
+- **What:** "issue X is blocked by issue Y" as data, so the board and its automation can rank the
+  critical path instead of reading blockers out of comment prose (owner, 2026-10-25). One edge per
+  pair in the existing `issue_dependency` table, always `type = 'blocked_by'`; "blocks" is the same
+  edge read from the other side. API: `GET/POST /api/issues/{id}/dependencies` (body
+  `{"blocked_by": "<uuid or CTG-N>"}`) and `DELETE /api/issues/{id}/dependencies/{blockerId}`.
+  Both issues must be in the workspace; self-edges are 400 and cycles 409. Add and remove are
+  idempotent, bump the issue revision and write a `dependency_added` / `dependency_removed`
+  activity. `GET /api/issues/{id}` and `GET /api/issues` carry `blocked_by` and `blocks`
+  (`id, identifier, number, title, status`). CLI: `multica issue dependency list|add|remove
+  <issue> [--blocked-by <issue>]`. Web UI: patch 10.
+- **Commit:** `feat(server): issue dependencies — blocked-by API, CLI and issue fields (contango)`.
+- **Touches:** `server/pkg/db/queries/issue_dependency.sql` (ours) and its generated code,
+  `server/internal/handler/contango_issue_dependency{,_test}.go` (ours),
+  `server/internal/handler/issue.go` (`IssueResponse` fields, `GetIssue`, `ListIssues`),
+  `server/cmd/server/router.go`, `server/cmd/multica/cmd_issue_dependency{,_test}.go` (ours),
+  `server/cmd/migrate/main.go` (cleanup entry).
+- **Migrations:** `593_issue_dependency_edge_unique` (unique index on
+  `(issue_id, depends_on_issue_id, type)`, concurrent). The table and its cascading foreign keys
+  come from upstream's `001_init`, so deleting an issue removes its edges.
+- **Upstream status:** none as of v0.7.0: the table has existed since `001_init` with no queries,
+  API or CLI.
+- **Drop when:** upstream ships issue relations; migrate the edges to its model first.
+
+### 10. Issue dependencies in the web app, and the dependency graph
+
+- **What:** the web UI for patch 9 (owner, 2026-10-25: a graph, and a reference on each card).
+  The issue sidebar shows "Blocked by" and "Blocks" sections (status icon, identifier, title,
+  link), each hidden while empty. Board cards and list rows show "Blocked by N" / "Blocks N" pills
+  counting open issues only, with the identifiers in a native tooltip. A workspace page
+  `/{slug}/dependencies` (a row at the bottom of the Work panel) draws every open issue on a blocked-by edge as a
+  layered left-to-right graph, blockers on the left, coloured by status, with the "Critical path"
+  number property as a badge and nodes at 3 or more outlined; filters hide done/cancelled (on by
+  default) and show only the critical path. Read-only: edges are still edited with the CLI/API.
+  Server: `GET /api/issues/dependency-graph` returns `{nodes, edges}` in one call (nodes carry
+  `critical_path`, read from the workspace property named "Critical path"; edges are
+  `{from: blocker, to: blocked}`). Fork CI builds `ghcr.io/contango-xyz/multica-web`. Web only:
+  the desktop router has no `dependencies` route, so the shared sidebar entry has no desktop page.
+- **Commits:** `feat(server): workspace dependency graph endpoint (contango)`, `feat(views):
+  issue dependency sections, card markers and graph page (contango)`, `ci: build the web image
+  from contango branches (contango)`.
+- **Touches:** ours: `packages/views/issues/components/issue-dependencies{,.test}.tsx`,
+  `packages/views/dependencies/`, `apps/web/app/[workspaceSlug]/(dashboard)/dependencies/`,
+  `.github/workflows/contango-web-image.yml`. Upstream files: `packages/core/types/{issue,api,
+  index}.ts`, `packages/core/api/{schemas,client}.ts`, `packages/core/issues/queries.ts`,
+  `packages/core/paths/{paths,route-icons,tab-subject,reserved-slugs,consistency.test}.ts`,
+  `packages/core/diagnostics/diagnostic-context.ts`, the workspace-paths mocks in
+  `packages/views/{search,layout}/*.test.tsx`,
+  `packages/views/issues/components/{issue-detail,board-card,list-row}.tsx`,
+  `packages/views/layout/route-icon-components.tsx`, `packages/views/layout/panels/work-panel.tsx`
+  (the Dependencies row; upstream's rail replaced `app-sidebar.tsx` in v0.8.0),
+  `packages/core/paths/spaces.ts` (`dependencies` belongs to the Work space),
+  `packages/views/search/use-root-model.ts` (palette keywords),
+  `packages/views/editor/utils/link-handler.ts`,
+  `packages/views/package.json`, `packages/views/locales/*/{issues,layout}.json`,
+  `apps/web/proxy.ts`, `server/internal/handler/reserved_slugs.json`, plus the server files of
+  patch 9 (`issue_dependency.sql`, `contango_issue_dependency{,_test}.go`, `router.go`).
+- **Migrations:** none. **Lockfile:** unchanged (the graph is hand-rolled SVG).
+- **Upstream status:** none as of v0.7.0.
+- **Drop when:** patch 9 is dropped, or upstream ships an issue relations UI.
+
+### 11. Desktop build for macOS (own app id, push, update feed)
+
+- **What:** a signed, notarized arm64 desktop app with its own app id, APNs push (registration after
+  login, click routing, one banner per event), our server's web links opening in the app, and a
+  generic update feed on our server, and a per-browser web setting that hands workspace links to the
+  app (`multica://open?path=`). Server accepts macOS push devices. Build and release steps:
+  `docs/contango/desktop-release.md`.
+- **Commits:** `feat(server): accept macOS push devices` through `chore(desktop): fork release
+  publish script`; web link handoff: `feat(desktop): open multica://open?path= links in the app
+  (contango)` through `docs(contango): web link handoff`; native click reporting: `build(desktop):
+  native push-click addon for fork builds (contango)` and the `fix(desktop)` commits after it.
+- **Touches:** ours: `apps/desktop/scripts/contango-{build,publish}*`,
+  `apps/desktop/build/entitlements.contango.template.plist`,
+  `apps/web/platform/desktop-handoff.ts`,
+  `apps/web/components/{desktop-handoff,open-in-desktop-setting}.tsx`,
+  `apps/desktop/native/push-click/**` (N-API addon reporting APNs notification clicks),
+  `apps/desktop/src/main/push-click{,.test}.ts`, `apps/desktop/scripts/push-click-smoke.mjs`.
+  Upstream files: desktop main process (push registration, link handling, `web-link.ts`, push-click
+  wiring in `src/main/index.ts`), `apps/desktop/package.json` (`node-gyp` devDependency, used only by
+  the fork build), `apps/desktop/electron-builder.yml` (`!native/**` in `files`), web handoff wiring
+  (`apps/web/app/[workspaceSlug]/{layout,(dashboard)/settings/page}.tsx`, `packages/views/locales/*/settings.json` `desktop.open_in_app`),
+  `packages/core` (push device API, `beforeLogout` hook),
+  `server/internal/handler` push-device handlers.
+- **Migrations:** `594_push_device_platform_macos` (adds `macos` to the platform check).
+  **Lockfile:** `node-gyp` for `apps/desktop` (`apps/desktop/package.json` also gains the
+  `contango:build` script).
+- **Migration numbering:** upstream v0.8.1 also has `593_runtime_profile_add_devin` and
+  `594_agent_task_process_cleanup_index`. The runner keys `schema_migrations` by the whole filename
+  stem, so both apply; `593_issue_dependency_edge_unique` and `594_push_device_platform_macos` are in
+  `contangoMigrationStems` (`migrations_lint_test.go`).
+- **Upstream status:** none as of v0.7.0.
+- **Drop when:** upstream ships desktop push and a first-party macOS distribution.
+
+### 12. Download page offers the fork's desktop build (opt-in)
+
+- **What:** when the web server has `MULTICA_DESKTOP_FEED_URL` (runtime env, absolute feed base),
+  `/download` offers the macOS DMG and version read from `<base>/contango-mac.yml` instead of
+  upstream's GitHub release, and the Help menu's "Desktop app" link points at `/download`. Feed
+  failure or unset env keeps upstream behaviour. Only bare `.dmg` file names under the base are
+  accepted; the page then shows only that Mac build (no upstream links or other platforms).
+  Optional `MULTICA_DESKTOP_FEED_DIR` reads the yml from a mounted copy of the feed directory
+  instead of over HTTP (for a web container that cannot reach the feed host); links stay under the URL.
+- **Touches:** ours: `apps/web/features/landing/utils/desktop-feed{,.test}.ts`. Upstream files:
+  `apps/web/features/landing/utils/github-release{,.test}.ts`,
+  `apps/web/app/(landing)/download/download-client{,.test}.tsx`, `apps/web/app/layout.tsx`,
+  `apps/web/components/web-providers.tsx`, `packages/core/config/index.ts` (`desktopDownloadUrl`),
+  `packages/views/layout/help-launcher{,.test}.tsx`, `packages/views/layout/account-menu.tsx` (the
+  account menu's download item, new upstream in v0.8.0).
+- **Upstream status:** none as of v0.7.0.
+- **Drop when:** upstream offers a configurable download source.
+
+### 13. Daemon owner allowlist
+
+- **What:** with `MULTICA_DAEMON_ALLOWED_EMAILS` set (comma-separated, backend env), every
+  `/api/daemon/*` request whose authenticated owner isn't on the list gets 403, so only those
+  accounts can register, heartbeat or claim with a runtime. People can't bring their own desktop
+  daemon. Unset or empty keeps upstream behaviour. Decisions are cached per user until restart.
+- **Touches:** ours: `server/internal/middleware/daemon_owner_allowlist{,_test}.go`. Upstream file:
+  `server/cmd/server/router.go` (one `r.Use` in the `/api/daemon` route).
+- **Upstream status:** none as of v0.7.0.
+- **Drop when:** upstream can restrict who registers runtimes in a workspace.
+
+### 14. Smart inbox: signals API and the flagged smart view
+
+- **What:** generic "signal" inbox entries raised by an external feeder (an ops job
+  outside this repo), and a Smart/Classic inbox view on web. Spec and contract:
+  [SMART-INBOX.md](SMART-INBOX.md). Inbox type `signal`, `details` = `{key, group, summary,
+  actions, rank}`. `POST /api/inbox/signals` (upsert by workspace + recipient + key, push on
+  create and on re-raise) and `POST /api/inbox/signals/resolve` (archive, no push); workspace
+  owner/admin, human credentials only (PAT/JWT; agent task tokens refused). Flag:
+  `MULTICA_SMART_INBOX_EMAILS` (backend env, comma-separated); recipients not on it get 204 and
+  nothing is stored. `/api/me` gains `smart_inbox` for the current user; the web shows the
+  smart view only with that and a `?smart-inbox=1` opt-in (remembered in localStorage,
+  `?smart-inbox=0` clears it). New realtime event `inbox:updated` for silent changes.
+  Per-group push preferences `signal_<group>` (default on, `fyi` off).
+- **Touches:** ours: `server/internal/handler/inbox_signal{,_test}.go`,
+  `server/pkg/db/queries/inbox_signal.sql` (+ generated), `packages/core/inbox/smart{,.test}.ts`,
+  `packages/core/inbox/smart-filter-store{,.test}.ts`,
+  `packages/views/inbox/components/{smart-inbox,smart-inbox-list,smart-dashboard,inbox-entry}{,.test}.tsx`,
+  `e2e/smart-inbox{,-desktop}.spec.ts`. Upstream files: `server/cmd/server/{router,listeners}.go`,
+  `server/cmd/migrate/main.go` (concurrent-index cleanup entry), `server/internal/handler/{handler,auth,notification_preference}.go`,
+  `server/internal/push/{dispatcher,text}.go` (+ tests), `server/pkg/protocol/events.go`,
+  `packages/core/{types/inbox,types/workspace,types/events,api/schemas}.ts`, `packages/core/package.json`
+  (exports), `packages/views/inbox/components/{index.ts,inbox-page.tsx,inbox-detail-label.tsx,inbox-list-item.tsx}`
+  (the last: signals render with the system sender),
+  `packages/core/inbox/queries.ts` (a group shows its newest non-signal row),
+  `packages/core/inbox/filter-store.ts` (`inboxRowKey`: signals key on their own id),
+  `packages/core/inbox/smart-fold{,.test}.ts` (ours: one Smart row per card; since v0.8.1 the
+  smart list uses upstream's shared list-column width, no wider pane of its own),
+  `packages/views/inbox/components/{inbox-page,inbox-list,inbox-display}` (smart two-pane mode, row key),
+  `server/pkg/db/queries/{inbox,inbox_archive}.sql` (archived group representative skips signals),
+  `packages/views/locales/*/inbox.json`, `apps/mobile/components/inbox/detail-label.tsx` +
+  `apps/mobile/locales/*/inbox.json` (compile-only: the new type's label), `e2e/fixtures.ts`.
+- **Migrations:** `607_inbox_signal_key_index` (unique partial expression index on
+  `inbox_item (workspace_id, recipient_id, details->>'key') WHERE type = 'signal' AND
+  details->>'resolved_at' IS NULL`). Upstream v0.8.1 also has `607_inbox_item_section`;
+  ours is in `contangoMigrationStems`.
+- **Upstream status:** none.
+- **Drop when:** upstream ships an external-notification API with per-entry actions; until then
+  permanent (the index may have run in production).
+
+### 15. GitHub pull request reviews are stored
+
+- **What:** the `pull_request_review` webhook (submitted / edited / dismissed) upserts the review
+  into `github_pull_request_review` on every mirrored row of its PR (one per workspace bound to the
+  installation): reviewer login and type (User/Bot), state (APPROVED / CHANGES_REQUESTED /
+  COMMENTED / DISMISSED), commit, submitted time. Pending reviews are not stored. A dismissal is
+  final: a late or replayed delivery never revives it. The PR snapshot refresh (which every
+  `pull_request` opened/synchronize/reopened event, CI event and review event already enqueues)
+  also lists the PR's reviews (`GET /repos/{o}/{r}/pulls/{n}/reviews`, one extra Pull-requests read
+  per refresh) and upserts them in the same head-guarded write, so PRs that had reviews before this
+  patch are backfilled on their next refresh; a failed reviews call skips only the reviews. Nothing
+  new in the UI or API yet.
+- **Touches:** ours: `server/internal/integrations/ghsnapshot/reviews{,_db_test}.go`,
+  `server/pkg/db/queries/github_review.sql` (+ generated), `server/internal/handler/github_review_test.go`.
+  Upstream files: `server/internal/handler/github.go` (event switch + handler),
+  `server/internal/integrations/ghsnapshot/{snapshot,refresh}.go` (+ `rest_snapshot_test.go`),
+  `server/pkg/db/queries/{workspace,workspace_delete}.sql` (cleanup; the table has no FK),
+  `server/internal/handler/workspace_delete_manifest_test.go`, `server/cmd/migrate/main.go`.
+- **Migrations:** `608_github_pull_request_review` (table, no PK/FK like
+  `github_pull_request_check_run`) and `609_github_pull_request_review_unique_index` (unique
+  `(pull_request_id, github_review_id)`, CONCURRENTLY; also serves per-PR lookups). Upstream v0.8.1 also has `608_task_usage_credits`; ours is in
+  `contangoMigrationStems` (upstream skipped 609). The review id is
+  unique per mirrored PR row, not globally, because one installation can feed several workspaces.
+- **GitHub App:** needs the **Pull request review** event (already required by patch 6) and
+  **Pull requests: Read** (already granted). No new permission.
+- **Upstream status:** none.
+- **Drop when:** upstream mirrors reviews.
+
+### 16. Issue origin from a comment via the CLI (`--from-comment`, `set-source`)
+
+- **What:** agents can record where a card came from. `multica issue create --from-comment <uuid>`
+  (`POST /api/issues` with `source_comment_id`) and `multica issue set-source <issue> --from-comment
+  <uuid> [--force]` (`POST /api/issues/{id}/source-context`) capture upstream's source-context
+  snapshot from any comment in the workspace without making the card a sub-issue. Agent callers stamp
+  `origin_task_id`. See [ISSUE-ORIGIN.md](ISSUE-ORIGIN.md).
+- **Touches:** ours: `server/internal/handler/issue_source_link{,_test}.go`,
+  `server/internal/service/source_context_link.go`, `server/cmd/multica/cmd_issue_source_test.go`,
+  `docs/contango/ISSUE-ORIGIN.md`. Upstream files: `server/internal/handler/issue.go`
+  (`CreateIssueRequest.source_comment_id`, wiring in `CreateIssue`), `server/internal/service/issue.go`
+  (the source lock/verify block moved verbatim into `lockAndVerifySourceContext`; new
+  `IssueCreateParams.SourceContextOriginTaskID`), `server/cmd/server/router.go` (one route),
+  `server/cmd/multica/cmd_issue.go` (flag + command), `cmd_issue_test.go` (test flag),
+  `packages/views/issues/components/issue-detail{,.test}.tsx`: upstream assumed the source issue is
+  the parent; now the badge takes the parent role only when `source_issue.id == parent_issue_id`, and
+  the ordinary parent line stays otherwise.
+- **Migrations:** none.
+- **Upstream status:** none (upstream only captures from the UI comment-to-sub-issue flow).
+- **Drop when:** upstream lets the API/CLI record a source without parenting.
+- **Long threads (`contango/issue-origin-2`):** a `set-source` on a long
+  thread was refused "source context too large". The CLI paths already used upstream's
+  general limits (1 MiB of snapshot text, 100 / 500 MiB of attachments, 256 comments), not the 64 KiB
+  agent-prompt limit, so one of those tripped. They now fit instead of refusing
+  (`service.BuildSourceContextToFit` / `ReduceSourceContextToFit` in
+  `server/internal/service/source_context_fit{,_test}.go`): keep the root-to-anchor path and the
+  anchor; drop off-path comments oldest first (with their replies), then empty older path comments,
+  then leave out the source issue's description and attachments, then the anchor's attachments; refuse
+  only when the anchor's own text is over 1 MiB. What was left out is recorded in the snapshot's new
+  `truncated` field (omitted when nothing was, so existing digests are unchanged). The write-time
+  check and the detail view's change detection reduce the current thread the same way, so a fitted
+  capture does not read as changed. Upstream files touched further: `server/internal/service/source_context.go`
+  (`Truncated` field, `FitToLimits` on the capture, rows returned with a too-large build),
+  `server/internal/handler/source_context.go` (change detection for a fitted capture). The 256-comment
+  limit still refuses.
+- **System comments (2026-11-03, `contango/issue-origin-3`):** a source thread containing a
+  `system` (or `plugin`) comment failed with 500, because the snapshot's author-name lookup only knew
+  members and agents. It now never fails: `system` reads "Multica", other types "System", a missing
+  member or agent "Unknown" / "Unknown Agent" (upstream file `server/internal/service/source_context.go`).
+  The detail view shows a system author as unchanged rather than unavailable, and the source-link
+  endpoints log the error detail on failure.
+
+### 17. Working hours notification preference
+
+- **What:** a per-user `work_hours` preference, `"<IANA zone>|<days>|<HH:MM-HH:MM>"` (days a range or comma
+  list of Mon..Sun, hours may cross midnight, `""` clears), validated by the server and set from
+  Settings > Notifications > Working hours. The ops inbox feeder (outside this repo)
+  sends its periodic "asks waiting on you" reminders only inside it; new asks still notify at once.
+  Owner 2026-11-04.
+- **Touches:** ours: `server/internal/handler/work_hours{,_test}.go`,
+  `packages/core/notification-preferences/work-hours{,.test}.ts`,
+  `packages/views/settings/components/work-hours-setting.tsx`. Upstream files:
+  `server/internal/handler/notification_preference.go` (one key in `validNotifGroups`, its own value
+  check), `packages/core/types/notification-preference.ts` (`work_hours?: string`),
+  `packages/core/package.json` (one export), `packages/views/settings/components/notifications-tab.tsx`
+  (one section), `packages/views/locales/*/settings.json` (`notifications.work_hours`).
+- **Migrations:** none (a key in the existing preferences JSON).
+- **Upstream status:** none.
+- **Drop when:** upstream has per-user quiet hours the feeder can read.
+
+### 18. Smart inbox one-tap answers
+
+- **What:** a signal may carry up to 2 `replies` (`{label, content, parent_comment_id}`, content
+  ≤ 500, label ≤ 40) next to its link `actions`. A reply has no issue of its own: it can only post on
+  the signal's issue, so upserting replies needs `issue_id`, and each `parent_comment_id` must be a
+  live comment on that issue. The recipient taps a reply, confirms ("Post “agree” on CTG-123?"), and
+  the client calls `POST /api/inbox/{id}/signal-reply` `{index, content}` (human credentials only).
+  The server checks the item is the caller's own unresolved signal and the reply at `index` still has
+  that `content` (else 404 / 409), then runs the ordinary `CreateComment` handler on the same request,
+  so the comment is the caller's own (auth, permissions, mentions, notifications, agent triggers as if
+  typed), and archives the signal issue-wide for the caller (not resolved: the feeder resolves it when
+  the ask closes, and its updates keep an archived signal quiet). Web: the reply is the row's primary
+  action and the first buttons of the signal brief. A separate field, not a new kind in `actions`:
+  older clients' parser drops the whole `actions` list on an entry without a `url`, and they now just
+  never see replies. Mobile renders them since patch 21. Owner 2026-11-06. Spec: [SMART-INBOX.md](SMART-INBOX.md).
+- **Touches:** ours: `server/internal/handler/inbox_signal_reply{,_test}.go`,
+  `packages/views/inbox/components/signal-reply-button{,.test}.tsx`; patch 14 files:
+  `server/internal/handler/inbox_signal.go`, `packages/core/inbox/smart{,.test}.ts`,
+  `packages/views/inbox/components/smart-inbox{,.test}.tsx`. Upstream files: `server/cmd/server/router.go`
+  (one route), `packages/core/api/client.ts` (`replyToInboxSignal`), `packages/core/inbox/mutations.ts`
+  (`useReplyToSignal`), `packages/views/locales/*/inbox.json` (`smart.reply`).
+- **Migrations:** none (a key in the signal's `details`).
+- **Upstream status:** none.
+- **Drop when:** with patch 14.
+
+### 20. An archived inbox selection stays on the inbox
+
+- **What:** the inbox page treats a `?issue=` selection that is not in the inbox list as a shared link and opens the
+  issue page. The desktop app restores its Inbox tab with the last selection, so once that row was archived (by the
+  smart inbox feeder or the user) every visit to the Inbox bounced to that issue (owner 2026-11-07).
+  The inbox view now also runs the archive lookup for an unresolved selection: a row in
+  the user's own archive clears the selection and stays on the inbox; a key that was never in this inbox still opens
+  the issue (upstream's shared-link behaviour, kept). Numbered 20: 19 is the MVP page on `contango/mvp-page`.
+- **Touches:** upstream files: `packages/views/inbox/components/inbox-page{,.test}.tsx`.
+- **Migrations:** none.
+- **Upstream status:** none (worth offering upstream: it affects their desktop app too).
+- **Drop when:** upstream stops redirecting a restored archived selection.
+
+### 21. Smart inbox signals on iOS
+
+- **What:** the iOS app renders smart-inbox signals, so the smart inbox can be on for every member on
+  every client (owner 2026-11-07). First a fix: mobile's inbox schema typed `details` as
+  `Record<string, string>`, so one signal (arrays and an object in its details) failed the whole
+  `GET /api/inbox` parse and flagged users saw an empty inbox; `details` values are now unchecked,
+  like web. Then, for users with `smart_inbox` on `/api/me`: the list is Smart's phone layout (one row
+  per card with the card's entries folded into its action signal, sections ranked by core's
+  `buildSmartSections`); a signal row shows the system mark, title, summary and wait; tapping it opens
+  a brief in the inbox sheet (body as plain text, one-tap replies with a native confirm calling
+  `POST /api/inbox/{id}/signal-reply`, link actions with card links opened in-app, Open card,
+  Archive); a signal push opens that brief. Classic grouping shows a card's newest non-signal entry,
+  as web. Not ported: the dashboard, group filter, toggle and per-minute re-rank. Spec:
+  [SMART-INBOX.md](SMART-INBOX.md) "iOS".
+- **Touches:** ours: `apps/mobile/lib/smart-inbox{,.test}.ts`,
+  `apps/mobile/components/inbox/signal-detail.tsx`. Upstream files: `apps/mobile/data/schemas.ts`
+  (`details`), `apps/mobile/data/api{,.test}.ts` (`replyToInboxSignal`),
+  `apps/mobile/data/mutations/inbox{,.test}.ts` (`useReplyToSignal`),
+  `apps/mobile/data/inbox-schema.test.ts`, `apps/mobile/lib/inbox-display{,.test}.ts` (dedup shows the
+  newest non-signal entry; signal target), `apps/mobile/lib/push-routing{,.test}.ts`,
+  `apps/mobile/components/inbox/{inbox-row,swipeable-inbox-row,detail-label}.tsx`,
+  `apps/mobile/components/inbox/inbox-screen.test.ts`, `apps/mobile/app/(app)/[workspace]/(tabs)/inbox.tsx`,
+  `apps/mobile/app/(app)/[workspace]/inbox/[id].tsx`, `apps/mobile/locales/*/inbox.json` (`smart`).
+  Reads patch 14/18's `packages/core/inbox/smart.ts`.
+- **Migrations:** none.
+- **Upstream status:** none. The `details` schema fix is worth offering upstream on its own: any
+  non-string detail value blanks their mobile inbox.
+- **Drop when:** with patch 14.
+
+### 22. Autopilot ops jobs (no agent)
+
+- **What:** a third autopilot `execution_mode`, `job`, so a schedule can fire without waking an
+  agent (owner 2026-11-07: every scheduled thing, agent autopilots and the timer-driven ops scripts,
+  on the autopilot page). A job autopilot has a `job_name` (`^[a-z0-9][a-z0-9-]{0,63}$`) and no
+  assignee. Firing (schedule or Run now) records a `pending` `autopilot_run` and nothing else: no
+  issue, task, wakeup, agent or quota; overlap with a pending/running run is recorded `skipped`
+  (`already_active`), a run unclaimed for 10 minutes becomes `expired` (server sweep every minute,
+  plus inline on fire/list/claim). The ops runner (outside this repo) uses
+  `GET /api/autopilot/job-runs?status=pending`, `POST /api/autopilot/job-runs/{id}/claim` (atomic,
+  409 on a second claim) and `POST /api/autopilot/job-runs/{id}/finish` (`succeeded|failed`,
+  `exit_code`, `output_tail` ≤ 8 KiB); human credentials only (agent task tokens 403). Creating, changing, scheduling, firing or archiving a job autopilot is human-only too (`autopilotJobHumanOnly`): `job_name` selects a privileged ops command. The server
+  never runs commands: the runner maps `job_name` to its own fixed command list. CLI:
+  `multica autopilot job-runs list|claim|finish`, `autopilot create/update --mode job --job-name`
+  (`--execution-mode` alias). UI: "Ops job (no agent)" mode with a job-name field; list and detail
+  show the job name, last run, next run, and per run status, duration, exit code and a collapsible
+  monospace output tail. Spec and runner contract: [AUTOPILOT-JOBS.md](AUTOPILOT-JOBS.md).
+- **Touches:** ours: `server/internal/service/autopilot_job{,_test}.go`,
+  `server/internal/handler/autopilot_job{,_test}.go`, `server/cmd/server/autopilot_job_expirer.go`,
+  `server/cmd/server/autopilot_ops_job_test.go`, `server/pkg/db/queries/autopilot_job.sql` (+ generated),
+  `server/cmd/multica/cmd_autopilot_job{,_test}.go`,
+  `packages/views/autopilots/components/job-run-row{,.test}.tsx`,
+  `packages/views/autopilots/components/autopilot-dialog.job.test.tsx`. Upstream files:
+  `server/internal/service/autopilot.go` (job branch at the top of `dispatchAutopilot` and in
+  `DispatchAutopilotForPlan`; `shouldSkipDispatch` skips jobs on other paths; `job_name` in the rule
+  version summary), `server/internal/handler/autopilot.go` (create/update validation, `job_name` and
+  run fields in responses, webhook trigger refused on a job, execution_mode validated on update),
+  `server/pkg/db/queries/autopilot.sql` (`CreateAutopilot`/`UpdateAutopilot`: `job_name`,
+  `clear_assignee`), `server/cmd/server/{router,main}.go`, `server/cmd/migrate/main.go`
+  (concurrent-index cleanup entry), `server/cmd/multica/cmd_autopilot{,_test}.go` (mode flag,
+  `pending` counts as started), `packages/core/{types/autopilot,api/schemas,api/client}.ts`
+  (+ `schemas.test.ts`; the run list is now schema-parsed),
+  `packages/views/autopilots/components/{autopilot-dialog,autopilot-detail-page,autopilots-page,run-now-toast}.tsx`
+  (+ `autopilots-page.test.tsx`, `run-now-toast.test.ts`), `packages/views/locales/*/autopilots.json`,
+  `CLI_AND_DAEMON.md` (ops jobs section).
+- **Migrations:** `617_autopilot_job` (`autopilot.job_name`; `execution_mode` check gains `job`;
+  `assignee_id` drops NOT NULL, replaced by `autopilot_job_shape_check`: a job has a valid
+  `job_name` and no assignee, other modes an assignee and no `job_name`; `autopilot_run` status
+  check gains `pending` and `expired`; `autopilot_run.started_at`, `exit_code`, `output_tail`) and
+  `618_autopilot_run_job_active_index` (partial `(autopilot_id, triggered_at) WHERE status IN
+  ('pending','running')`, CONCURRENTLY). Numbered after upstream's highest (616), so no lint
+  exemption. The down migration deletes job autopilots (they cannot exist under the old schema).
+- **Upstream status:** none.
+- **Drop when:** upstream has autopilots that fire without an agent; until then permanent (the
+  migrations will have run in production).
+
+### 23. Passive issue properties
+
+- **What:** property names on `MULTICA_PASSIVE_PROPERTIES` (server env, comma-separated,
+  case-insensitive, matched by property name in each workspace) never count as issue activity:
+  setting or unsetting one of their values (`PUT`/`DELETE /api/issues/{id}/properties/{propertyId}`,
+  so `multica issue property set|unset` and the web) leaves `issue.updated_at` and
+  `issue.last_activity_at` as they were. The value is still stored, `revision` still bumps and
+  `issue.properties_changed` is still published, so boards show it live. Non-passive properties bump
+  as before; every API path writes one property per call, so there is no mixed single write (issue
+  create sets properties on a new row; issue update takes none). Property writes write no
+  activity-log entry either way. Empty env = upstream behaviour. Why: an ops job writes a "Waiting on" text
+  property on in-flight cards each minute it changes, and stall checks and settle timers read those
+  two columns (owner 2026-11-07). Not covered: an agent's `issue.properties_changed` event wakeup
+  subscription (migration 520 trigger) still fires on a passive change.
+- **Touches:** ours: `server/internal/handler/passive_property{,_test}.go`. Upstream files:
+  `server/pkg/db/queries/issue_property.sql` (`passive` arg on `SetIssuePropertyValue` and
+  `DeleteIssuePropertyValue`; + generated), `server/internal/handler/property.go` (passes it from the
+  definition name), `server/internal/handler/handler.go` (`PassiveProperties` field, read at start).
+- **Migrations:** none.
+- **Upstream status:** none.
+- **Drop when:** upstream lets a property opt out of issue activity.
+
+### 24. A stale inbox selection opens the inbox with nothing selected
+
+- **What:** patch 20 only recognised an archived selection when the archive lookup returned a row under the same key.
+  Smart rows are keyed by the signal's id, and the lookup matches by issue, so a selected signal that left the list
+  came back empty and the page opened its inbox-row id as an issue (not found); an issue-keyed selection whose card
+  has an action signal now, or whose lookup failed, opened the card page (owner 2026-11-08). On the main list an
+  unresolved selection now: follows its issue's row if that row is listed under another key; clears when the row is
+  in the archive, the lookup failed, or the key is not an issue (one `getIssue`); and opens the issue only for a real
+  issue this inbox never held (upstream's shared link, kept). The archived sub-view is unchanged.
+- **Touches:** upstream files: `packages/views/inbox/components/inbox-page{,.test,-query.test}.tsx`.
+- **Migrations:** none.
+- **Upstream status:** none. The signal key is ours (patch 14); the failed-lookup path is patch 20's.
+- **Drop when:** with patches 14 and 20.
+
+### 25. "Waiting on" line in the agent activity indicator
+
+- **What:** `IssueAgentActivityIndicator` shows the issue's "Waiting on" custom property as the last step of its
+  ladder: running or queued task, then future wakeups, then paused wakeup, and only when all three are absent (and
+  loaded) the line. It sits in the indicator's slot with the wake label's look and `max-w-36` truncation, full text on
+  hover. Any wake or paused wakeup hides it, even if it says something different. A line starting with `⚠` uses the
+  warning colour and icon. Opt-in through the `waitingOnProperties` prop, passed only by board cards (board and
+  swimlane views) and list rows; Inbox, table and every other use are unchanged. The property is found by name in the
+  workspace's property list, and values arrive live through the existing `issue_properties:changed` handling. Why: at
+  a glance, why a card has nothing happening, without repeating Multica's own indicator (owner 2026-11-08). The ops
+  job that writes the value lives outside this repo.
+- **Touches:** ours: `packages/views/issues/components/issue-waiting-on{,.test}.tsx`. Upstream files:
+  `packages/views/issues/components/issue-agent-activity-indicator.tsx` (prop, `isPending` flags, the fallback),
+  `packages/views/issues/components/board-card.tsx`, `packages/views/issues/components/list-row.tsx` (pass the prop).
+- **Migrations:** none.
+- **Upstream status:** none.
+- **Drop when:** upstream shows a chosen custom property on idle cards, or the "Waiting on" job goes away.
+
+### 26. Pull request wake conditions: head, approved, ready
+
+- **What:** `multica issue wakeup create --until-pr` (and the `pull_request` condition's `event`) also takes `head`,
+  `approved` and `ready`. `head`: a linked PR's head differs from the head recorded when the rule was created; the
+  starting heads live in `condition_state` (`pr:<id>@<sha>,...`), a push advances them, so `--mode continuous` fires per
+  push, and a PR linked later starts from its first seen head (linking is not a push). `approved`: a `User` review in
+  `github_pull_request_review` is APPROVED at the PR's current head, each reviewer counted by their latest verdict on
+  that head (their later change request replaces it, dismissed reviews never count, as on GitHub). `ready`: the PR's
+  stored `state` is `open` or `merged`, i.e. it left draft (the webhook mirror already derives `draft` from the payload,
+  so no new column). `head` and `ready` also cover self-hosted PRs; `approved` is GitHub only (reviews are stored only
+  there; shown as a `last_error` diagnostic). All three read columns the webhooks write, so unlike `checks`/`conflicts`
+  they need no snapshot client. Like every PR condition they are checked by the wakeup scheduler (about every 30s)
+  against stored rows; nothing calls GitHub. `--expires-in` / `--on-timeout wake` work as for any condition rule. Why:
+  fewer timed "wake at" rules (owner 2026-11-08). Web and desktop show the real labels (`cond`/`wait` strings in all
+  locales); the create form still offers only the older three.
+- **Touches:** upstream files: `server/internal/service/issue_wakeup_condition{,_test,_pr_test}.go`,
+  `server/cmd/multica/cmd_issue_wakeup{,_test}.go`,
+  `server/internal/service/builtin_skills/multica-platform/references/issues.md`,
+  `packages/core/api/schemas.ts`, `packages/core/types/issue-wakeup.ts`,
+  `packages/views/issues/components/wakeup-{presentation.ts,activity.test.tsx}`, `packages/views/locales/*/issues.json`.
+- **Migrations:** none.
+- **Upstream status:** none.
+- **Drop when:** upstream adds equivalent PR conditions.
+
+### 27. `multica issue wakeup now`: run an agent on a card immediately
+
+- **What:** `multica issue wakeup now <issue> --agent-id <id> --instruction[-file] ... [--parent <comment>]`
+  (`POST /api/issues/{id}/wakeups/now`) replaces the `--kind at --after 1m --mode once` rules our scripts made just to
+  start a run. It saves a one-shot rule with `hidden=true` under the same checks as create and dispatches it in the same
+  request, so the run is what a fired rule's run is: its own pending slot, the `[WAKEUP]` prompt, joining a run already
+  waiting (`outcome: pending`), cancel on close, the claim re-check. A dispatch that fails is retried by the scheduler
+  like any due rule. Hidden rules are left out of `ListIssueWakeups`, the workspace list, the summaries and the paused
+  list, and write no timeline entries. The run's context carries `wakeup_hidden`, so a new daemon omits the "inspect this
+  configuration" line (an older daemon still prints it; `wakeup get` then answers not found). Every hour the server
+  removes hidden rules finished for 7 days with no run still able to start and no unprocessed input, along with their
+  processed receipts. Finished runs keep the rule's id as plain data: the run labels fall back to "triggered by wakeup".
+  Why: most such rules existed only to start a run (owner 2026-11-08).
+- **Touches:** ours: `server/internal/service/issue_wakeup_now{,_test}.go`, `server/cmd/server/hidden_wakeup_sweep.go`.
+  Upstream files: `server/internal/service/issue_wakeup.go`, `server/internal/handler/{issue_wakeup,issue_wakeup_test,agent}.go`,
+  `server/internal/daemon/{types,prompt}.go`, `server/cmd/multica/cmd_issue_wakeup{,_test}.go`,
+  `server/cmd/server/{main,router}.go`, `server/pkg/db/queries/{wakeup,workspace_wakeup}.sql` (+ generated),
+  `server/internal/service/builtin_skills/multica-platform/references/issues.md`.
+- **Migrations:** `619_issue_wakeup_hidden` (`ADD COLUMN hidden boolean NOT NULL DEFAULT false`; no rewrite).
+- **Upstream status:** none.
+- **Drop when:** upstream has a first-class "run now" action.
+
+### 28. Links to the issue a wakeup is waiting on
+
+- **What:** wherever a wakeup waits on another issue, the issue is one click away (owner 2026-11-08). Board cards and
+  list rows are links themselves, so the key inside the wake label and the "Waiting on" line is the same span-as-link
+  `IssueDuplicateOfMarker` uses: no nested anchor, it stops the row's click and drag, and honours cmd/middle click
+  through `useIntentNavigate`. The hover cards list the same keys as real `AppLink`s; a "Waiting on" line with keys
+  now has a hover card (same delays) in place of its `title`, because the label truncates and can cut a key off. The
+  detail header chip's label is a direct link, with its icon and count still opening the Wakeups section. In the
+  Wakeups section the row's chain icon is the link and the rule's popover names the key; a system rule's popover links
+  its waiting keys. A wakeup links by `condition.issue_id`; free text links by key, only for the workspace's own prefix
+  (`/issues/CTG-123` resolves on the route and API). Inbox rows (`hoverCard={false}`) stay plain.
+- **Touches:** ours: `packages/views/issues/components/wait-issue-links{,.test}.tsx`,
+  `packages/views/issues/components/issue-waiting-on{,.test}.tsx`. Upstream files:
+  `packages/views/issues/components/issue-agent-activity-indicator.tsx`,
+  `packages/views/issues/components/issue-wakeup-header-chip.tsx`, `packages/views/issues/components/wakeups-section.tsx`,
+  `packages/views/issues/components/system-wakeup-row.tsx`.
+- **Migrations:** none.
+- **Upstream status:** none.
+- **Drop when:** upstream links waited-on issues itself.
+
+### 29. Per-run seat and effort overrides
+
+- **What:** `multica issue wakeup now <issue> --agent-id <id> --instruction[-file] ... [--runtime-id <id>] [--model <m>] [--thinking-level <l>]`
+  starts one run on another seat, model or effort without touching the agent. The planners' `agent update` +
+  `placements.json` + restore moved the agent for about 3 hours, so every other run of it (including merge-gating security
+  audits) inherited the change. A request with any of the three flags makes a **pinned** run: the task's `runtime_id` holds
+  the seat, and `context.run_override` holds the final model and effort, resolved at request time (flags, else the agent's
+  value, the model cleared if it is foreign to the seat). The rule stores the same override in `issue_wakeup.run_override`
+  because a dispatch can be deferred to the scheduler.
+- **Trust:** a task's runtime is deliberately not trusted (`agent.runtime_id = task.runtime_id`). Pinned runs (`context
+  ->'run_override' IS NOT NULL`, written only by the server) pass that fence in the five SQL predicates in `agent.sql`
+  (`ClaimAgentTask`, the two `ReclaimStale*`, the two `ListQueuedClaimCandidates*`), `claimTask`'s early check (via
+  `HasQueuedPinnedTask`), and both delivery checks in `daemon.go`. The private-runtime owner checks are unchanged; ordinary
+  runs on a foreign seat stay refused. Agents can't move seats: the flags are human-credential only (the
+  `autopilotJobHumanOnly` pattern, plus the `X-Agent-ID`/`X-Task-ID` identity on a human token), the caller must be able to
+  manage the agent, and the target runtime passes `UpdateAgent`'s two checks. A pinned rule can't be retriggered, rearmed
+  or updated, so an agent can't reuse the seat.
+- **Behaviour:** fresh session (`force_fresh_session`, retries keep the seat and may resume the pinned session). The
+  `GetLastTaskSession` lookup leaves pinned sessions out, so a pinned run does not cost the agent its own next resume. The
+  re-stamp query skips pinned runs, so failover can't move them. Service tier is cleared on delivery; custom args are left
+  as they are, and provider-tied args can misfit another provider.
+- **Fail, never substitute:** offline seat or a run of the agent not started yet is refused with 409 and writes nothing;
+  a pinned run is never joined to a waiting run and takes no other rule's inputs along (`ListWaitingWakeups`,
+  `JoinWaitingWakeups`). Queued then offline: `ExpireStaleQueuedTasks` now also covers pinned wakeup runs (it exempts other
+  wakeup runs). Invalid effort is refused at request time: literal value, ACP capability, and per-model from the runtime's
+  cached catalog when one exists; a model missing from the catalog passes to the daemon's live check, so a stale catalog
+  can't block a real model. The server substitutes model and effort in `buildClaimedTaskResponse`, so no daemon or CLI
+  release is needed for the daemon side (the `multica` CLI needs this build for the flags).
+- **Off switch:** `MULTICA_RUN_OVERRIDES=0` on the server refuses the flags with 403. Queued pinned runs still run.
+- **Touches:** ours: `server/internal/service/issue_wakeup_{now,run_override_test}.go`,
+  `server/internal/handler/issue_wakeup_run_override_test.go`, `server/migrations/620_*`. Upstream files:
+  `server/internal/service/{issue_wakeup,issue_wakeup_join,issue_wakeup_manage,task}.go`,
+  `server/internal/handler/{issue_wakeup,daemon}.go`, `server/pkg/agent/thinking.go` (`ThinkingLevelCheck.ModelUnknown`),
+  `server/pkg/db/queries/{agent,wakeup}.sql` (+ generated), `server/cmd/multica/cmd_issue_wakeup{,_test}.go`,
+  `server/internal/service/builtin_skills/multica-platform/references/issues.md`.
+- **Migrations:** `620_issue_wakeup_run_override` (`ADD COLUMN run_override jsonb`, nullable, no default, no rewrite: safe
+  online; down drops it). Before rolling back the server, cancel queued pinned runs: an older server will not claim them.
+- **Upstream status:** none.
+- **Drop when:** upstream has per-run runtime and model overrides.
+
+### 30. Asks as real objects (stage 1)
+
+- **What:** an `issue_ask` row per `[NEEDS HUMAN]` / `[NEEDS OPERATOR]` ask, written in the same transaction as the ask's
+  comment, so answered-or-not is stored instead of inferred from who commented next. Stage 1 is server + CLI only; no ops
+  script or agent uses it yet, and the board UI is unchanged.
+- **Creating:** `multica issue ask create CTG-1 --to @ana|operator --kind … --topic … --reply … [--default … --reversible]` →
+  `POST /api/issues/{id}/asks`. The server renders today's comment format (`service.RenderAskComment`) and delegates to
+  `CreateComment` as patch 18's one-tap does, so auth, the run/parent guard, mentions, notifications and agent triggers are
+  a typed comment's. The row joins that transaction through `createCommentWithAsk`. `--to @agent` is refused: there is no
+  marker for it, and `[NEEDS HUMAN]` would page a person.
+- **Compatibility:** the comment must parse exactly as a hand-written ask: bold tag first, `[TECH]` / `[TECH OWNER]` after
+  it, one `**Field:**` per line, `Reply with` as `code` spans, `Default if no answer: `x` (reversible)` below the `---`, the
+  member mention last, and `[NEEDS OPERATOR]` with no mention. `TestRenderAskComment*` pin the text; the scripts' own
+  parsers (stall watcher, ask defaults, inbox feeder, tech-owner routing) were run against it.
+- **Answering:** a person's reply in the ask's thread answers it (`handler.answerAskFromComment`, one line after the comment
+  commits, before agent triggers). In the thread means under the ask, or a later sibling: the web reply box posts under the
+  root, so a reply to an ask that is itself a reply arrives as its sibling. Anything else leaves it open: top-level
+  comments, other threads, `/note`s, `MULTICA_BOT_USER_IDS` members, agents, and a member replying to their own ask.
+  One-tap: a signal reply's `ask_id` makes the delegated comment answer that ask as `one_tap`. `POST /api/asks/{id}/resolve`
+  records `status_move`, `pr_approved`, `default_applied` or `ops`; `comment`/`one_tap` are refused there.
+- **Closing:** `StopClosedIssueWakeups` (every close path, in the status write's transaction) withdraws the card's open asks;
+  deleting the ask's comment withdraws it; issue and workspace deletion remove the rows. `expired` is in the schema but nothing
+  writes it yet.
+- **Permissions:** identity is `resolveActor`, the same as comments. Agents may create asks and resolve or withdraw only asks
+  they created (never `ops`); members may resolve and withdraw any ask. `answered_by` is always the caller and
+  `answered_by_type` says which; a task token cannot produce a member answer or the reply paths.
+- **Off switch:** `MULTICA_ASKS=0` on the server: routes 403, hooks no-ops; markers carry on as before.
+- **Touches:** ours: `server/internal/service/issue_ask{,_test}.go`, `server/internal/handler/issue_ask{,_test,_helpers_test}.go`,
+  `server/pkg/db/queries/issue_ask.sql` (+ generated), `server/cmd/multica/cmd_issue_ask{,_test}.go`,
+  `server/cmd/server/issue_ask_routes_test.go`. Upstream, one-line hooks: `handler/comment.go` (write, answer, delete),
+  `service/issue_wakeup.go` (close), `handler/inbox_signal{,_reply}.go`, `cmd/server/router.go`, `queries/issue.sql` and
+  `queries/workspace_delete.sql` (row deletion), `cmd/migrate/main.go` and `handler/workspace_delete_manifest_test.go`
+  (registries).
+- **Migrations:** `621_issue_ask` (new table, no foreign keys), `622_issue_ask_comment_unique_index` and
+  `623_issue_ask_issue_created_index` (each `CONCURRENTLY`, one per file as the repo requires). Safe online: nothing touches an
+  existing table. Downs drop them.
+- **Upstream status:** none. **Drop when:** upstream has first-class asks; migrate the rows then.
+
+### 31. Drag to resize the inbox signal brief
+
+- **What:** the summary panel above the issue in the inbox (`ResizableSignalBrief`) gets a drag handle on its lower edge. Untouched, it keeps the automatic height (content, up to 40%). A drag pins a height, saved per browser in `multica_inbox_signal_brief_height`, between 56px and 80% of the space. Double-click returns to automatic; arrow keys resize.
+- **Upstream conflict risk:** the `detailContent` block in `packages/views/inbox/components/inbox-page.tsx`, plus one `smart.resize_brief` key in each `locales/*/inbox.json`.
+
+### 32. A read mention stops counting as "needs my action"
+
+- **What:** `isWaitingOnYou` is true for a mention or review request only while it's unread. It stays under Mentions; nothing else ended it, so read mentions counted as waiting until archived. `filterSmartSections` takes the open row's key so opening one under "Needs my action only" doesn't drop it from the list.
+- **Upstream conflict risk:** none expected, `packages/core/inbox/smart*.ts` are ours.
+
+### 33. Mark-as-read can't flood the server
+
+- **What:** opening a row tries each unread id once per opening (a failed read rolled the row back to unread, which re-ran the effect without end); "mark section read" goes four at a time; the server allows four `POST /api/inbox/{id}/read` in flight per person and answers 429 past that, so old clients still looping stay cheap.
+- **Upstream conflict risk:** the auto-read effect and `handleMarkSectionRead` in `inbox-page.tsx`, `MarkInboxRead` in `inbox.go`.
+
+### 34. One person's mark-as-read writes queue instead of deadlocking
+
+- **What:** `MarkInboxRead`, `MarkIssueInboxRead` and `MarkAllInboxRead` run in a transaction that first takes `pg_advisory_xact_lock(hashtext('inbox-read:' || recipient))`, and retry once on a deadlock (40P01). Reading a row reads every unread row on its issue, so two parallel reads on one issue locked the same rows in different orders: Postgres aborted one after `deadlock_timeout` (1s) and the client got a 500. The mark-read and archived-page 500 paths now log the error.
+- **Upstream conflict risk:** the three handlers in `inbox.go`; the `ListArchivedInboxPage` error branch in `inbox_archive.go`.
+
+### 35. The workspace sweeper leaves a folder a live process is using
+
+- **What:** before any GC mutation of a task directory (`applyGCAction`: clean, orphan, artifact cleanup), the daemon checks whether a process other than itself has its working directory or an open file inside it (`dirInUse`; Linux scans `/proc/*/cwd` and `/proc/*/fd`, macOS asks `lsof -F pn` once, other platforms skip the check). A busy directory is logged (`gc: skipping task dir in use by a live process`) and counted as skipped; the next pass tries again. CTG-2260: an agent resumed inside another task's completed folder, the completed-task TTL expired, and the sweeper removed it under the running pass.
+- **Upstream conflict risk:** the ownership re-check block in `applyGCAction` (`server/internal/daemon/gc.go`); `gc_inuse*.go` are ours.
+
+### 36. Thread replies wake the last agent; Reply to this comment
+
+A person's untagged reply from a thread's reply box wakes only the last agent to speak in that thread (`routeUntaggedThreadReply`, `ListThreadAgentComments`), resolved as of the comment's `created_at` so replays and edits agree. Skips agents that are archived, blocked or not invocable, and automatic notes; a thread where no agent has spoken keeps the older routes, including root owners for a run in flight. Automation (`isBotMember`) and any non-root parent keep the older routes too.
+
+`comment.targets_parent` (migration 624) stores "Reply to this comment", from a new button on each comment once a thread has replies. An agent answering the person whose thread reply started its run does not fall back to the squad leader (`agentAnswersMemberInThread`).
+
+Rebase check: `computeCommentAgentTriggers` member path, `comment_row.go` copies `TargetsParent`, and every caller passes `TargetsParent`.
+
+### 42. Issue search skips comments on closed issues
+
+`GET /api/issues/search` hit its statement timeout (503) on a large workspace. Upstream's candidate-first query
+lowercases and aggregates **every** comment in the workspace before joining to the eligible issues, even when closed
+issues are excluded and only a fraction of those comments can match; the plan showed a large on-disk sort.
+
+- `buildSearchQuery`: when closed issues are excluded (the default), the comment scan is limited to
+  `c.issue_id IN (open issues of the workspace)`, the same predicate as `issue_matches`. Results are unchanged
+  (comments on other issues could never reach `ranked_candidates`); `include_closed=true` still scans every comment.
+  The sort then fits in memory.
+
+Files: `server/internal/handler/issue.go`; tests `search_test.go`, `search_candidate_parity_test.go` (closed issue
+matched only by a comment).
+Drop when: upstream filters the comment scan by the eligible issues, or indexes it.
+
+### 43. Smart inbox tabs (flagged)
+
+Owner 2026-11-12: the smart inbox as five tabs (Today, Decisions, Merges, Squad, Everything else), owner first.
+Spec: [SMART-INBOX.md](SMART-INBOX.md) "Tabs".
+
+- Flag `MULTICA_INBOX_TABS_EMAILS` (`Handler.InboxTabsEmails`, needs the smart flag too); `/api/me` `inbox_tabs`.
+- Signals take optional `brief` and `merge` objects (validated, stored in details, never push on their own).
+- `PUT /api/inbox/squad` (owner/admin) keeps the feeder's snapshot in memory; `GET /api/inbox/squad` adds the inbox
+  load per person (raw SQL over `inbox_item`, no migration).
+- Web: `InboxPage` `tabs` prop swaps the smart sections for `InboxTabsView`; `inbox-entry.tsx` chooses it and adds a
+  tabs/sections toggle.
+- Archive (fix; owner: tab rows had no archive): every row on every tab archives as Smart's rows do
+  (hover icon, the compact menu on touch, right-click menu; `e` archives the open card). Today's cards, Decisions'
+  summary row and brief, both Merges sections, Everything else. A row archives one entry per card it stands for
+  (`archiveTargets`: the server archives the card's other entries). Each list has Smart's section "…" menu (Mark all
+  read, Archive all), asking first above 3 cards. Same handlers as Smart: `handleArchive` / `handleArchiveSection`.
+  Nothing archives automatically.
+
+Files: ours: `server/internal/handler/inbox_tabs{,_test}.go`, `packages/core/inbox/{smart-tabs,squad}.ts`,
+`packages/core/inbox/smart-tabs.test.ts`, `packages/views/inbox/components/smart-tabs{,.test}.tsx`. Upstream, small hooks:
+`handler/{handler,auth}.go` (flag, `inbox_tabs`), `cmd/server/router.go` (two routes), `handler/inbox_signal.go`
+(brief/merge), `packages/core/{types/workspace,api/schemas,api/client}.ts`, `packages/core/inbox/{smart,queries}.ts`,
+`packages/core/package.json` (exports), `packages/views/inbox/components/{inbox-page,inbox-entry}.tsx`,
+`packages/views/locales/*/inbox.json` (`smart.tabs`), `apps/mobile/data/inbox-schema.test.ts` (expected shape only).
+Rebase check: `InboxPage`'s smart list branch and `smartSections` memo; `UserResponse.InboxTabs`.
+Drop when: never on its own (ours); fold into patch 14 when the tabs replace the sections for everyone.
+
+### 44. The inbox opens nothing on its own
+
+Owner 2026-11-12: with nothing selected, the inbox's content pane shows nothing. The content pane holds a card only while the user picked one (click, arrow key, deep link / `?issue=`);
+otherwise it shows the existing empty state ("Select a notification to view details"). Tabs, Smart and Classic.
+
+- Archive / restore of the open row clears the selection (`clearSelectionIfOn`) instead of upstream's
+  `advanceSelectionPast`, which opened the next (or previous) row.
+- Tabs: switching tabs clears the selection (`InboxTabsView` `onClearSelection`); so does the open row leaving the
+  tab in view (re-ranked out of Today, a finished merge ask). A selection the tab never listed (a deep link to a card
+  on another tab) stays open.
+- Unchanged: mark read never moves the selection; a row that leaves the list already cleared it; the first arrow
+  press with nothing selected opens the first row; compact widths show the list until a tap; a click still scrolls
+  to the tagging comment.
+
+Files: `packages/views/inbox/components/{inbox-page,smart-tabs}.tsx`; tests `inbox-page.test.tsx` ("empty content
+pane"), `smart-tabs.test.tsx` ("selection"), `smart-inbox-list.test.tsx`, `inbox-page-query.test.tsx` (restore).
+Rebase check: upstream's archive handler in `InboxPage` (`advanceSelectionPast` must not come back).
+Drop when: never on its own (ours).
+
+### 45. Inbox tabs on iOS
+
+Owner 2026-11-13: the inbox is hard to work through on a small screen. The tabs of patch 43 in the iOS app, same flag (`inbox_tabs` + `smart_inbox` on
+`/api/me`), same rows: core's `buildInboxTabs` fed by mobile's per-card fold (`buildSmartRows`).
+Spec: [SMART-INBOX.md](SMART-INBOX.md) "Tabs" > "iOS".
+
+- The inbox opens on **Today**: at most 5 big cards (title, "frees N", why in one line, one-tap answers or
+  "Approve on GitHub"); alerts as a red banner. A tab strip with icons under the header (Today · Decisions · Merges ·
+  Squad · Else); badges on the first three only.
+- **Decisions**: one row per card; a tap opens the brief sheet. The sheet (`SignalDetail`, all signals) shows the
+  feeder's brief (What's going on / We recommend / If you say nothing) and a merge's facts, with the answers in a
+  footer at the bottom of the sheet. Merge asks get "Approve on GitHub" (`<pr>/files`) instead of replies, as on web.
+- **Merges**: one card per PR (why it needs you, CI, agent review, size, Approve on GitHub); "Merged without you"
+  below with Review on GitHub. **Squad**: read-only (`GET /api/inbox/squad`, core's schema). **Else**: Classic rows.
+- Every row: swipe left reveals Archive (tap needed), swipe right marks read (fires on release, not destructive);
+  one request per card (`archiveIds` / `unreadIds`). The header "…" menu marks this tab read or archives it (asks
+  above 3 cards), then Mark all read. Pull to refresh everywhere. Nothing archives or opens on its own.
+- Settings > Inbox > "Tabbed inbox" (shown to tabs-flagged users) switches back to the sections view; device-local,
+  expo-secure-store `inbox-tabs-mode`.
+
+Files: ours: `apps/mobile/lib/inbox-tabs{,.test}.ts`, `apps/mobile/components/inbox/{inbox-tabs.tsx,use-signal-reply.ts}`,
+`apps/mobile/data/inbox-tabs-store.ts`. Upstream, small hooks: `apps/mobile/app/(app)/[workspace]/(tabs)/inbox.tsx`
+(tabs branch, header menu), `apps/mobile/app/(app)/[workspace]/more/settings.tsx` (toggle),
+`apps/mobile/components/inbox/{signal-detail,swipeable-inbox-row}.tsx` (brief + footer; `onMarkRead`, `children`),
+`apps/mobile/data/{api,queries/inbox}.ts` (`getInboxSquad`, `inboxSquadOptions`), tests
+`components/inbox/inbox-screen.test.ts`, `data/api.test.ts`, locales `inbox.json` (`smart.tabs`) and `settings.json`
+(`inbox`).
+Rebase check: the inbox screen's smart branch; `SwipeableInboxRow` props.
+Drop when: never on its own (ours); fold into patch 43.
+
+### 47. Every inbox card archives on hover (long titles; Today's alert banner)
+
+Owner 2026-11-13: the Everything else tab's rows had no hover archive, and a Today alert banner (`fix-main:…`) had
+none at all. Two causes:
+
+- **Long titles (web/desktop):** the tab list was a CSS grid with an implicit `auto` column, which grows to its
+  widest item's min-content. Everything else's rows are Classic's (`InboxListItem`, one-line `truncate` title), so one
+  long title widened the column past the 400px list pane and the panel's `overflow-x-hidden` clipped every row's right
+  edge: the hover archive, the compact "…" menu (touch) and the time. Fix: the list grid is `grid-cols-1`
+  (`minmax(0, 1fr)`) on every tab.
+- **Today's alert banner** (alert signals, e.g. main red) was a bare link. Web: `AlertCard` has the row controls
+  (hover icon, compact menu on touch, right-click; `group`, `data-inbox-row-key`). iOS: the banner is a
+  `SwipeableInboxRow` (swipe left reveals Archive, right marks read) like every other row.
+- (Patch 46 is the parked `contango/inbox-stale-asks` draft, not on `contango/main`.)
+
+Files: `packages/views/inbox/components/smart-tabs{,.test}.tsx`, `apps/mobile/components/inbox/inbox-tabs.tsx`,
+`apps/mobile/components/inbox/inbox-tabs-archive.test.ts` (+ `apps/mobile/vitest.config.ts` include),
+`docs/contango/SMART-INBOX.md`. Tests render every card type on every tab (alert, Today card, grouped Decisions row,
+Merges approval and post-merge, Everything else) and assert the archive affordance archives that card.
+Rebase check: none beyond patches 43/45. Drop when: fold into patch 43 (web) and 45 (iOS).
+
+### 48. Role mention groups (`@devops`, `@be`, `@fe`, `@ux`, `@dev`)
+
+Owner 2026-11-16 (approved): asks for a role go to a named group, not a person, so a holiday or a
+handover is one membership change instead of edits to prompts and scripts. Upstream has no groups of people
+(`@all` is everyone; `@squad` wakes an agent leader).
+
+- **Data:** `member_group` (handle `^[a-z][a-z0-9-]{1,23}$`, name, description, optional fallback person,
+  archived_at) and `member_group_member` (ordered people). Migrations `628_member_group` (tables, no foreign keys),
+  `629_member_group_handle_index` (one concurrent unique index on live handles), `630_issue_ask_addressee_group`
+  (widens `issue_ask`'s addressee checks to `group`). Workspace deletion removes both tables' rows; a person who
+  left the workspace is ignored (duty is computed from current members).
+- **On duty** (`internal/membergroup.OnDuty`, the one rule the server and the API share): members without a full
+  day of time off today (patch 38); else their backups who aren't away; else the fallback; else every member (they
+  see it when back). A half day off still gets the mention.
+- **Mention:** `[@devops](mention://group/<id>)` (`util.MentionRe` gains `group`). `notifyMentionedMembers`
+  expands it next to `@squad`: each person on duty gets an ordinary `mentioned` item whose `details.via_group`
+  is `{id, handle}` (people named directly keep the plain item). Author skip, `mentioned` mute and per-issue dedupe
+  unchanged. Agents may mention a group; like patch 41, a flood is dropped: the same non-member author mentioning
+  the same group on more than 5 cards in 10 minutes notifies nobody for the extra cards (comment kept, logged
+  `dropping @group mention`). `hasMemberMention` counts a group, so a group ask doesn't fall back to the squad
+  leader; a group is never added as an issue subscriber; quick actions refuse group mentions like the others.
+- **Asks:** `multica issue ask create --to @devops` addresses the group (`addressee_type = 'group'`, id = the
+  group); the comment ends with the group mention. Any member's reply in the thread answers it (patch 30's rule).
+- **API:** `GET /api/groups`, `GET /api/groups/{id|handle}`, `GET /api/groups/{ref}/on-duty` (members and agents);
+  admins: `POST /api/groups`, `PATCH /api/groups/{ref}`, `PUT /api/groups/{ref}/members` (ordered `user_ids`),
+  `DELETE` (archives). A handle can't be reserved (`all`, `operator`, …), a person's handle or an agent's name.
+- **CLI:** `multica group list | get | on-duty [--first] | create | update | archive | members set <group> <people…>`.
+- **Clients (web/desktop/iOS):** `GET /api/groups` through a zod schema (404 from an older server = no groups);
+  the @ picker lists groups after "All members" and before people (`@handle`, name, "N people", Group badge;
+  matched on handle, name and description) and inserts `[@handle](mention://group/<id>)`; a group mention renders
+  as a mention chip with a people icon; a `mentioned` inbox row with `details.via_group` reads "Mentioned via
+  @handle" (Classic and Smart lists; a mention folded into a Smart signal keeps the signal's text). iOS offers
+  groups in the composer suggestion bar and the mention picker. Older clients show a group mention as styled text.
+
+Files: ours `server/internal/membergroup/`, `server/internal/handler/member_group{,_test}.go`,
+`server/cmd/server/contango_group_mention{s,_test}.go`, `server/cmd/multica/cmd_group.go`,
+`server/pkg/db/queries/member_group.sql` (+ generated). Upstream hooks: `util/mention.go` (regex),
+`notification_listeners.go` (expansion + details), `subscriber_listeners.go` (skip), `handler/comment.go`
+(`hasMemberMention`), `handler/squad.go` (`commentMentionsAnyone`), `handler/quick_action.go` (regex),
+`cmd/server/router.go`, `cmd/multica/main.go`, patch 30's `service/issue_ask.go`, `handler/issue_ask.go`,
+`cmd_issue_ask.go`; registries `cmd/migrate/main.go`, `migrations_lint_test.go`,
+`workspace_delete{.sql,_manifest_test.go}`.
+Clients: ours `packages/core/member-groups/queries.ts`, `packages/core/inbox/via-group{,.test}.ts`,
+`packages/core/api/member-groups.test.ts`, `packages/views/common/group-mention-chip.tsx`,
+`apps/mobile/data/queries/member-groups.ts`, `apps/mobile/lib/mention-groups{,.test}.ts`. Upstream hooks:
+core `api/client.ts`, `api/schemas.ts`, `types/api.ts`, `package.json`, `issues/comment-trigger-outcomes.ts` (regex);
+ui `markdown/Markdown.tsx` (regex); views `editor/extensions/mention-suggestion.tsx`, `mention-view.tsx`,
+`editor/content-editor.tsx` (warms the groups cache), `rich-content/rich-content.tsx`,
+`inbox/components/inbox-detail-label.tsx`, locales `editor.json` + `inbox.json`; mobile `data/api.ts`,
+`lib/mention-serialize.ts`, `data/stores/mention-draft-store.ts`, `components/issue/{mention-suggestion-bar,
+composer-attachment-row}.tsx`, `components/issue/pickers/mention-picker-body.tsx`, `lib/markdown/markdown.tsx`,
+locales `issues.json`.
+Rebase check: `MentionRe` and the TypeScript copies still list `group`; migrations 628–630 stay exempt (upstream
+v0.10.0 uses 628–664). Drop when: upstream ships mentionable groups of people.
+
+### 49. Every inbox entry the badge counts is on a tab (card-less reminders, finished merge asks)
+
+Owner 2026-11-16: the unread count showed an entry no tab listed, findable only in the sections view. The
+example: the feeder's `reminder:pending` signal ("2 asks waiting on you", no card, buttons opening two cards). The badge (`CountUnreadInboxByWorkspace`) counts every unarchived card whose newest entry is unread, a
+card-less entry as its own card; patch 43's tab model dropped two kinds:
+
+- `digest:` / `reminder:` signals (left out on purpose in patch 43; all card-less). Now Today's **notices**: with any
+  other card-less decision/access/blocking/merge ask, a compact banner on top of Today (title, summary, body, link
+  buttons; a link to a card on this deployment opens in the app) with the row archive (hover icon, compact menu,
+  right-click; iOS swipe). Today's badge adds unread notices.
+- Finished merge asks (PR merged/queued/closed, card done/queued/cancelled), and whatever folded into them (a comment
+  on that card): hidden on screen. Now in Everything else, never archived.
+- Every other kind was already listed: mentions incl. patch 48's "via @group" (Everything else, or folded into the
+  card's ask), card-less system entries (autopilot, quick create: Everything else), fyi/stalled/alert signals with or
+  without a card, Held cards (Decisions). There are no chat inbox entries. Classic's header filters can still hide rows.
+- `tabHomeEntries(model)` lists each tab's own entries (each entry once); `smart-tabs.fixture.ts` (`everyInboxKind`,
+  `unreadBadgeKeys`, the badge's SQL rule) drives core/web/iOS tests: badge == the tabs' unread cards, and every
+  badge card has a row on some tab.
+
+Files: `packages/core/inbox/smart-tabs{,.test}.ts`, `packages/core/inbox/smart-tabs.fixture.ts` (+ `package.json`
+export), `packages/views/inbox/components/smart-tabs{,.test}.tsx`, `apps/mobile/components/inbox/inbox-tabs.tsx`
+(`NoticeCard`, `TabActions.onOpenUrl`), `apps/mobile/app/(app)/[workspace]/(tabs)/inbox.tsx`, tests
+`apps/mobile/components/inbox/{inbox-tabs-archive,inbox-screen}.test.ts`, locales `inbox.json` (`smart.tabs.notice`,
+web 7 + mobile 3), `docs/contango/SMART-INBOX.md`.
+Rebase check: none beyond patches 43/45. Drop when: fold into patch 43 (web) and 45 (iOS).
+
+### 50. Find an issue by id on the Issues screen, the ⌘K palette and iOS search
+
+Owner 2026-11-16: the Issues screen needs a way to find an issue by id. Before: board/list/swimlane had no search
+box at all; the table's box matched `CTG-2850`/`2850` only inside the view's filters (a done card under a "not done"
+filter stayed hidden) and treated `ctg 2850`/`#2850` as title words; the palette and iOS search found ids only through
+the full-text search (slow once closed cards are included) and missed `ctg 2850`; an unknown id just showed "No results".
+
+- `parseIssueRef(text, prefix)` (core `issues/issue-ref.ts`): `CTG-2850`, `ctg-2850`, `ctg 2850`, `CTG2850`, `#2850`,
+  `2850` and pasted issue links → `CTG-2850`; other prefixes, out-of-int4 numbers and words → null.
+- The lookup is the autolink's exact `GET /api/issues/{identifier}` (`issueIdentifierOptions`, unique
+  `(workspace_id, number)` index), never `/api/issues/search`: instant, any status. No server change.
+- Issues screen: a "Go to ID…" box in the view header (board/list/swimlane/gantt; never filters) and the table's own
+  search box show a pinned row under the box: the issue (status icon, id, title, "Open ↵"), "Looking up…", or
+  "CTG-2850 doesn't exist in this workspace". Enter opens it (Cmd/Ctrl+Enter or Cmd-click: new desktop tab).
+- ⌘K palette: a first "Go to issue" group with the same row (cmdk value `goto:<id>`, selectable while loading so
+  Enter opens it at once); the issue is dropped from the full-text groups below. Works in `#` issue scope too.
+- iOS search: same pinned row first (`issueByIdentifierOptions`, key `issues/<ws>/identifier/<id>`), return key opens.
+
+Files: `packages/core/issues/issue-ref{,.test}.ts` (+ `package.json` export),
+`packages/views/issues/hooks/use-issue-ref-lookup.ts`, `packages/views/issues/components/issue-ref-jump{,.test}.tsx`,
+`packages/views/issues/components/table-view.tsx`, `packages/views/issue-views/view-header.tsx`,
+`packages/views/search/root-view.tsx`, `packages/views/search/search-command.test.tsx`, locales `issues.json`
+(`id_jump`, web 7 + mobile 3), `apps/mobile/app/(app)/[workspace]/search.tsx`, `apps/mobile/lib/search-rows{,.test}.ts`,
+`apps/mobile/data/queries/{issues,issue-keys}.ts`.
+Rebase check: `TableIssueSearch` placement in `table-view.tsx`, `IssueViewHeader` right-hand cluster, palette
+`RootView` group order. Drop when: upstream ships go-to-by-id in issue search.
+
+### 51. Inbox signal bodies render as Markdown (issue chips); MVP holds on the Squad tab
+
+Owner 2026-11-17 (approved): the Today roll-ups (the feeders' MVP digest) should list every card as Multica's
+issue chip, showing its current status, instead of a capped plain-text list; and the MVP driver's "who is blocking
+what" card belongs on the Squad tab.
+
+- Server: `signalBodyMaxLen` 600 → 8000 runes (`inbox_signal.go`; error text and validation test, plus an 8000-rune
+  multi-byte body that is stored whole).
+- Web: a signal's body renders through `RichContent` (`SignalBody`, compact density) in Today's notices, the Decisions
+  brief's body fallback, the sections view's signal brief and Classic's card-less detail (signals only; other card-less
+  types keep plain text). `[CTG-N](mention://issue/<uuid>)` is the issue chip (status icon, id, title; hover card);
+  plain-text bodies keep their line breaks (remark-breaks).
+- iOS: the notice banner and the signal detail sheet render the body with `@/lib/markdown` (mention links open the
+  issue; mobile shows them as links, not status chips: no chip renderer in the native Markdown).
+- Squad tab: the feeder's snapshot may carry `mvp_holds` `[{user_id, name, asks, mvp, oldest_h}]` (the ops
+  feeder, from the MVP driver's facts); `squadLoadRows` joins it to the inbox load by user id. Web: two
+  columns, Holds MVP and Oldest wait (most MVP first, then open asks); iOS: a second line per person. Optional field:
+  an older feeder or a bad value shows "—". No server change (the snapshot is opaque JSON).
+
+Files: `server/internal/handler/inbox_signal{,_test}.go`, `packages/views/inbox/components/signal-body{,.test}.tsx`,
+`smart-tabs{,.test}.tsx`, `smart-inbox{,.test}.tsx`, `inbox-page.tsx`, `packages/core/inbox/squad{,.test}.ts`, locales
+`inbox.json` (`col_holds_mvp`, `col_oldest_wait`, `mvp_note`: web 7; `load_mvp`: mobile 3),
+`apps/mobile/components/inbox/{inbox-tabs,signal-detail}.tsx`, `inbox-tabs-archive.test.ts`, `docs/contango/SMART-INBOX.md`.
+Rebase check: none beyond patches 14/43/45 (signal API, tabs, iOS tabs). Drop when: fold into patch 14 (body limit and
+renderer) and 43/45 (Squad columns).
+
+## Last rebase
+
+**2026-11-06, v0.7.0 → v0.8.1** (branch `contango/rebase-v0.8.1`). Motivation: upstream's
+MUL-8346 (#9652, v0.7.2) classifies Claude Code "hit your session/weekly limit" runs. No patch dropped;
+patch 8 shrank (see its entry). Conflicts:
+
+- `preferences.ts` / `packages/core/package.json` (patch 2): upstream added preference scopes and
+  exports; kept them, view-bar helpers stay in our `view-bar-prefs.ts`.
+- `server/cmd/migrate/main.go` (patches 1, 9, 14, 15): both sides' `concurrentIndexCleanups`.
+- `codex.go` / `codex_test.go` (patch 8): ported onto upstream's `codexOutputSelection`.
+- `app-sidebar.tsx` deleted upstream (v0.8.0 rail, MUL-8317), `search-command.tsx` rewritten (patch 10):
+  Dependencies row moved to the Work panel, palette keywords to `use-root-model.ts`.
+- `apps/desktop/src/main/index.ts` (patch 11): upstream's multi-window main process (MUL-8432); the
+  cold-launch push route opens after the window session is restored; `focusMainWindow` → `focusWindow`.
+- `help-launcher.tsx`, `apps/web/app/layout.tsx` (patch 12): took upstream's rail menu, kept our URL.
+- `listeners.go`, `auth.go`, `inbox-page.tsx`, `inbox-list-item.tsx` (patch 14): kept upstream's
+  `EventIssueUnreadChanged`, `whats_new_seen_version`, inbox-zero state and `ListColumn` layout; ours
+  added back on top. Upstream removed the resizable inbox panes, so the smart list's 400px default pane
+  (and its test) went; `openArchived` re-added for the smart list.
+- `rest_snapshot_test.go` (patch 15): upstream's new superseded-suites test serves `/pulls/5/reviews`.
+- Icons: upstream dropped `lucide-react` for `@multica/ui/icons`; our patch files import from
+  `@multica/ui/icons` (`LayoutList` → `List` in the smart inbox filter button).
+- Fallout fixed after the rebase: `CollectionPageHeader` lost `count`, so the dependency graph shows
+  its node count in the title; upstream added `es` and `zh-Hant` locales, so our keys (patches 2, 10,
+  11, 14, 17) were translated into both (views) and `zh-Hant` (mobile).
+- Migration lint: `593_issue_dependency_edge_unique`, `594_push_device_platform_macos`,
+  `607_inbox_signal_key_index`, `608_github_pull_request_review` exempted (upstream claimed the numbers).
+
+Lockfile: upstream's plus our mobile push packages, regenerated under `minimumReleaseAge: 5760`. One
+exclusion: the next 16.4.5 family (`next`, `@next/env`, `@next/swc-*`), published 2026-11-03
+17:49–18:02Z and required by v0.8.1 for GHSA-673q-mjm6-r5xr (#9914). We ship `apps/web`, so this is
+not the usual "upstream-only" exclusion: the owner waived the age for it on 2026-11-06. Everything else was at least 4 days old. Migration path tested: a scratch DB at the old
+`contango/main` schema migrated up through 616, and the 23 new upstream migrations went down and up
+again.
+
+**2026-10-23, v0.6.5 → v0.7.0** (branch `contango/rebase-v0.7.0`). Only `pnpm-lock.yaml`
+conflicted. Upstream pins `electron 44.9.3` (desktop, which we don't ship), under 4 days old at the
+time, so it was the one exclusion from the release-age gate. The rebase was clean but broke patch 5's
+test: upstream's runtime-ownership check on daemon routes (MUL-8154) 404s a daemon token without an
+owner, so the test now uses `newOwnerDaemonRequest` like upstream's own tests.
+
+**2026-10-22, v0.6.1 → v0.6.5** (branch `contango/rebase-v0.6.5`). Conflicts:
+
+- `my-issues.tsx` (patch 2): Expo SDK 57 moved `useIsFocused` to `expo-router`; kept ours with
+  their import.
+- `apps/mobile/package.json` + `pnpm-lock.yaml` (patch 1): bumped `expo-application` to `~57.0.3`
+  and `expo-notifications` to `~57.0.23` (57.0.24 was under the 4-day release age).
+- `handler.go`, `task.go` (patch 5): both sides added a line/field; kept both.
+- `codex.go` (patch 8): both sides added `codexClient` fields; kept both.
+
+### 37. Fewer empty squad-leader wakes
+
+Owner 2026-11-10: a reply to the last agent should not also wake the squad leader. Most leader runs posted
+nothing. Three server-side sources are cut:
+
+- An agent's untagged comment no longer falls back to the squad leader when the run that wrote it was started by a
+  human comment naming that agent (patch extends CTG-839's thread-reply rule to top-level answers), when it is a
+  `[NEEDS OPERATOR]` ask (the operator's watcher takes those), or when it only says it is waiting, withdrew an
+  ask or already did it (a short, always-empty list of openers).
+- Not changed, by the owner's ruling: a person's new top-level comment with no tag still goes to the leader (a new
+  top-level comment starts a new thread, and the leader is its natural default). An untagged reply inside a thread goes to the agent that thread is with (patch 36).
+- Assigning a Todo card to a squad listed in `MULTICA_SCHEDULED_SQUAD_IDS` no longer wakes its leader: that squad's
+  scheduler owns Todo and wakes it on release (such wakes were almost always empty).
+
+Files: `server/internal/handler/comment.go`, `server/internal/service/issue.go`, tests
+`contango_lead_wakes_test.go`, `contango_scheduled_squad_test.go`.
+
+### 38. Availability: working hours, time off and backups
+
+Owner 2026-11-10: a simple availability page inside Multica becomes the source of truth for who works when, so
+agents and the ops tools never wait on, or nudge, someone who is away. Working hours stay the `work_hours`
+notification preference (patch 24); this adds:
+
+- Tables `member_availability` (backup person, personal iCal secret address) and `member_time_off` (day ranges, end
+  inclusive, half-day flag, label, source `manual` | `shared-ical` | `personal-ical`, external uid). Migrations 625
+  (tables, no foreign keys; workspace deletion cleans them) and 626/627 (one concurrent index each).
+- API: `GET /api/availability?days=N` (any member or agent: every member's working hours, backup, away today and time
+  off), `PUT /api/availability/me`, `POST/DELETE /api/availability/me/time-off` (humans only, their own manual
+  entries), and for workspace admins `PUT /api/availability/import` (replaces one calendar source's entries for the
+  users it covers) and `GET /api/availability/ical-sources`. The iCal address is a secret: only admins read it back.
+- CLI `multica availability list|get|set|off|import|ical-sources`.
+- Web/desktop page `/{ws}/availability`: one row per person (hours, today, time off for 30 days) and the viewer's own
+  time off, backup and calendar link. Linked from the Team panel and part of the Team space (owner 2026-11-11;
+  `core/paths/spaces.ts`, `layout/panels/team-panel.tsx`).
+- An ops job (outside this repo) imports the shared company calendar and personal feeds every 30 min and publishes
+  the result for the stall watcher, the ask defaults and the MVP driver.
+
+### 39. Notification levels per category
+
+Owner 2026-11-10: each kind of notification has a level (a merge request is low, a production issue is critical), and
+each person picks the minimum level that notifies them; the default levels are owner-approved.
+
+- `internal/notiflevel`: every inbox item falls in one category (its type, a smart-inbox signal's group, or a
+  production/security label on the card, which makes it Critical). Each category has a level (Low, Normal, High,
+  Critical) with a workspace default; a person overrides it with `level_<category>`, and picks the lowest level that
+  pushes to the phone (`push_min_mobile`) and the desktop (`push_min_desktop`), or `off`. Unset means Low: nothing
+  changes until someone sets it. Outside `work_hours` (and while `notiflevel.Away` says so, for the availability
+  calendar) only Critical pushes. The inbox itself is never filtered.
+- Push (`internal/push`): each device is a phone (`ios`) or a desktop (`macos`) and gets only allowed items; chat
+  replies are unchanged. Desktop/web banners: the realtime relay adds `notify:false` to an `inbox:new` item below the
+  recipient's desktop level, and the client skips the banner (`handleInboxNew`); the item still arrives.
+- `GET /api/notification-preferences` lists the categories with their defaults; the settings page shows the two
+  minimums and a level per category. Lookup failures always push.
+
+Rebase check: `push.Store` has `NotificationPrefs`/`IssueLabels`; `registerListeners`'s `inbox:new` handler keeps the
+`inboxDesktopNotify` copy; `decodeNotificationPreferenceRequest` asks `notiflevel.ValidKey` first.
+
+### 40. Squad agents may manage a wakeup on their own card
+
+Owner 2026-11-11 (wakeups had to be disabled by hand): an agent's run acts for the
+human who started it, so a wakeup another principal registered (the bot, or a teammate acting for another human)
+could not be disabled by the squad working the card ("wakeup permission denied").
+
+- Disable, re-enable, replace (`PUT`) and instruction edits now also allow a trusted agent run when the agent
+  registered the wakeup (owns its `source_task_id` run), leads or belongs to the squad the issue is assigned to, or
+  acts for the issue's "Responsible human" (actor property matched by name, case-insensitive). On that issue only.
+- Unchanged: creator, owners/admins (the bot is an admin), plain members, system rules, delete and wake-now. Re-enable
+  and edit still check that the acting human may invoke the target agent; re-enable/replace still re-stamps
+  `created_by` to that human, as for an admin. The list's `can_manage` flag is not widened (UI only).
+
+Files: `server/internal/service/contango_wakeup_manage.go` (`mayManageWakeup`), `IssueWakeupService.ActingAgent`
+in `issue_wakeup.go`, handler `wakeupActingAgent`; test `handler/contango_wakeup_manage_test.go`.
+Rebase check: the three creator/admin checks in `issue_wakeup.go` (EditInstruction, save, Disable) call
+`mayManageWakeup`.
+
+### 41. An agent's @all notifies nobody
+
+Owner 2026-11-11: an agent posted the same text on many cards, each starting with `[@all](mention://all/all)`,
+which notified every member once per card. Agents must never broadcast.
+
+- `notifyMentionedMembers` (comments and issue descriptions, created and edited) drops the `@all` fan-out when the
+  event's actor is not a member, and logs `dropping @all mention from non-member author`. The comment is kept; its
+  direct `@member` / `@squad` mentions still notify, and `@agent` mentions still wake agents (the trigger path in
+  `comment.go` is unchanged). Members keep `@all`.
+
+Files: `server/cmd/server/notification_listeners.go`; test `cmd/server/contango_agent_all_mention_test.go`.
+Drop when: upstream restricts `@all` to human authors.
