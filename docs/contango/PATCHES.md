@@ -735,13 +735,22 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   removes hidden rules finished for 7 days with no run still able to start and no unprocessed input, along with their
   processed receipts. Finished runs keep the rule's id as plain data: the run labels fall back to "triggered by wakeup".
   Why: most such rules existed only to start a run (owner 2026-11-08).
+- **Commit:** `feat(wakeups): wakeup now starts a run with no visible rule (contango patch 27)`.
 - **Touches:** ours: `server/internal/service/issue_wakeup_now{,_test}.go`, `server/cmd/server/hidden_wakeup_sweep.go`.
   Upstream files: `server/internal/service/issue_wakeup.go`, `server/internal/handler/{issue_wakeup,issue_wakeup_test,agent}.go`,
-  `server/internal/daemon/{types,prompt}.go`, `server/cmd/multica/cmd_issue_wakeup{,_test}.go`,
+  `server/internal/daemon/{types,prompt,wakeup_prompt_test}.go`, `server/cmd/multica/cmd_issue_wakeup{,_test}.go`,
   `server/cmd/server/{main,router}.go`, `server/pkg/db/queries/{wakeup,workspace_wakeup}.sql` (+ generated),
-  `server/internal/service/builtin_skills/multica-platform/references/issues.md`.
-- **Migrations:** `619_issue_wakeup_hidden` (`ADD COLUMN hidden boolean NOT NULL DEFAULT false`; no rewrite).
-- **Upstream status:** none.
+  `server/internal/service/builtin_skills/multica-platform/references/issues.md`,
+  `server/internal/migrations/migrations_lint_test.go` (stem exemption).
+- **Migrations:** `619_issue_wakeup_hidden` (`ADD COLUMN hidden boolean NOT NULL DEFAULT false`; no rewrite). Upstream
+  also uses 619 (`619_workspace_composio_connection_status_idx`); the stem is exempted in the migration lint.
+- **Upstream status:** none as of v0.14.1 (upstream's `chat_wakeup` is a separate chat feature; no "run now").
+- **v0.14.1 port:** the list queries keep both `NOT w.hidden` and upstream's private-project `hidden_project_ids`
+  filter (MUL-8472). The fired-rule task carries upstream's `leaderSquadID`/`UsageSquadID` plus our `wakeup_hidden`.
+  The sweeper starts next to upstream's inbox trimmer, environment-log and comment-idempotency sweepers. The route
+  sits under `/api/issues/{id}` and loads the issue through `loadIssueForUser`, so upstream's private-project walk
+  (`TestEveryRouteByProjectObjectIDHidesPrivateProjects`) covers it (outsiders get 404); a task token acts with
+  upstream's lowest-role-behind-the-run identity, as for `wakeups` create.
 - **Drop when:** upstream has a first-class "run now" action.
 
 ### 28. Links to the issue a wakeup is waiting on
