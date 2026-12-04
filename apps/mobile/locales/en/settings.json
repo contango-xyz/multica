@@ -85,5 +85,10 @@
     "system": "System",
     "system_notifications": "System notifications",
     "chat_replies": "Include chat replies"
+  },
+  "inbox": {
+    "title": "Inbox",
+    "tabs": "Tabbed inbox",
+    "tabs_off_hint": "Off: the sections view."
   }
 }
