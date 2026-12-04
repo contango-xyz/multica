@@ -409,6 +409,7 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   per refresh) and upserts them in the same head-guarded write, so PRs that had reviews before this
   patch are backfilled on their next refresh; a failed reviews call skips only the reviews. Nothing
   new in the UI or API yet.
+- **Commit:** `feat(server): store GitHub pull request reviews (contango patch 15)`.
 - **Touches:** ours: `server/internal/integrations/ghsnapshot/reviews{,_db_test}.go`,
   `server/pkg/db/queries/github_review.sql` (+ generated), `server/internal/handler/github_review_test.go`.
   Upstream files: `server/internal/handler/github.go` (event switch + handler),
@@ -417,12 +418,14 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   `server/internal/handler/workspace_delete_manifest_test.go`, `server/cmd/migrate/main.go`.
 - **Migrations:** `608_github_pull_request_review` (table, no PK/FK like
   `github_pull_request_check_run`) and `609_github_pull_request_review_unique_index` (unique
-  `(pull_request_id, github_review_id)`, CONCURRENTLY; also serves per-PR lookups). Upstream v0.8.1 also has `608_task_usage_credits`; ours is in
+  `(pull_request_id, github_review_id)`, CONCURRENTLY; also serves per-PR lookups). Upstream also has `608_task_usage_credits`; ours is in
   `contangoMigrationStems` (upstream skipped 609). The review id is
   unique per mirrored PR row, not globally, because one installation can feed several workspaces.
 - **GitHub App:** needs the **Pull request review** event (already required by patch 6) and
   **Pull requests: Read** (already granted). No new permission.
-- **Upstream status:** none.
+- **Upstream status:** none as of v0.14.1 (it records review events only as a metrics label).
+- **v0.14.1 port:** clean apart from the concurrent-index cleanup map; `608_github_pull_request_review`
+  joins `contangoMigrationStems` in this commit.
 - **Drop when:** upstream mirrors reviews.
 
 ### 16. Issue origin from a comment via the CLI (`--from-comment`, `set-source`)
