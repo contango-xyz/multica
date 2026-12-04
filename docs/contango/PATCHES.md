@@ -539,19 +539,6 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   copy rules).
 - **Drop when:** with patch 14.
 
-### 20. An archived inbox selection stays on the inbox
-
-- **What:** the inbox page treats a `?issue=` selection that is not in the inbox list as a shared link and opens the
-  issue page. The desktop app restores its Inbox tab with the last selection, so once that row was archived (by the
-  smart inbox feeder or the user) every visit to the Inbox bounced to that issue (owner 2026-11-07).
-  The inbox view now also runs the archive lookup for an unresolved selection: a row in
-  the user's own archive clears the selection and stays on the inbox; a key that was never in this inbox still opens
-  the issue (upstream's shared-link behaviour, kept). Numbered 20: 19 is the MVP page on `contango/mvp-page`.
-- **Touches:** upstream files: `packages/views/inbox/components/inbox-page{,.test}.tsx`.
-- **Migrations:** none.
-- **Upstream status:** none (worth offering upstream: it affects their desktop app too).
-- **Drop when:** upstream stops redirecting a restored archived selection.
-
 ### 21. Smart inbox signals on iOS
 
 - **What:** the iOS app renders smart-inbox signals, so the smart inbox can be on for every member on
@@ -648,20 +635,6 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
 - **Migrations:** none.
 - **Upstream status:** none.
 - **Drop when:** upstream lets a property opt out of issue activity.
-
-### 24. A stale inbox selection opens the inbox with nothing selected
-
-- **What:** patch 20 only recognised an archived selection when the archive lookup returned a row under the same key.
-  Smart rows are keyed by the signal's id, and the lookup matches by issue, so a selected signal that left the list
-  came back empty and the page opened its inbox-row id as an issue (not found); an issue-keyed selection whose card
-  has an action signal now, or whose lookup failed, opened the card page (owner 2026-11-08). On the main list an
-  unresolved selection now: follows its issue's row if that row is listed under another key; clears when the row is
-  in the archive, the lookup failed, or the key is not an issue (one `getIssue`); and opens the issue only for a real
-  issue this inbox never held (upstream's shared link, kept). The archived sub-view is unchanged.
-- **Touches:** upstream files: `packages/views/inbox/components/inbox-page{,.test,-query.test}.tsx`.
-- **Migrations:** none.
-- **Upstream status:** none. The signal key is ours (patch 14); the failed-lookup path is patch 20's.
-- **Drop when:** with patches 14 and 20.
 
 ### 25. "Waiting on" line in the agent activity indicator
 
@@ -1128,6 +1101,43 @@ on the branch.
   a run's result`, #11472) ships `codexOutputSelection.observeToolActivity(callID, started)` with
   start/end pairing, which covers everything ours did. Not ported; the old commit stays on the pre-rebase
   `contango/main` history only.
+
+### 20. An archived inbox selection stays on the inbox
+
+- **What:** the inbox page treats a `?issue=` selection that is not in the inbox list as a shared link and opens the
+  issue page. The desktop app restores its Inbox tab with the last selection, so once that row was archived (by the
+  smart inbox feeder or the user) every visit to the Inbox bounced to that issue (owner 2026-11-07).
+  The inbox view now also runs the archive lookup for an unresolved selection: a row in
+  the user's own archive clears the selection and stays on the inbox; a key that was never in this inbox still opens
+  the issue (upstream's shared-link behaviour, kept). Numbered 20: 19 is the MVP page on `contango/mvp-page`.
+- **Touches:** upstream files: `packages/views/inbox/components/inbox-page{,.test}.tsx`.
+- **Migrations:** none.
+- **Upstream status:** none (worth offering upstream: it affects their desktop app too).
+- **Drop when:** upstream stops redirecting a restored archived selection.
+- **Dropped at v0.14.1 (owner 2026-12-04):** replaced by upstream's inbox selection: the selection
+  store remembers resolved keys (`rememberResolvedKey` / `lastResolvedKeyByWorkspace`) and the row an
+  Inbox action left (`leftRowKeyByWorkspace`), a row taken out by something else stays in place as a
+  kept row (`keepOpenInboxRow`), and archiving auto-advances to the next row. Smart rows are keyed
+  like every Inbox row since patch 14's port, so a signal id is never a selection key. Not ported.
+
+### 24. A stale inbox selection opens the inbox with nothing selected
+
+- **What:** patch 20 only recognised an archived selection when the archive lookup returned a row under the same key.
+  Smart rows are keyed by the signal's id, and the lookup matches by issue, so a selected signal that left the list
+  came back empty and the page opened its inbox-row id as an issue (not found); an issue-keyed selection whose card
+  has an action signal now, or whose lookup failed, opened the card page (owner 2026-11-08). On the main list an
+  unresolved selection now: follows its issue's row if that row is listed under another key; clears when the row is
+  in the archive, the lookup failed, or the key is not an issue (one `getIssue`); and opens the issue only for a real
+  issue this inbox never held (upstream's shared link, kept). The archived sub-view is unchanged.
+- **Touches:** upstream files: `packages/views/inbox/components/inbox-page{,.test,-query.test}.tsx`.
+- **Migrations:** none.
+- **Upstream status:** none. The signal key is ours (patch 14); the failed-lookup path is patch 20's.
+- **Drop when:** with patches 14 and 20.
+- **Dropped at v0.14.1 (owner 2026-12-04):** replaced by upstream's inbox selection: the selection
+  store remembers resolved keys (`rememberResolvedKey` / `lastResolvedKeyByWorkspace`) and the row an
+  Inbox action left (`leftRowKeyByWorkspace`), a row taken out by something else stays in place as a
+  kept row (`keepOpenInboxRow`), and archiving auto-advances to the next row. Smart rows are keyed
+  like every Inbox row since patch 14's port, so a signal id is never a selection key. Not ported.
 
 ## Last rebase
 
