@@ -518,6 +518,7 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   action and the first buttons of the signal brief. A separate field, not a new kind in `actions`:
   older clients' parser drops the whole `actions` list on an entry without a `url`, and they now just
   never see replies. Mobile renders them since patch 21. Owner 2026-11-06. Spec: [SMART-INBOX.md](SMART-INBOX.md).
+- **Commit:** `feat(inbox): one-tap answers on smart inbox signals (contango patch 18)`.
 - **Touches:** ours: `server/internal/handler/inbox_signal_reply{,_test}.go`,
   `packages/views/inbox/components/signal-reply-button{,.test}.tsx`; patch 14 files:
   `server/internal/handler/inbox_signal.go`, `packages/core/inbox/smart{,.test}.ts`,
@@ -525,7 +526,17 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   (one route), `packages/core/api/client.ts` (`replyToInboxSignal`), `packages/core/inbox/mutations.ts`
   (`useReplyToSignal`), `packages/views/locales/*/inbox.json` (`smart.reply`).
 - **Migrations:** none (a key in the signal's `details`).
-- **Upstream status:** none.
+- **Upstream status:** none as of v0.14.1.
+- **v0.14.1 port:** the reply still runs upstream's `CreateComment` on the same request, which now
+  also claims the `Idempotency-Key` and auto-archives the caller's rows per their settings; both are
+  kept. The web client sends one key per confirm step, so a retried Post posts once
+  (`TestInboxSignalReplyIsIdempotent`). The route passes upstream's inbox owner gate and
+  private-project walks (`RequireHumanActor`, `loadInboxItemForUser`). The response is schema-parsed
+  (`InboxSignalReplyResponseSchema`) and the toasts ride on the request promise (the reply archives
+  the signal, which can unmount the button). On web the replies are in the signal brief above the
+  card's thread (first one primary); rows no longer carry a primary action button (rows are
+  upstream's). Strings in all 9 locales (ru, pt-BR new; zh-Hans uses straight quotes per upstream's
+  copy rules).
 - **Drop when:** with patch 14.
 
 ### 20. An archived inbox selection stays on the inbox

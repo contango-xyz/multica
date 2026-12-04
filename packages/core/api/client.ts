@@ -548,6 +548,7 @@ import {
   InvolvedSquadIdsSchema,
   IssueInboxReadSchema,
   InboxDeleteSchema,
+  InboxSignalReplyResponseSchema,
   InboxItemListSchema,
   SnoozedInboxListSchema,
   ArchivedInboxPageSchema,
@@ -3703,6 +3704,28 @@ export class ApiClient {
 
   async archiveInbox(id: string): Promise<InboxItem> {
     return this.fetch(`/api/inbox/${id}/archive`, { method: "POST" });
+  }
+
+  // One-tap answer on the caller's own smart-inbox signal (contango patch 18):
+  // the server posts the reply as the caller (through the comment create path,
+  // so the Idempotency-Key makes a retried tap post once) and archives the
+  // signal. `content` is what the confirm step showed; the server refuses
+  // (409) if it changed.
+  async replyToInboxSignal(
+    id: string,
+    index: number,
+    content: string,
+    idempotencyKey: string,
+  ): Promise<{ commentIssueId: string | null }> {
+    const raw = await this.fetch<unknown>(`/api/inbox/${id}/signal-reply`, {
+      method: "POST",
+      headers: { "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify({ index, content }),
+    });
+    const parsed = parseWithFallback<{ comment: { issue_id: string } | null }>(raw, InboxSignalReplyResponseSchema, { comment: null }, {
+      endpoint: "POST /api/inbox/{id}/signal-reply",
+    });
+    return { commentIssueId: parsed.comment?.issue_id ?? null };
   }
 
   async deleteInbox(id: string): Promise<{ count: number | null }> {

@@ -213,8 +213,9 @@ themselves: "Approve: agree" posts `agree` on the card, as a reply to the ask, f
   (until the PM clears it, CTG-1971), and an archived signal stays archived through its updates, so
   the entry does not come back; the feeder resolves it when the ask closes. A new ask is a new key
   and a new entry.
-- **Web:** a signal's first reply is the row's primary action (instead of its first link), and its
-  replies come first in the signal brief (the first one filled), then the links. Tapping one opens a
+- **Web:** a signal's replies come first in the signal brief above the card's thread (the first one
+  filled), then the links. (Before v0.14.1 the first reply was also the Smart row's primary action;
+  rows are upstream's now and carry no action button.) Tapping one opens a
   confirmation ("Post “agree” on CTG-123?" · Post / Cancel); the dialog stays open on an error and
   shows it. Desktop renders the same views; iOS confirms with a native alert (see "iOS").
 - **Feeder:** sends replies only with `MULTICA_INBOX_ONE_TAP=1` (default off: turn it on after this

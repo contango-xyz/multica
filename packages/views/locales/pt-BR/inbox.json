@@ -313,6 +313,15 @@
       "open": "Abrir",
       "dashboard": "Visão geral",
       "health": "Saúde da equipe"
+    },
+    "reply": {
+      "confirm_title": "Publicar “{{content}}”?",
+      "confirm_title_on": "Publicar “{{content}}” em {{card}}?",
+      "confirm_description": "É publicado como sua resposta ao pedido, como se você tivesse digitado.",
+      "confirm": "Publicar",
+      "cancel": "Cancelar",
+      "posted": "“{{content}}” publicado",
+      "failed": "Não foi possível publicar a resposta"
     }
   }
 }
