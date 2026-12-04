@@ -899,7 +899,15 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
 ### 32. A read mention stops counting as "needs my action"
 
 - **What:** `isWaitingOnYou` is true for a mention or review request only while it's unread. It stays under Mentions; nothing else ended it, so read mentions counted as waiting until archived. `filterSmartSections` takes the open row's key so opening one under "Needs my action only" doesn't drop it from the list.
-- **Upstream conflict risk:** none expected, `packages/core/inbox/smart*.ts` are ours.
+- **Commit:** `fix(inbox): a read mention no longer counts as needing action (contango patch 32)`.
+- **Touches:** ours: `packages/core/inbox/smart{,.test}.ts`, `packages/core/inbox/smart-filter-store{,.test}.ts`,
+  `packages/views/inbox/components/use-filtered-inbox-rows.ts` (patch 14's port).
+- **Upstream status:** none as of v0.14.1 (the smart sections are ours).
+- **v0.14.1 port:** since patch 14's port the smart sections are built in `useFilteredInboxRows`, which every Inbox
+  surface uses (page, Work panel section, issue Inbox bar); its `openKey` (`issue_id ?? id`) is passed through, the
+  same key upstream pins against its unread and agent filters. Upstream's kept-row would also hold the row, but as a
+  "kept" row; this keeps it a normal row.
+- **Drop when:** the smart inbox goes.
 
 ### 33. Mark-as-read can't flood the server
 
