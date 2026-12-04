@@ -3347,6 +3347,12 @@ type CreateIssueRequest struct {
 
 	AllowDuplicate         bool `json:"allow_duplicate,omitempty"`
 	PRAutoCompleteDisabled bool `json:"pr_auto_complete_disabled,omitempty"`
+
+	// SourceCommentID records the comment this issue came from (contango,
+	// `multica issue create --from-comment`): the comment's issue and thread
+	// are snapshotted as the issue's source context. It does not set the
+	// parent; the comment may be on any issue in the workspace.
+	SourceCommentID *string `json:"source_comment_id,omitempty"`
 }
 
 // CreateIssueResponse echoes the atomic PR setting without expanding issue reads.
@@ -3778,6 +3784,30 @@ func (h *Handler) CreateIssue(w http.ResponseWriter, r *http.Request) {
 	if !h.validateBlockerVisibility(w, r, wsUUID, blockerIDs) {
 		return
 	}
+	// Contango: --from-comment. Captured last, after every cheap validation,
+	// because it may clone the thread's attachments.
+	var source *sourceCommentCapture
+	if req.SourceCommentID != nil && strings.TrimSpace(*req.SourceCommentID) != "" {
+		if originType.Valid && originType.String == "quick_create" {
+			// A quick-create task carries its own source context.
+			writeError(w, http.StatusBadRequest, "source_comment_id cannot be combined with a quick-create origin")
+			return
+		}
+		capturedBy, ok := parseUUIDOrBadRequest(w, creatorID, "user_id")
+		if !ok {
+			return
+		}
+		if source, ok = h.captureSourceFromComment(w, r, wsUUID, capturedBy, *req.SourceCommentID, "source_comment_id"); !ok {
+			return
+		}
+	}
+	var sourceContext *service.SourceContextCapture
+	var sourceOriginTask pgtype.UUID
+	if source != nil {
+		sourceContext = &source.capture
+		sourceOriginTask = h.agentTaskForRequest(r, creatorType, actualCreatorID)
+	}
+
 	res, err := h.IssueService.Create(r.Context(), service.IssueCreateParams{
 		BlockedBy:              blockerIDs,
 		WorkspaceID:            wsUUID,
@@ -3801,6 +3831,9 @@ func (h *Handler) CreateIssue(w http.ResponseWriter, r *http.Request) {
 		Properties:             properties,
 		AllowDuplicate:         req.AllowDuplicate,
 		PRAutoCompleteDisabled: req.PRAutoCompleteDisabled,
+
+		SourceContext:             sourceContext,
+		SourceContextOriginTaskID: sourceOriginTask,
 	}, service.IssueCreateOpts{
 		ActorID:          actualCreatorID,
 		AnalyticsAgentID: analyticsAgentID,
@@ -3824,6 +3857,13 @@ func (h *Handler) CreateIssue(w http.ResponseWriter, r *http.Request) {
 		},
 	})
 
+	if err != nil && source != nil {
+		source.cleanup()
+		if isSourceContextError(err) {
+			h.writeSourceLinkError(w, r, err, source.limits, source.capture.AnchorCommentID)
+			return
+		}
+	}
 	if writeIfFieldTooLong(w, err) {
 		return
 	}
@@ -3885,6 +3925,14 @@ func (h *Handler) CreateIssue(w http.ResponseWriter, r *http.Request) {
 	// understood label_ids and skip its legacy post-create attach fallback.
 	labelResponses := labelsToResponse(res.Labels)
 	resp.Labels = &labelResponses
+	if source != nil {
+		// The capture already checked the caller sees the comment's issue.
+		if hidden, err := h.hiddenProjects(r, workspaceID); err == nil {
+			if detail, err := h.issueSourceContextDetail(r.Context(), issue, hidden); err == nil {
+				resp.SourceContext = detail
+			}
+		}
+	}
 	if req.PRAutoCompleteDisabled {
 		h.recordPRAutoCompleteActivity(r.Context(), issue, creatorType, actualCreatorID, true)
 	}

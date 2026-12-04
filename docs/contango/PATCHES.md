@@ -435,6 +435,7 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   <uuid> [--force]` (`POST /api/issues/{id}/source-context`) capture upstream's source-context
   snapshot from any comment in the workspace without making the card a sub-issue. Agent callers stamp
   `origin_task_id`. See [ISSUE-ORIGIN.md](ISSUE-ORIGIN.md).
+- **Commit:** `feat(issues): record an issue's origin from a comment via the CLI (contango patch 16)`.
 - **Touches:** ours: `server/internal/handler/issue_source_link{,_test}.go`,
   `server/internal/service/source_context_link.go`, `server/cmd/multica/cmd_issue_source_test.go`,
   `docs/contango/ISSUE-ORIGIN.md`. Upstream files: `server/internal/handler/issue.go`
@@ -446,7 +447,14 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   the parent; now the badge takes the parent role only when `source_issue.id == parent_issue_id`, and
   the ordinary parent line stays otherwise.
 - **Migrations:** none.
-- **Upstream status:** none (upstream only captures from the UI comment-to-sub-issue flow).
+- **Upstream status:** none as of v0.14.1 (upstream only captures from the UI comment-to-sub-issue flow).
+- **v0.14.1 port:** `CreateIssueRequest` carries upstream's `blocked_by` / `pr_auto_complete_disabled`
+  next to `source_comment_id`, and the create response is upstream's `CreateIssueResponse`. The source
+  detail and status category now take upstream's hidden-project set. Both entry points load the
+  comment's issue and the target through upstream's private-project loaders, so a comment or issue in
+  a private project the caller is not in is 404 (`TestSourceFromPrivateProjectCommentIsNotFound`; the
+  route also passes `TestEveryRouteByProjectObjectIDHidesPrivateProjects`). `issue create` keeps
+  upstream's `--blocked-by` and `--stage` help next to `--from-comment`.
 - **Drop when:** upstream lets the API/CLI record a source without parenting.
 - **Long threads (`contango/issue-origin-2`):** a `set-source` on a long
   thread was refused "source context too large". The CLI paths already used upstream's
