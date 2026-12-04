@@ -119,7 +119,8 @@
     "app_action_result": "App action result",
     "doc_comment": "New comment on a doc",
     "doc_mentioned": "Mentioned in a doc",
-    "blockers_done": "Waiting tasks ended"
+    "blockers_done": "Waiting tasks ended",
+    "signal": "Signal"
   },
   "labels": {
     "set_status_to": "Set status to",
@@ -262,5 +263,56 @@
     "filtered_remaining_other": "{{count}} other notifications in your inbox",
     "clear_and_continue": "Clear filters and continue",
     "undo_item": "Undo {{label}}"
+  },
+  "smart": {
+    "sections": {
+      "merge": "Merge approvals",
+      "decision": "Decisions",
+      "access": "Access & funding",
+      "stalled": "Stalled",
+      "blocking": "Blocking others",
+      "alert": "Alerts",
+      "mentions": "Mentions & reviews",
+      "fyi": "FYI"
+    },
+    "priority": {
+      "urgent": "Urgent",
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low",
+      "none": "No priority"
+    },
+    "blocks_one": "blocks {{count}}",
+    "blocks_other": "blocks {{count}}",
+    "empty": "Nothing needs you right now",
+    "section_actions": "Section actions",
+    "mark_section_read": "Mark read",
+    "archive_section": "Archive all",
+    "filters": {
+      "tooltip": "Filter by group",
+      "needs_you": "Needs my action only",
+      "urgent_only": "Urgent only"
+    },
+    "switch_to_classic": "Switch to Classic",
+    "switch_to_smart": "Switch to Smart",
+    "dashboard": {
+      "do_first": "Do this first",
+      "nothing_waiting": "Nothing waiting on you",
+      "waiting_one": "{{count}} waiting on you",
+      "waiting_other": "{{count}} waiting on you",
+      "oldest": "oldest {{age}}",
+      "urgent_one": "{{count}} urgent",
+      "urgent_other": "{{count}} urgent",
+      "blocks_cards_one": "blocks {{count}} card",
+      "blocks_cards_other": "blocks {{count}} cards",
+      "waiting_for": "waiting {{age}}",
+      "stalled_one": "{{count}} stalled",
+      "stalled_other": "{{count}} stalled",
+      "blocking_one": "{{count}} blocking",
+      "blocking_other": "{{count}} blocking",
+      "open": "Open",
+      "dashboard": "Overview",
+      "health": "Squad health"
+    }
   }
 }

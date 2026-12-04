@@ -19,6 +19,23 @@ export function groupInboxRows(items: readonly InboxItem[]): InboxItem[][] {
   return out;
 }
 
+/**
+ * The row a group SHOWS (sender, title, preview, time): the newest of
+ * `candidates` (newest first) a person or agent caused. A contango
+ * smart-inbox signal is refreshed by the ops feeder on exactly the issues
+ * where someone tagged you, so as the newest row it would hide that sender
+ * behind the system one; a group of signals only still shows its newest
+ * signal. Identity and state (id, read, archived) stay the newest row's, so
+ * read and archive act on the group exactly as before, and the row is unread
+ * exactly when the unread badge counts it (newest row unread).
+ */
+export function inboxGroupRow(candidates: readonly InboxItem[]): InboxItem | undefined {
+  const newest = candidates[0];
+  if (!newest || newest.type !== "signal") return newest;
+  const shown = candidates.find((item) => item.type !== "signal");
+  return shown ? { ...shown, id: newest.id, read: newest.read, archived: newest.archived } : newest;
+}
+
 export interface InboxAnchorOptions {
   /** An app request row opens at its request rather than a timeline entry. Defaults to true. */
   keepRequestTarget?: boolean;
@@ -73,7 +90,10 @@ export function groupInboxItemsByIssue(
 ): InboxItem[] {
   const now = Date.now();
   return groupInboxRows(items)
-    .flatMap((group) => (group[0] ? [withCommentAnchor(group[0], group, options)] : []))
+    .flatMap((group) => {
+      const row = inboxGroupRow(group);
+      return row ? [withCommentAnchor(row, group, options)] : [];
+    })
     .sort((a, b) => inboxRowTime(b, now) - inboxRowTime(a, now));
 }
 

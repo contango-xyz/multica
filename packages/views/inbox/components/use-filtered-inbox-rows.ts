@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { agentTaskSnapshotOptions } from "@multica/core/agents";
 import { inboxListOptions } from "@multica/core/inbox/queries";
@@ -12,9 +12,15 @@ import {
   inboxPriorityFilterSupport,
   useInboxFilters,
 } from "@multica/core/inbox/filter-store";
+import { inboxRowKey } from "@multica/core/inbox/open-row";
+import { isInboxItemSnoozed } from "@multica/core/inbox/snooze";
+import { buildSmartSections, type SmartSection } from "@multica/core/inbox/smart";
+import { buildSmartRows, type SmartRows } from "@multica/core/inbox/smart-fold";
+import { filterSmartSections, useSmartInboxFilters } from "@multica/core/inbox/smart-filter-store";
 import type { AgentTask, InboxItem } from "@multica/core/types";
 import { deriveIssueSurfaceActivity } from "../../issues/surface/activity";
 import { useKeptOpenInboxRow } from "./use-kept-open-inbox-row";
+import { useSmartInboxOn } from "./use-smart-inbox";
 
 /** The Work panel's Inbox section, and the issue header that works through it. */
 export const INBOX_SECTION_LIST = "section";
@@ -40,6 +46,27 @@ export function inboxListLoad(query: {
   return query.isError || (query.errorUpdateCount > 0 && query.isFetching) ? "failed" : "loading";
 }
 const EMPTY_TASKS: AgentTask[] = [];
+
+/** The contango smart view of the live Inbox (docs/contango/SMART-INBOX.md). */
+export interface SmartInboxView {
+  /** One row per card, with the entries each row stands for. */
+  rows: SmartRows;
+  /** The listed rows in ranked sections, under every filter. */
+  sections: SmartSection[];
+  /** Every active card in sections, whatever the filters hide: the dashboard's. */
+  allSections: SmartSection[];
+}
+
+/** Re-rank once a minute so waiting entries climb while the list is open. */
+function useRankNow(on: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!on) return;
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, [on]);
+  return now;
+}
 
 /**
  * The live Inbox as the Work panel lists it: one row per issue, newest first,
@@ -84,10 +111,29 @@ export function useFilteredInboxRows(wsId: string, openKey: string | null, enabl
       }),
     [notifications, filters, agentIssueIds, openKey],
   );
+  // contango smart inbox: the same cards under the same filters, one row per
+  // card in ranked sections, the order every Inbox surface then walks.
+  const smartOn = useSmartInboxOn();
+  const smartFilters = useSmartInboxFilters(wsId);
+  const now = useRankNow(smartOn && enabled);
+  const smart = useMemo((): SmartInboxView | null => {
+    if (!smartOn) return null;
+    const rows = buildSmartRows(notifications.filter((item) => !isInboxItemSnoozed(item, now)));
+    const passing = new Set(filtered.map(inboxRowKey));
+    const sections = filterSmartSections(
+      buildSmartSections(rows.items.filter((row) => passing.has(inboxRowKey(row))), now),
+      smartFilters,
+    );
+    return { rows, sections, allSections: buildSmartSections(rows.items, now) };
+  }, [smartOn, notifications, filtered, smartFilters, now]);
+  const listed = useMemo(
+    () => (smart ? smart.sections.flatMap((section) => section.entries.map((entry) => entry.item)) : filtered),
+    [smart, filtered],
+  );
   const { rows, kept } = useKeptOpenInboxRow(
     wsId,
     INBOX_SECTION_LIST,
-    filtered,
+    listed,
     notifications,
     openKey,
     filters,
@@ -97,6 +143,7 @@ export function useFilteredInboxRows(wsId: string, openKey: string | null, enabl
   return {
     rows,
     kept,
+    smart,
     /**
      * Whether the list has loaded. Only a list that loaded may read as empty:
      * one still loading or that failed shows no rows without meaning there

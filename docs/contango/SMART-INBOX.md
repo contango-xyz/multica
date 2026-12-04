@@ -170,6 +170,25 @@ Smart is the default view on web and desktop (no URL opt-in; the header toggle s
 remembered; `?smart-inbox=0` picks Classic). iOS renders signals too (fork patch 21, see "iOS" below), so
 every client can show them. Classic rows show a signal's summary as their second line.
 
+## On upstream's inbox (v0.14.1 rebase, owner 2026-12-04)
+Upstream v0.14 rewrote the inbox: the list lives in the Work panel's Inbox section with Inbox /
+Snoozed / Archived tabs, rows snooze, auto-archive on done and on your own actions, the inbox keeps
+the newest 2,000 rows, archiving moves on to the next row, and every row is written through
+`inbox.Deliver` with a type registry. We adopted all of it; Smart is now a view of the Inbox tab.
+- **Server:** `signal` is in upstream's type registry with no mute group (always delivered to the
+  flagged recipient; pushes still follow `signal_<group>`). A new signal goes through
+  `inbox.Deliver`: a recipient outside the issue's private project gets nothing (204), and a signal on
+  an issue the recipient snoozed joins the snooze (`inbox:snoozed`, no push). Resolve clears a snooze.
+- **One row per card:** rows are keyed by issue like every Inbox row. A card with an action signal is
+  its newest action signal with everything else folded in; a second ask on the same card shows as a
+  second brief above the thread. Cards without one show Classic's row (a fyi signal folds into it).
+- **Where things are:** desktop: the Work panel lists the sections (heading on each section's first
+  row with Mark read / Archive all; group filter and Smart/Classic toggle in the section header, shown
+  on hover); the Inbox page shows the open card with its briefs above the thread, and with nothing
+  open the dashboard. Phones: the Inbox page lists the sections under the compact dashboard; a row
+  opens upstream's detail (no separate Smart page). Selection, J/K, auto-advance, undo, snooze and the
+  Snoozed/Archived tabs are upstream's. Snoozed rows are never in Smart.
+
 ## One-tap answers (fork patch 18, owner 2026-11-06)
 Answering an ask used to mean opening the card and typing. A signal can now carry the answers
 themselves: "Approve: agree" posts `agree` on the card, as a reply to the ask, from the reader.

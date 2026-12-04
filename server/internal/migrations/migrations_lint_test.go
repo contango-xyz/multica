@@ -23,6 +23,8 @@ var contangoMigrationStems = map[string]bool{
 	"593_issue_dependency_edge_unique": true,
 	// Patch 11 (desktop push): upstream also uses 594.
 	"594_push_device_platform_macos": true,
+	// Patch 14 (smart inbox signals): upstream also uses 607.
+	"607_inbox_signal_key_index": true,
 }
 
 func TestMigrationNumericPrefixesAreUnique(t *testing.T) {

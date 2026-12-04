@@ -117,7 +117,8 @@
     "app_action_result": "アプリ操作の結果",
     "doc_comment": "ドキュメントへの新しいコメント",
     "doc_mentioned": "ドキュメントでメンションされました",
-    "blockers_done": "待機中のタスクが終了しました"
+    "blockers_done": "待機中のタスクが終了しました",
+    "signal": "シグナル"
   },
   "labels": {
     "set_status_to": "ステータスを変更:",
@@ -253,5 +254,50 @@
     "filtered_remaining_other": "インボックスに他の通知が {{count}} 件あります",
     "clear_and_continue": "フィルターを解除して続ける",
     "undo_item": "{{label}} を元に戻す"
+  },
+  "smart": {
+    "sections": {
+      "merge": "マージ承認",
+      "decision": "意思決定",
+      "access": "アクセスと資金",
+      "stalled": "停滞中",
+      "blocking": "他をブロック中",
+      "alert": "アラート",
+      "mentions": "メンションとレビュー",
+      "fyi": "お知らせ"
+    },
+    "priority": {
+      "urgent": "緊急",
+      "high": "高",
+      "medium": "中",
+      "low": "低",
+      "none": "優先度なし"
+    },
+    "blocks_other": "{{count}} 件をブロック",
+    "empty": "今対応が必要なものはありません",
+    "section_actions": "セクションの操作",
+    "mark_section_read": "既読にする",
+    "archive_section": "すべてアーカイブ",
+    "filters": {
+      "tooltip": "グループで絞り込み",
+      "needs_you": "自分の対応が必要なもののみ",
+      "urgent_only": "緊急のみ"
+    },
+    "switch_to_classic": "クラシックに切り替え",
+    "switch_to_smart": "スマートに切り替え",
+    "dashboard": {
+      "do_first": "最初にこれを",
+      "nothing_waiting": "対応待ちはありません",
+      "waiting_other": "対応待ち {{count}} 件",
+      "oldest": "最長 {{age}}",
+      "urgent_other": "緊急 {{count}} 件",
+      "blocks_cards_other": "{{count}} 件をブロック",
+      "waiting_for": "{{age}} 待機中",
+      "stalled_other": "停滞 {{count}} 件",
+      "blocking_other": "ブロック中 {{count}} 件",
+      "open": "開く",
+      "dashboard": "概要",
+      "health": "チームの状態"
+    }
   }
 }

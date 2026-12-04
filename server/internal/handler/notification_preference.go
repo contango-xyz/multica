@@ -50,6 +50,15 @@ var validNotifGroups = map[string]bool{
 	"auto_archive_on_labels":        true,
 	"after_auto_archive":            true,
 	"others_issues":                 true,
+	// Push toggles for smart-inbox signal groups (contango); see
+	// signalPushEnabled for the defaults.
+	"signal_merge":    true,
+	"signal_decision": true,
+	"signal_access":   true,
+	"signal_stalled":  true,
+	"signal_blocking": true,
+	"signal_alert":    true,
+	"signal_fyi":      true,
 }
 
 // validNotifValues is the set of allowed preference values for a group not

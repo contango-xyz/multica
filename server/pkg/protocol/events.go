@@ -60,6 +60,9 @@ const (
 	EventInboxSnoozed = "inbox:snoozed"
 	// A snooze ended before its time. Payload: `recipient_id`, `issue_id`.
 	EventInboxUnsnoozed = "inbox:unsnoozed"
+	// EventInboxUpdated: an existing item changed in place without a new
+	// notification (contango smart-inbox signals). Clients refetch the inbox.
+	EventInboxUpdated = "inbox:updated"
 
 	// Workspace events
 	EventWorkspaceUpdated = "workspace:updated"

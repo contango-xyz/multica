@@ -5,6 +5,7 @@ import { buildIssueStatusCatalog } from "@multica/core/issue-statuses";
 import type { InboxItem, IssueStatusEntry } from "@multica/core/types";
 import { NavigationProvider } from "../../navigation";
 import type { NavigationAdapter } from "../../navigation";
+import { deduplicateInboxItems } from "@multica/core/inbox/queries";
 import { InboxListItem } from "./inbox-list-item";
 
 // The catalog is server state; these suites render leaves without a
@@ -431,5 +432,107 @@ describe("InboxListItem status glyph", () => {
     const icon = getByTestId("status-icon");
     expect(icon.getAttribute("data-status")).toBe("human_review");
     expect(icon.getAttribute("data-color")).toBe("");
+  });
+});
+
+describe("InboxListItem smart-inbox signal sender", () => {
+  it("shows the agent who tagged you when the issue also has a newer signal", () => {
+    const [row] = deduplicateInboxItems([
+      item({ id: "mention", type: "mentioned", actor_type: "agent", actor_id: "brooks", created_at: "2026-06-15T08:00:00Z" }),
+      item({
+        id: "signal",
+        type: "signal",
+        actor_type: "system",
+        actor_id: null,
+        created_at: "2026-06-15T09:00:00Z",
+        details: { key: "k", group: "merge", summary: "why" } as unknown as InboxItem["details"],
+      }),
+    ]);
+    renderRow({ item: row!, view: "inbox" });
+    const avatar = screen.getByTestId("actor-avatar");
+    expect(avatar).toHaveAttribute("data-actor-type", "agent");
+    expect(avatar).toHaveAttribute("data-actor-id", "brooks");
+  });
+
+  const signalDetails = {
+    key: "k",
+    group: "merge",
+    summary: "why",
+    actions: [],
+    rank: { priority: "none", blocks: 0, since: null },
+  } as unknown as InboxItem["details"];
+
+  // Regression: signals stored without an actor fell back to the recipient's
+  // own avatar, so every signal looked like it came from the reader.
+  it("shows the system sender for a signal without an actor", () => {
+    renderRow({
+      item: item({ type: "signal", actor_type: null, actor_id: null, details: signalDetails }),
+      view: "inbox",
+    });
+    const avatar = screen.getByTestId("actor-avatar");
+    expect(avatar).toHaveAttribute("data-actor-type", "system");
+    expect(avatar).not.toHaveAttribute("data-actor-id", "member-1");
+  });
+
+  it("shows the agent who tagged you on a folded Smart row", () => {
+    renderRow({
+      item: item({ type: "signal", actor_type: "agent", actor_id: "brooks", details: signalDetails }),
+      view: "inbox",
+    });
+    const avatar = screen.getByTestId("actor-avatar");
+    expect(avatar).toHaveAttribute("data-actor-type", "agent");
+    expect(avatar).toHaveAttribute("data-actor-id", "brooks");
+  });
+
+  it("shows the system sender even if a signal row carries a member actor", () => {
+    renderRow({
+      item: item({ type: "signal", actor_type: "member", actor_id: "member-1", details: signalDetails }),
+      view: "inbox",
+    });
+    expect(screen.getByTestId("actor-avatar")).toHaveAttribute("data-actor-type", "system");
+  });
+});
+
+describe("InboxListItem smart priority badge and age tint", () => {
+  const renderWith = (props: Partial<Parameters<typeof InboxListItem>[0]>) =>
+    render(
+      <WorkspaceSlugProvider slug="acme">
+        <NavigationProvider value={makeAdapter()}>
+          <InboxListItem item={item()} view="inbox" isSelected={false} onClick={vi.fn()} onAction={vi.fn()} {...props} />
+        </NavigationProvider>
+      </WorkspaceSlugProvider>,
+    );
+
+  it("colours urgent red and high orange, and shows no badge otherwise", () => {
+    const { container, unmount } = renderWith({ priority: "urgent" });
+    expect(container.querySelector(".bg-destructive\\/15")).not.toBeNull();
+    unmount();
+    const high = renderWith({ priority: "high" });
+    expect(high.container.querySelector(".bg-priority-high\\/15")).not.toBeNull();
+    high.unmount();
+    const none = renderWith({});
+    expect(none.container.querySelector(".bg-destructive\\/15, .bg-priority-high\\/15")).toBeNull();
+  });
+
+  it("lets a smart row's title wrap to two lines and keeps the badge on the right", () => {
+    const { container, unmount } = renderWith({ inSmartSection: true, priority: "urgent", item: item({ title: "A long title" }) });
+    const titleEl = Array.from(container.querySelectorAll("span")).find((el) => el.textContent === "A long title")!;
+    expect(titleEl.className).toContain("line-clamp-2");
+    expect(titleEl.className).not.toContain("truncate");
+    const badge = container.querySelector(".bg-destructive\\/15")!;
+    // The badge sits in the right-hand cluster, not beside the title.
+    expect(titleEl.parentElement!.contains(badge)).toBe(false);
+    unmount();
+    const classic = renderWith({ item: item({ title: "A long title" }) });
+    const classicTitle = Array.from(classic.container.querySelectorAll("span")).find((el) => el.textContent === "A long title")!;
+    expect(classicTitle.className).toContain("truncate");
+  });
+
+  it("tints the age amber or red", () => {
+    const amber = renderWith({ ageTint: "amber" });
+    expect(amber.container.querySelector('[data-age-tint="amber"]')!.className).toContain("text-warning");
+    amber.unmount();
+    const red = renderWith({ ageTint: "red" });
+    expect(red.container.querySelector('[data-age-tint="red"]')!.className).toContain("text-destructive");
   });
 });

@@ -74,6 +74,12 @@ import {
   useRestoreInbox,
 } from "../../inbox/components/use-leave-inbox-row";
 import { useKeptInboxRowText } from "../../inbox/components/inbox-kept-actions";
+import { useArchiveInbox } from "@multica/core/inbox/mutations";
+import { useSmartInboxFilterStore } from "@multica/core/inbox/smart-filter-store";
+import type { SmartSection } from "@multica/core/inbox/smart";
+import { SmartFilterMenu, SmartInboxToggle } from "../../inbox/components/smart-inbox";
+import { SmartSectionHeading, SmartSectionMenu } from "../../inbox/components/smart-inbox-list";
+import { useSmartInboxAvailable } from "../../inbox/components/use-smart-inbox";
 import { StatusIcon } from "../../issues/components";
 import { useStatusLabel } from "../../issues/utils/status-label";
 import {
@@ -174,6 +180,20 @@ export function InboxSection({
   const { searchParams, replace } = useNavigation();
   const isCompact = useIsCompact();
   const { list, rows: all, displayed, expanded, limit, setExpanded } = rows;
+  // contango smart inbox: the Inbox tab's rows come in Smart's ranked
+  // sections (useFilteredInboxRows); each section's first row carries its
+  // heading.
+  const smartAvailable = useSmartInboxAvailable();
+  const smartSections = list.smart?.sections ?? null;
+  const sectionByFirstRow = useMemo(() => {
+    const byRow = new Map<string, SmartSection>();
+    for (const section of smartSections ?? []) {
+      const first = section.entries[0];
+      if (first) byRow.set(first.item.id, section);
+    }
+    return byRow;
+  }, [smartSections]);
+  const archiveMutateAsync = useArchiveInbox().mutateAsync;
   const keptText = useKeptInboxRowText(wsId);
   const keptAgents = useIssueAgentState(
     wsId,
@@ -386,9 +406,43 @@ export function InboxSection({
     () => deduplicateInboxItems(list.notifications).length,
     [list.notifications],
   );
+  const sectionAction = (section: SmartSection, action: "read" | "archive") => {
+    const entries = section.entries.map((entry) => entry.item);
+    if (action === "read") {
+      void Promise.allSettled(entries.filter((item) => item.read !== true).map((item) => markRead.mutateAsync(item.id))).then(
+        (results) => {
+          if (results.some((r) => r.status === "rejected")) toast.error(tInbox(($) => $.errors.mark_read_failed));
+        },
+      );
+      return;
+    }
+    const keys = new Set(entries.map(inboxRowKey));
+    if (openRowKey && keys.has(openRowKey)) {
+      leave(openRowKey, nextInboxRow(all, openRowKey, (item) => keys.has(inboxRowKey(item))));
+    }
+    void Promise.allSettled(entries.map((item) => archiveMutateAsync(item.id))).then((results) => {
+      if (results.some((r) => r.status === "rejected")) toast.error(tInbox(($) => $.errors.archive_failed));
+      else toast.success(tInbox(($) => $.toasts.archived));
+    });
+  };
+  const headingFor = (item: InboxItem): ReactNode => {
+    const section = tab === "inbox" ? sectionByFirstRow.get(item.id) : undefined;
+    if (!section) return null;
+    return (
+      <div className="flex items-center gap-1 pt-2 pr-1 pb-0.5 pl-2">
+        <SmartSectionHeading section={section} />
+        <SmartSectionMenu
+          onMarkRead={() => sectionAction(section, "read")}
+          onArchiveAll={() => sectionAction(section, "archive")}
+          className={cn(TREE_ROW_BUTTON_CLASS, "text-muted-foreground")}
+        />
+      </div>
+    );
+  };
   const renderRow = (item: InboxItem, measure?: RowMeasure) => (
     <InboxRow
       key={item.id}
+      heading={headingFor(item)}
       item={item}
       // Two props rather than the object: a fresh object every render would
       // defeat the row's memo (the measuring ref keeps one identity).
@@ -447,6 +501,12 @@ export function InboxSection({
               opener={{ open: filterOpen, onClose: () => setFilterOpen(false), anchor: actionsRef }}
             />
           )}
+          {tab === "inbox" && smartSections && (
+            <SmartFilterMenu wsId={wsId} className={cn(TREE_ROW_BUTTON_CLASS, SECTION_SETTINGS_REVEAL_CLASS)} />
+          )}
+          {tab === "inbox" && smartAvailable && (
+            <SmartInboxToggle className={cn(TREE_ROW_BUTTON_CLASS, SECTION_SETTINGS_REVEAL_CLASS)} />
+          )}
           <InboxSectionSettings className={SECTION_SETTINGS_REVEAL_CLASS} />
           {tab !== "snoozed" && (
             <InboxSectionActions
@@ -504,13 +564,16 @@ export function InboxSection({
               {tInbox(($) => $.list.retry)}
             </button>
           </div>
-        ) : list.filtered ? (
+        ) : list.filtered || (!!list.smart && list.smart.allSections.length > 0) ? (
           <div className={cn(PANEL_ROW_CLASS, "pl-[2.375rem] text-caption text-faint-foreground")}>
             <span className="min-w-0 flex-1 truncate">{tInbox(($) => $.filters.empty)}</span>
             <button
               type="button"
               className="shrink-0 rounded-md px-1 font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
-              onClick={() => clearFilters(wsId)}
+              onClick={() => {
+                clearFilters(wsId);
+                useSmartInboxFilterStore.getState().clearSmartFilters(wsId);
+              }}
             >
               {tInbox(($) => $.filters.clear)}
             </button>
@@ -902,6 +965,7 @@ interface InboxRowHandlers {
 }
 
 const InboxRow = memo(function InboxRow({
+  heading,
   item,
   measureIndex,
   measureRef,
@@ -914,6 +978,8 @@ const InboxRow = memo(function InboxRow({
   unsubscribable,
   handlers,
 }: {
+  /** A Smart section's heading, on the section's first row (contango smart inbox). */
+  heading?: ReactNode;
   item: InboxItem;
   /** Set when the row is one of a virtualized list's window (`RowMeasure`). */
   measureIndex?: number;
@@ -1233,7 +1299,15 @@ const InboxRow = memo(function InboxRow({
         onPointerEnter={onPrefetch}
         onFocus={onPrefetch}
       >
-        {rowChildren}
+        {heading ? (
+          <>
+            {heading}
+            {/* The row's buttons sit against the row, not the heading. */}
+            <div className="relative">{rowChildren}</div>
+          </>
+        ) : (
+          rowChildren
+        )}
       </li>
     );
   }
@@ -1256,7 +1330,14 @@ const InboxRow = memo(function InboxRow({
       onPointerEnter={onPrefetch}
       onFocus={onPrefetch}
     >
-      {rowChildren}
+      {heading ? (
+        <>
+          {heading}
+          <div className="relative">{rowChildren}</div>
+        </>
+      ) : (
+        rowChildren
+      )}
     </motion.li>
   );
 });

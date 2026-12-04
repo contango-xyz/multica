@@ -332,39 +332,68 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
 ### 14. Smart inbox: signals API and the flagged smart view
 
 - **What:** generic "signal" inbox entries raised by an external feeder (an ops job
-  outside this repo), and a Smart/Classic inbox view on web. Spec and contract:
+  outside this repo), and a Smart view of the Inbox tab on web and desktop. Spec and contract:
   [SMART-INBOX.md](SMART-INBOX.md). Inbox type `signal`, `details` = `{key, group, summary,
   actions, rank}`. `POST /api/inbox/signals` (upsert by workspace + recipient + key, push on
-  create and on re-raise) and `POST /api/inbox/signals/resolve` (archive, no push); workspace
+  create and on re-raise) and `POST /api/inbox/signals/resolve` (archive, no push; optional
+  `archive_related` also archives the recipient's other entries on the signal's issue); workspace
   owner/admin, human credentials only (PAT/JWT; agent task tokens refused). Flag:
   `MULTICA_SMART_INBOX_EMAILS` (backend env, comma-separated); recipients not on it get 204 and
-  nothing is stored. `/api/me` gains `smart_inbox` for the current user; the web shows the
-  smart view only with that and a `?smart-inbox=1` opt-in (remembered in localStorage,
-  `?smart-inbox=0` clears it). New realtime event `inbox:updated` for silent changes.
-  Per-group push preferences `signal_<group>` (default on, `fyi` off).
+  nothing is stored. `/api/me` gains `smart_inbox` for the current user; for a flagged user Smart is
+  the default view (the toggle's choice is remembered on the device, `?smart-inbox=0|1` picks it).
+  New realtime event `inbox:updated` for silent changes. Per-group push preferences `signal_<group>`
+  (default on, `fyi` off).
+- **Commit:** `feat(inbox): smart inbox signals API and Smart view of the Inbox tab (contango patch 14)`.
 - **Touches:** ours: `server/internal/handler/inbox_signal{,_test}.go`,
   `server/pkg/db/queries/inbox_signal.sql` (+ generated), `packages/core/inbox/smart{,.test}.ts`,
-  `packages/core/inbox/smart-filter-store{,.test}.ts`,
-  `packages/views/inbox/components/{smart-inbox,smart-inbox-list,smart-dashboard,inbox-entry}{,.test}.tsx`,
-  `e2e/smart-inbox{,-desktop}.spec.ts`. Upstream files: `server/cmd/server/{router,listeners}.go`,
-  `server/cmd/migrate/main.go` (concurrent-index cleanup entry), `server/internal/handler/{handler,auth,notification_preference}.go`,
+  `packages/core/inbox/smart-fold{,.test}.ts`, `packages/core/inbox/smart-filter-store{,.test}.ts`,
+  `packages/core/inbox/smart-view-store.ts`,
+  `packages/views/inbox/components/{smart-inbox,smart-inbox-list,smart-dashboard{,.test},use-smart-inbox}.tsx|ts`.
+  Upstream files: `server/internal/inbox/registry.go` (`signal` registered, group "" = always
+  delivered), `server/cmd/server/{router,listeners}.go`, `server/cmd/migrate/main.go` (concurrent-index
+  cleanup entry), `server/internal/handler/{handler,auth,notification_preference}.go`,
   `server/internal/push/{dispatcher,text}.go` (+ tests), `server/pkg/protocol/events.go`,
-  `packages/core/{types/inbox,types/workspace,types/events,api/schemas}.ts`, `packages/core/package.json`
-  (exports), `packages/views/inbox/components/{index.ts,inbox-page.tsx,inbox-detail-label.tsx,inbox-list-item.tsx}`
-  (the last: signals render with the system sender),
-  `packages/core/inbox/queries.ts` (a group shows its newest non-signal row),
-  `packages/core/inbox/filter-store.ts` (`inboxRowKey`: signals key on their own id),
-  `packages/core/inbox/smart-fold{,.test}.ts` (ours: one Smart row per card; since v0.8.1 the
-  smart list uses upstream's shared list-column width, no wider pane of its own),
-  `packages/views/inbox/components/{inbox-page,inbox-list,inbox-display}` (smart two-pane mode, row key),
-  `server/pkg/db/queries/{inbox,inbox_archive}.sql` (archived group representative skips signals),
-  `packages/views/locales/*/inbox.json`, `apps/mobile/components/inbox/detail-label.tsx` +
-  `apps/mobile/locales/*/inbox.json` (compile-only: the new type's label), `e2e/fixtures.ts`.
+  `server/pkg/db/queries/{inbox,inbox_archive}.sql` (archived group representative skips signals;
+  + `inbox_archive_test.go`), `packages/core/{types/inbox,types/workspace,types/events,api/schemas}.ts`,
+  `packages/core/package.json` (exports), `packages/core/inbox/{group,filters}.ts` (`inboxGroupRow`: a
+  group shows its newest non-signal row, + `queries.test.ts`),
+  `packages/views/inbox/components/{inbox-actor,inbox-detail-label,inbox-list-item,inbox-page,use-filtered-inbox-rows}.tsx|ts`
+  (+ tests), `packages/views/layout/panels/inbox-section{,.test}.tsx` (section headings and header
+  controls in the Work panel), `packages/views/locales/*/inbox.json`,
+  `apps/mobile/components/inbox/detail-label.tsx` + `apps/mobile/locales/*/inbox.json` (the type's label).
 - **Migrations:** `607_inbox_signal_key_index` (unique partial expression index on
   `inbox_item (workspace_id, recipient_id, details->>'key') WHERE type = 'signal' AND
-  details->>'resolved_at' IS NULL`). Upstream v0.8.1 also has `607_inbox_item_section`;
-  ours is in `contangoMigrationStems`.
-- **Upstream status:** none.
+  details->>'resolved_at' IS NULL`). Upstream also has `607_inbox_item_section`; ours is in
+  `contangoMigrationStems`.
+- **Upstream status:** none as of v0.14.1 (no external-notification API). Upstream rewrote the inbox
+  (Work panel list, Inbox/Snoozed/Archived tabs, snooze, auto-archive, a 2,000-row cap, auto-advance,
+  `inbox.Deliver` + type registry); Smart is now a view inside upstream's Inbox tab, not a parallel
+  inbox.
+- **v0.14.1 port (owner 2026-12-04):**
+  - A new signal is written through `inbox.Deliver` (type check, private-project eligibility, snooze
+    join); the handler announces it itself (`inbox:new` to push, `inbox:updated` silent, or
+    `inbox:snoozed` when it joined a snooze on its issue, which never pushes). A recipient outside the
+    issue's private project gets nothing (204). Resolve and `archive_related` clear a snooze like every
+    upstream archive path. A concurrent insert of the same key fails on the 607 index and retries as
+    an update.
+  - Upstream behaviours now apply to signals: done issues archive them, the recipient's own actions
+    on the issue archive them per their auto-archive settings, the trimmer keeps the newest 2,000 rows,
+    snooze hides them. The feeder's next upsert of an archived, unresolved signal stays quiet (as
+    before); only a re-raise brings it back.
+  - Rows are keyed like every Inbox row (`issue_id ?? id`): Smart is ONE row per card. A card with
+    an action signal shows its newest action signal with every other entry folded in (other signals
+    on the card are listed as briefs in the detail); a card without one shows Classic's row. So
+    selection, the kept open row, the issue's inbox bar, J/K and auto-advance are upstream's. The old
+    signal-own-id row key is gone.
+  - Desktop: the Work panel's Inbox section lists Smart's sections (each section's first row carries
+    the heading: label, count, top reason, Mark read / Archive all), with the group filter and the
+    Smart/Classic toggle in its header. The Inbox page shows the open card with its signal briefs
+    above the thread; with nothing open it shows the dashboard (Do this first, counters, squad
+    health) above upstream's empty state. Phones: the page lists the sections with the compact
+    dashboard on top; the separate single-column Smart page and its own detail are gone (upstream's
+    list → detail flow). Snoozed and Archived are upstream's tabs, unchanged.
+  - Not ported: the e2e specs `e2e/smart-inbox{,-desktop}.spec.ts` (written for the old two-pane
+    layout), the wider remembered Smart list pane (the list is the Work panel's).
 - **Drop when:** upstream ships an external-notification API with per-entry actions; until then
   permanent (the index may have run in production).
 

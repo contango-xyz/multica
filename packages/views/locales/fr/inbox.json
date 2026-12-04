@@ -119,7 +119,8 @@
     "app_action_result": "Résultat d'action d'app",
     "doc_comment": "Nouveau commentaire sur un document",
     "doc_mentioned": "Mentionné dans un document",
-    "blockers_done": "Les tâches attendues sont terminées"
+    "blockers_done": "Les tâches attendues sont terminées",
+    "signal": "Signal"
   },
   "labels": {
     "set_status_to": "Statut défini sur",
@@ -262,5 +263,56 @@
     "filtered_remaining_other": "{{count}} autres notifications dans votre boîte de réception",
     "clear_and_continue": "Effacer les filtres et continuer",
     "undo_item": "Annuler {{label}}"
+  },
+  "smart": {
+    "sections": {
+      "merge": "Approbations de fusion",
+      "decision": "Décisions",
+      "access": "Accès et financement",
+      "stalled": "Bloqué",
+      "blocking": "Bloque d'autres tâches",
+      "alert": "Alertes",
+      "mentions": "Mentions et revues",
+      "fyi": "Pour info"
+    },
+    "priority": {
+      "urgent": "Urgente",
+      "high": "Haute",
+      "medium": "Moyenne",
+      "low": "Basse",
+      "none": "Sans priorité"
+    },
+    "blocks_one": "bloque {{count}}",
+    "blocks_other": "bloque {{count}}",
+    "empty": "Rien ne vous attend pour le moment",
+    "section_actions": "Actions de la section",
+    "mark_section_read": "Marquer comme lu",
+    "archive_section": "Tout archiver",
+    "filters": {
+      "tooltip": "Filtrer par groupe",
+      "needs_you": "Seulement ce qui requiert mon action",
+      "urgent_only": "Urgent uniquement"
+    },
+    "switch_to_classic": "Passer en vue classique",
+    "switch_to_smart": "Passer en vue intelligente",
+    "dashboard": {
+      "do_first": "À faire d'abord",
+      "nothing_waiting": "Rien ne vous attend",
+      "waiting_one": "{{count}} vous attend",
+      "waiting_other": "{{count}} vous attendent",
+      "oldest": "le plus ancien {{age}}",
+      "urgent_one": "{{count}} urgent",
+      "urgent_other": "{{count}} urgents",
+      "blocks_cards_one": "bloque {{count}} carte",
+      "blocks_cards_other": "bloque {{count}} cartes",
+      "waiting_for": "en attente depuis {{age}}",
+      "stalled_one": "{{count}} bloqué",
+      "stalled_other": "{{count}} bloqués",
+      "blocking_one": "{{count}} bloquant",
+      "blocking_other": "{{count}} bloquants",
+      "open": "Ouvrir",
+      "dashboard": "Vue d'ensemble",
+      "health": "Santé de l'équipe"
+    }
   }
 }

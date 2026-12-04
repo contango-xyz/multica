@@ -119,7 +119,8 @@
     "app_action_result": "Resultado da ação do app",
     "doc_comment": "Novo comentário em um documento",
     "doc_mentioned": "Mencionado em um documento",
-    "blockers_done": "Tarefas aguardadas concluídas"
+    "blockers_done": "Tarefas aguardadas concluídas",
+    "signal": "Sinal"
   },
   "labels": {
     "set_status_to": "Definiu o status para",
@@ -262,5 +263,56 @@
     "filtered_remaining_other": "Mais {{count}} notificações na sua caixa de entrada",
     "clear_and_continue": "Limpar filtros e continuar",
     "undo_item": "Desfazer {{label}}"
+  },
+  "smart": {
+    "sections": {
+      "merge": "Aprovações de merge",
+      "decision": "Decisões",
+      "access": "Acesso e financiamento",
+      "stalled": "Parado",
+      "blocking": "Bloqueando outros",
+      "alert": "Alertas",
+      "mentions": "Menções e revisões",
+      "fyi": "Para informação"
+    },
+    "priority": {
+      "urgent": "Urgente",
+      "high": "Alta",
+      "medium": "Média",
+      "low": "Baixa",
+      "none": "Sem prioridade"
+    },
+    "blocks_one": "bloqueia {{count}}",
+    "blocks_other": "bloqueia {{count}}",
+    "empty": "Nada precisa de você agora",
+    "section_actions": "Ações da seção",
+    "mark_section_read": "Marcar como lido",
+    "archive_section": "Arquivar tudo",
+    "filters": {
+      "tooltip": "Filtrar por grupo",
+      "needs_you": "Só o que precisa da minha ação",
+      "urgent_only": "Só urgentes"
+    },
+    "switch_to_classic": "Mudar para a visão clássica",
+    "switch_to_smart": "Mudar para a visão inteligente",
+    "dashboard": {
+      "do_first": "Faça isto primeiro",
+      "nothing_waiting": "Nada esperando por você",
+      "waiting_one": "{{count}} esperando por você",
+      "waiting_other": "{{count}} esperando por você",
+      "oldest": "mais antigo {{age}}",
+      "urgent_one": "{{count}} urgente",
+      "urgent_other": "{{count}} urgentes",
+      "blocks_cards_one": "bloqueia {{count}} cartão",
+      "blocks_cards_other": "bloqueia {{count}} cartões",
+      "waiting_for": "esperando há {{age}}",
+      "stalled_one": "{{count}} parado",
+      "stalled_other": "{{count}} parados",
+      "blocking_one": "{{count}} bloqueando",
+      "blocking_other": "{{count}} bloqueando",
+      "open": "Abrir",
+      "dashboard": "Visão geral",
+      "health": "Saúde da equipe"
+    }
   }
 }

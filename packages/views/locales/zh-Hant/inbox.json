@@ -117,7 +117,8 @@
     "app_action_result": "應用操作結果",
     "doc_comment": "文件有新評論",
     "doc_mentioned": "在文件中提到了你",
-    "blockers_done": "等待的任務已結束"
+    "blockers_done": "等待的任務已結束",
+    "signal": "訊號"
   },
   "labels": {
     "set_status_to": "狀態設為",
@@ -253,5 +254,50 @@
     "filtered_remaining_other": "收件箱裡還有 {{count}} 則其他通知待處理",
     "clear_and_continue": "清除篩選，繼續處理",
     "undo_item": "復原 {{label}}"
+  },
+  "smart": {
+    "sections": {
+      "merge": "合併審批",
+      "decision": "決策",
+      "access": "權限與資金",
+      "stalled": "停滯",
+      "blocking": "阻塞他人",
+      "alert": "警示",
+      "mentions": "提及與審查",
+      "fyi": "知悉"
+    },
+    "priority": {
+      "urgent": "緊急",
+      "high": "高",
+      "medium": "中",
+      "low": "低",
+      "none": "無優先級"
+    },
+    "blocks_other": "阻塞 {{count}} 項",
+    "empty": "目前沒有需要你處理的事項",
+    "section_actions": "分組操作",
+    "mark_section_read": "標為已讀",
+    "archive_section": "全部封存",
+    "filters": {
+      "tooltip": "按分組篩選",
+      "needs_you": "僅顯示需要我處理的",
+      "urgent_only": "僅緊急"
+    },
+    "switch_to_classic": "切換到經典檢視",
+    "switch_to_smart": "切換到智慧檢視",
+    "dashboard": {
+      "do_first": "先處理這些",
+      "nothing_waiting": "沒有等待你處理的事項",
+      "waiting_other": "{{count}} 項等待你處理",
+      "oldest": "最久 {{age}}",
+      "urgent_other": "{{count}} 項緊急",
+      "blocks_cards_other": "阻塞 {{count}} 張卡片",
+      "waiting_for": "已等待 {{age}}",
+      "stalled_other": "{{count}} 項停滯",
+      "blocking_other": "{{count}} 項阻塞他人",
+      "open": "開啟",
+      "dashboard": "概覽",
+      "health": "團隊狀態"
+    }
   }
 }
