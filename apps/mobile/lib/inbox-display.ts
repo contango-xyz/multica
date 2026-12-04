@@ -130,6 +130,14 @@ export function getInboxNavigationTarget(
   historyToken: string,
 ) {
   if (!workspace) return null;
+  // A smart-inbox signal opens its own brief (body, actions, one-tap
+  // replies), not the thread: docs/contango/SMART-INBOX.md "iOS".
+  if (item.type === "signal") {
+    return {
+      pathname: "/[workspace]/inbox/[id]" as const,
+      params: { workspace, id: item.id },
+    };
+  }
   if (item.issue_id) {
     return {
       pathname: "/[workspace]/issue/[id]" as const,

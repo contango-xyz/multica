@@ -553,6 +553,7 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   Archive); a signal push opens that brief. Classic grouping shows a card's newest non-signal entry,
   as web. Not ported: the dashboard, group filter, toggle and per-minute re-rank. Spec:
   [SMART-INBOX.md](SMART-INBOX.md) "iOS".
+- **Commit:** `feat(mobile): smart inbox signals on iOS (contango patch 21)`.
 - **Touches:** ours: `apps/mobile/lib/smart-inbox{,.test}.ts`,
   `apps/mobile/components/inbox/signal-detail.tsx`. Upstream files: `apps/mobile/data/schemas.ts`
   (`details`), `apps/mobile/data/api{,.test}.ts` (`replyToInboxSignal`),
@@ -564,8 +565,19 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   `apps/mobile/app/(app)/[workspace]/inbox/[id].tsx`, `apps/mobile/locales/*/inbox.json` (`smart`).
   Reads patch 14/18's `packages/core/inbox/smart.ts`.
 - **Migrations:** none.
-- **Upstream status:** none. The `details` schema fix is worth offering upstream on its own: any
-  non-string detail value blanks their mobile inbox.
+- **Upstream status:** upstream fixed the blank inbox its own way (`normalizeInboxDetails`:
+  scalars stringified, arrays and objects dropped), which would strip a signal's
+  `actions`/`replies`/`rank`.
+- **v0.14.1 port (owner 2026-12-04):** `details` is normalized per row: a `signal` row keeps its
+  details as sent (read through core's `signalDetails`), every other row gets upstream's
+  normalizer. Mobile's grouping is upstream's core `groupInboxItemsByIssue`, which now shows a card's
+  newest non-signal row (patch 14's `inboxGroupRow`). The Smart fold is no longer re-implemented:
+  `lib/smart-inbox.ts` calls core's pure `buildSmartRows` (`@multica/core/inbox/smart-fold`, which no
+  longer imports Query code), so iOS lists one row per card exactly as web (a fyi signal folds into
+  the card's classic row; a second action signal folds into the newest one). A signal opens its
+  brief; upstream's notice screens (`isInboxNotice`) are unchanged. The inbox list also refetches on
+  `inbox:updated` (silent signal changes). Strings in en, zh-Hans (straight quotes) and zh-Hant, the
+  mobile locale set. Not done: the reply sends no `Idempotency-Key` (one native confirm, no retry).
 - **Drop when:** with patch 14.
 
 ### 22. Autopilot ops jobs (no agent)

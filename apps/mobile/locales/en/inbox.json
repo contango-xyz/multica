@@ -96,5 +96,38 @@
     "autopilot_limit": "This workspace has reached its limit of {{limit}} autopilot runs for the current period. This execution was not started. The allowance resets {{resetAt}}; a workspace owner or admin can also upgrade or buy more runs.",
     "app_tool_calls_limit": "This workspace has used its {{limit}} app calls for this month. Agents can't run app tools until the allowance resets {{resetAt}}, or until the workspace upgrades or adds seats.",
     "project_owner_joined": "{{name}} is a workspace owner and added themselves to this private project. They can now see its issues, comments, and attachments."
+  },
+  "smart": {
+    "sections": {
+      "merge": "Merge approvals",
+      "decision": "Decisions",
+      "access": "Access & funding",
+      "stalled": "Stalled",
+      "blocking": "Blocking others",
+      "alert": "Alerts",
+      "mentions": "Mentions & reviews",
+      "fyi": "FYI"
+    },
+    "priority": {
+      "urgent": "Urgent",
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low",
+      "none": "No priority"
+    },
+    "blocks_one": "blocks {{count}}",
+    "blocks_other": "blocks {{count}}",
+    "open_issue": "Open issue",
+    "open_card": "Open {{card}}",
+    "reply": {
+      "confirm_title": "Post “{{content}}”?",
+      "confirm_title_on": "Post “{{content}}” on {{card}}?",
+      "confirm_description": "It is posted as your reply to the ask, as if you typed it.",
+      "confirm": "Post",
+      "cancel": "Cancel",
+      "failed": "Could not post the reply",
+      "gone": "This ask is no longer in your inbox.",
+      "changed": "This ask changed. Pull to refresh and try again."
+    }
   }
 }

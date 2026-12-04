@@ -96,5 +96,37 @@
     "autopilot_limit": "该工作区已达到当前周期 {{limit}} 次自动化运行的上限。此执行未启动。额度将在 {{resetAt}} 重置；工作区所有者或管理员也可以升级套餐或加购执行次数。",
     "app_tool_calls_limit": "本工作区本月的 {{limit}} 次应用调用已用完。在 {{resetAt}} 重置、升级套餐或增加席位之前，智能体无法调用应用工具。",
     "project_owner_joined": "{{name}} 是工作区所有者，已把自己加入这个私有项目，现在可以看到其中的任务、评论和附件。"
+  },
+  "smart": {
+    "sections": {
+      "merge": "合并审批",
+      "decision": "决策",
+      "access": "权限与资金",
+      "stalled": "停滞",
+      "blocking": "阻塞他人",
+      "alert": "告警",
+      "mentions": "提及与评审",
+      "fyi": "知悉"
+    },
+    "priority": {
+      "urgent": "紧急",
+      "high": "高",
+      "medium": "中",
+      "low": "低",
+      "none": "无优先级"
+    },
+    "blocks_other": "阻塞 {{count}} 项",
+    "open_issue": "打开事项",
+    "open_card": "打开 {{card}}",
+    "reply": {
+      "confirm_title": "发布\"{{content}}\"？",
+      "confirm_title_on": "在 {{card}} 上发布\"{{content}}\"？",
+      "confirm_description": "将作为你对该请求的回复发布，与手动输入相同。",
+      "confirm": "发布",
+      "cancel": "取消",
+      "failed": "无法发布回复",
+      "gone": "该请求已不在你的收件箱中。",
+      "changed": "该请求已变更。请下拉刷新后重试。"
+    }
   }
 }

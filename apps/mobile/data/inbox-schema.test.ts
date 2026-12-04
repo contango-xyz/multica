@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { signalDetails } from "@multica/core/inbox/smart";
 import { InboxListSchema, InboxUnreadSummarySchema } from "./schemas";
 
 /**
@@ -12,6 +13,10 @@ import { InboxListSchema, InboxUnreadSummarySchema } from "./schemas";
  * ARRAY and `listInbox` falls back to `EMPTY_INBOX_LIST` on failure, so a
  * strict per-value type would blank the entire Inbox for one row. The schema
  * therefore normalizes values instead of rejecting them.
+ *
+ * A contango smart-inbox `signal` keeps its details as sent (arrays in
+ * `actions`/`replies`, an object in `rank`); core's `signalDetails` validates
+ * them per field.
  */
 describe("inbox list schema", () => {
   it("parses a row shaped like the documented server payload", () => {
@@ -37,6 +42,54 @@ describe("inbox list schema", () => {
     expect(parsed.success).toBe(true);
     expect(parsed.success && parsed.data[0]?.type).toBe("status_changed");
     expect(parsed.success && parsed.data[0]?.details?.to).toBe("in_review");
+  });
+
+  it("keeps a smart-inbox signal and its structured details next to other rows", () => {
+    const mention = {
+      id: "inbox-2",
+      recipient_type: "member",
+      type: "mentioned",
+      issue_id: "issue-1",
+      details: { comment_id: "c-1" },
+    };
+    const signal = {
+      id: "inbox-3",
+      workspace_id: "ws-1",
+      recipient_type: "member",
+      recipient_id: "user-1",
+      actor_type: "system",
+      actor_id: null,
+      type: "signal",
+      severity: "action_required",
+      issue_id: "issue-1",
+      title: "Approve plan for CTG-12",
+      body: "The plan is in the card.",
+      read: false,
+      archived: false,
+      created_at: "2026-11-07T08:00:00Z",
+      details: {
+        key: "needs-human:CTG-12:c-1",
+        group: "decision",
+        summary: "CTG-12 · waiting 6 h",
+        actions: [{ label: "Open card", url: "https://multica.example/acme/issues/CTG-12" }],
+        replies: [{ label: "Approve: agree", content: "agree", parent_comment_id: "c-1" }],
+        rank: { priority: "high", blocks: 3, since: "2026-11-07T02:00:00Z" },
+      },
+    };
+
+    const parsed = InboxListSchema.safeParse([mention, signal]);
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data).toHaveLength(2);
+    expect(parsed.data[1]?.type).toBe("signal");
+    expect(signalDetails(parsed.data[1]!)).toEqual({
+      key: "needs-human:CTG-12:c-1",
+      group: "decision",
+      summary: "CTG-12 · waiting 6 h",
+      actions: [{ label: "Open card", url: "https://multica.example/acme/issues/CTG-12" }],
+      replies: [{ index: 0, label: "Approve: agree", content: "agree", parent_comment_id: "c-1" }],
+      rank: { priority: "high", blocks: 3, since: "2026-11-07T02:00:00Z" },
+    });
   });
 
   it("stringifies numeric and boolean details values", () => {
