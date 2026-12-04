@@ -243,6 +243,7 @@ var concurrentIndexCleanups = map[string]string{
 	"620_agent_app_agent_toolkit_idx":                           "idx_agent_app_agent_toolkit",
 	"619_workspace_composio_connection_status_idx":              "idx_workspace_composio_connection_status",
 	"618_workspace_composio_connection_account_idx":             "idx_workspace_composio_connection_account",
+	"618_autopilot_run_job_active_index":                        "idx_autopilot_run_job_active",
 	"613_skill_version_index":                                   "idx_skill_version_skill_version",
 	"609_github_pull_request_review_unique_index":               "github_pull_request_review_pr_review_idx",
 	"607_inbox_signal_key_index":                                "idx_inbox_item_signal_key",

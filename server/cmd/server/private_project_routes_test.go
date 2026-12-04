@@ -51,9 +51,11 @@ var projectScopedRouteParams = map[string]privateRouteResolver{
 	"tasks/{taskId}":                   func(f *privateRouteFixture, _ string) string { return f.issueRun() },
 	"autopilots/{id}":                  func(f *privateRouteFixture, _ string) string { return f.autopilot() },
 	"runs/{runId}":                     func(f *privateRouteFixture, _ string) string { return f.autopilotRun() },
-	"triggers/{triggerId}":             func(f *privateRouteFixture, _ string) string { return f.autopilotTrigger() },
-	"deliveries/{deliveryId}":          func(f *privateRouteFixture, _ string) string { return f.webhookDelivery() },
-	"inbox/{id}":                       func(f *privateRouteFixture, caller string) string { return f.inboxItem(caller) },
+	// contango patch 22: a run of an ops job autopilot in the project.
+	"job-runs/{runId}":        func(f *privateRouteFixture, _ string) string { return f.autopilotJobRun() },
+	"triggers/{triggerId}":    func(f *privateRouteFixture, _ string) string { return f.autopilotTrigger() },
+	"deliveries/{deliveryId}": func(f *privateRouteFixture, _ string) string { return f.webhookDelivery() },
+	"inbox/{id}":              func(f *privateRouteFixture, caller string) string { return f.inboxItem(caller) },
 	// The inbox is where a member route names an issue as {issueId}; the
 	// caller has a notification about it, so marking it read has an effect.
 	"issues/{issueId}": func(f *privateRouteFixture, caller string) string { f.inboxItem(caller); return f.issue() },
@@ -170,6 +172,8 @@ var privateProjectRouteRequests = map[string]privateRouteRequest{
 	"POST /api/comments/{commentId}/sub-issues": {body: func(f *privateRouteFixture, _ string) string {
 		return fmt.Sprintf(`{"mode":"manual","capture_token":%q,"issue":{"title":"Probe sub-issue"}}`, f.captureToken())
 	}},
+	// contango patch 22: finish validates its body before it looks the run up.
+	"POST /api/autopilot/job-runs/{runId}/finish": {body: func(*privateRouteFixture, string) string { return `{"status":"succeeded"}` }},
 	"POST /api/tasks/{taskId}/retry-source-context": {params: map[string]privateRouteResolver{
 		"tasks/{taskId}": func(f *privateRouteFixture, caller string) string { return f.quickCreateRun(caller) },
 	}},
@@ -323,6 +327,19 @@ func (f *privateRouteFixture) autopilotTrigger() string {
 func (f *privateRouteFixture) autopilotRun() string {
 	return f.once("autopilotRun", func() string {
 		return f.fx.Insert(f.t, "autopilot_run", dbfx.Cols{"autopilot_id": f.autopilot(), "source": "manual", "status": "completed"})
+	})
+}
+
+// autopilotJobRun is a pending run of an ops job autopilot (contango patch 22)
+// in the private project, so a claim or finish would change it.
+func (f *privateRouteFixture) autopilotJobRun() string {
+	return f.once("autopilotJobRun", func() string {
+		autopilot := f.fx.Insert(f.t, "autopilot", dbfx.Cols{
+			"workspace_id": f.fx.WorkspaceID, "title": "Private route probe job", "project_id": f.projectID,
+			"status": "active", "execution_mode": "job", "job_name": "route-probe",
+			"created_by_type": "member", "created_by_id": f.shared.insiderID,
+		})
+		return f.fx.Insert(f.t, "autopilot_run", dbfx.Cols{"autopilot_id": autopilot, "source": "manual", "status": "pending"})
 	})
 }
 
