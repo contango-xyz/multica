@@ -1004,30 +1004,43 @@ Rebase check: `computeCommentAgentTriggers` member path, `comment_row.go` copies
 
 ### 43. Smart inbox tabs (flagged)
 
-Owner 2026-11-12: the smart inbox as five tabs (Today, Decisions, Merges, Squad, Everything else), owner first.
-Spec: [SMART-INBOX.md](SMART-INBOX.md) "Tabs".
-
-- Flag `MULTICA_INBOX_TABS_EMAILS` (`Handler.InboxTabsEmails`, needs the smart flag too); `/api/me` `inbox_tabs`.
-- Signals take optional `brief` and `merge` objects (validated, stored in details, never push on their own).
-- `PUT /api/inbox/squad` (owner/admin) keeps the feeder's snapshot in memory; `GET /api/inbox/squad` adds the inbox
-  load per person (raw SQL over `inbox_item`, no migration).
-- Web: `InboxPage` `tabs` prop swaps the smart sections for `InboxTabsView`; `inbox-entry.tsx` chooses it and adds a
-  tabs/sections toggle.
-- Archive (fix; owner: tab rows had no archive): every row on every tab archives as Smart's rows do
-  (hover icon, the compact menu on touch, right-click menu; `e` archives the open card). Today's cards, Decisions'
-  summary row and brief, both Merges sections, Everything else. A row archives one entry per card it stands for
-  (`archiveTargets`: the server archives the card's other entries). Each list has Smart's section "…" menu (Mark all
-  read, Archive all), asking first above 3 cards. Same handlers as Smart: `handleArchive` / `handleArchiveSection`.
-  Nothing archives automatically.
-
-Files: ours: `server/internal/handler/inbox_tabs{,_test}.go`, `packages/core/inbox/{smart-tabs,squad}.ts`,
-`packages/core/inbox/smart-tabs.test.ts`, `packages/views/inbox/components/smart-tabs{,.test}.tsx`. Upstream, small hooks:
-`handler/{handler,auth}.go` (flag, `inbox_tabs`), `cmd/server/router.go` (two routes), `handler/inbox_signal.go`
-(brief/merge), `packages/core/{types/workspace,api/schemas,api/client}.ts`, `packages/core/inbox/{smart,queries}.ts`,
-`packages/core/package.json` (exports), `packages/views/inbox/components/{inbox-page,inbox-entry}.tsx`,
-`packages/views/locales/*/inbox.json` (`smart.tabs`), `apps/mobile/data/inbox-schema.test.ts` (expected shape only).
-Rebase check: `InboxPage`'s smart list branch and `smartSections` memo; `UserResponse.InboxTabs`.
-Drop when: never on its own (ours); fold into patch 14 when the tabs replace the sections for everyone.
+- **What:** owner 2026-11-12: the smart inbox as five tabs (Today, Decisions, Merges, Squad, Everything else), owner
+  first. Spec: [SMART-INBOX.md](SMART-INBOX.md) "Tabs".
+  - Flag `MULTICA_INBOX_TABS_EMAILS` (`Handler.InboxTabsEmails`, needs the smart flag too); `/api/me` `inbox_tabs`.
+  - Signals take optional `brief` and `merge` objects (validated, stored in details, never push on their own).
+  - `PUT /api/inbox/squad` (owner/admin, human credentials) keeps the feeder's snapshot in memory; `GET
+    /api/inbox/squad` (tabs-flagged members, human credentials; guests and everyone else 404) adds the inbox load
+    per person (raw SQL over `inbox_item`, no migration).
+  - Web/desktop: a view of upstream's Inbox tab. The Work panel's Inbox section shows a tab strip and lists the
+    open tab's rows (upstream's rows, each list headed on its first row with Mark all read / Archive all, asking
+    first above 3 cards), so J/K, selection and auto-advance walk the open tab. The Inbox page with nothing open
+    shows the open tab in full (Today's cards with one-tap answers, Decisions' expandable briefs, Merges' facts and
+    "Approve on GitHub", the Squad screen, Everything else); a phone's Inbox page lists it. The open card's signal
+    brief shows the plain-words brief and a merge ask's facts and GitHub button. A layout icon next to the
+    Smart/Classic toggle switches tabs ↔ sections; `?inbox-tabs=0|1` picks.
+  - Archive (fix; owner: tab rows had no archive): every row on every tab archives as Smart's
+    rows do (hover icon, the compact menu on touch, right-click menu). A row archives one entry per card it stands
+    for (`archiveTargets`: the server archives the card's other entries).
+- **Commit:** `feat(inbox): smart inbox tabs behind MULTICA_INBOX_TABS_EMAILS (contango patch 43)`.
+- **Touches:** ours: `server/internal/handler/inbox_tabs{,_test}.go`, `packages/core/inbox/{smart-tabs,squad}{,.test}.ts`,
+  `packages/views/inbox/components/smart-tabs{,.test}.tsx`. Upstream files, small hooks: `handler/{handler,auth}.go`
+  (flag, `inbox_tabs`), `cmd/server/router.go` (two routes), `handler/inbox_signal.go` (brief/merge),
+  `packages/core/{types/workspace,api/schemas,api/client}.ts`, `packages/core/inbox/{smart,smart-view-store,queries}.ts`,
+  `packages/core/package.json` (exports), `packages/views/inbox/components/{inbox-page,smart-inbox,use-smart-inbox,
+  use-filtered-inbox-rows}.ts(x)`, `packages/views/layout/panels/inbox-section{,.test}.tsx`,
+  `packages/views/locales/*/inbox.json` (`smart.tabs`).
+- **Upstream status:** none as of v0.14.1 (upstream's Inbox / Snoozed / Archived tabs are lists by state, not
+  groups by what the reader has to do).
+- **v0.14.1 port:** re-built on patch 14's port instead of the old two-pane list pane (gone upstream). The tabs are
+  computed in `useFilteredInboxRows` from Smart's one-row-per-card list under the Inbox filters, and the open tab
+  is a shared store field (`useSmartInboxViewStore().tab`, was `localStorage["multica:inbox-tab"]`; the tabs/sections
+  choice was `multica:inbox-tabs`, now `tabsMode`: neither old value carries over). Snoozed rows are on no tab
+  (`buildInboxTabs` drops them, as upstream's unread count does). Smart's group filter is for sections only. Patch 44
+  (clear the selection on a tab switch) is dropped: switching tabs keeps the open card; archiving moves on to the
+  tab's next row (upstream's auto-advance). The load SQL now leaves out snoozed rows and issues in private projects
+  the caller can't see, and skips guests; the Squad query key is outside `inboxKeys.all` so upstream's list
+  cancels never touch it. pt-BR and ru strings added (ru plurals).
+- **Drop when:** never on its own (ours); fold into patch 14 when the tabs replace the sections for everyone.
 
 ### 44. The inbox opens nothing on its own
 

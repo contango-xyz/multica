@@ -261,11 +261,16 @@ The owner approved a tabbed Smart inbox (mockup: five tabs). Behind its own flag
 
 - **Flag:** `MULTICA_INBOX_TABS_EMAILS` (backend env, comma-separated; needs `MULTICA_SMART_INBOX_EMAILS` too).
   `GET /api/me` returns `inbox_tabs: true` for users on it. Everyone else keeps the Smart sections.
-- **Web/desktop:** for a flagged user in Smart mode the list pane is a tab strip instead of the sections (phones too, in the
-  one-pane layout); the dashboard above the panes and the group filter are left out. The right pane is unchanged
-  (selecting a row opens the card with its signal brief). A header icon (layout) switches tabs ↔ sections, remembered in
-  `multica:inbox-tabs`; `?inbox-tabs=0` picks sections, `?inbox-tabs=1` tabs. The open tab is remembered
-  (`multica:inbox-tab`). Logic: `packages/core/inbox/smart-tabs.ts`; view: `packages/views/inbox/components/smart-tabs.tsx`.
+- **Web/desktop (since the v0.14.1 rebase, on upstream's inbox):** for a flagged user in Smart mode the Work panel's
+  Inbox section shows a tab strip and lists the open tab's rows (upstream's rows; each list is headed on its first row
+  with its "…" menu), so J/K, selection and archive's move to the next row walk the open tab. The Inbox page with
+  nothing open shows the open tab in full (the cards, briefs and buttons below) instead of the dashboard; a phone's
+  Inbox page lists it. The open card shows its signal brief above the thread, now with the plain-words brief, a merge
+  ask's facts and its GitHub button. The Squad tab has no panel rows; its screen is on the Inbox page. Snoozed rows are
+  on no tab (upstream's Snoozed list has them). A layout icon next to the Smart/Classic toggle switches tabs ↔
+  sections; `?inbox-tabs=0` picks sections, `?inbox-tabs=1` tabs; the choice and the open tab are remembered on the
+  device (`multica_smart_inbox_view`). The group filter is for sections only. Logic: `packages/core/inbox/smart-tabs.ts`;
+  view: `packages/views/inbox/components/smart-tabs.tsx`.
   - **Today:** the top 5 rows of Decisions and Merges' approvals by the smart score (priority × (1 + blocks) × wait),
     one per card, never a Held card; each with frees N (rank.blocks), card-hours lost (blocks × hours waited), the
     why (brief.situation, else the merge risk, else the body's first line after "Why now"), its one-tap reply or
@@ -295,8 +300,9 @@ The owner approved a tabbed Smart inbox (mockup: five tabs). Behind its own flag
 - **Archive (every tab, as in Smart):** each row has the hover archive icon (compact menu on touch, right-click
   menu; `e` archives the open card), on Today, Decisions (summary row and inside the brief), both Merges sections and
   Everything else. Archiving a row archives every inbox entry on its card. Each list's "…" menu marks all read or
-  archives all of it, asking first above 3 cards. Classic's filters and bulk menu stay in the header. Nothing is
-  archived automatically. Patch 47: Today's alert banner archives too (iOS: it swipes), and the tab list is one
+  archives all of it, asking first above 3 cards. Classic's filters and bulk menu stay in the header. Since the
+  v0.14.1 rebase upstream's automatic archiving applies (done issues, your own actions, the 2,000-row cap); the tabs
+  themselves archive nothing. Patch 47: Today's alert banner archives too (iOS: it swipes), and the tab list is one
   `minmax(0, 1fr)` column: a long one-line title must truncate, never widen the list past the pane, or the row's right
   edge (archive, menu, time) is clipped.
 - **Signal fields (optional, additive; old clients and iOS ignore them):**

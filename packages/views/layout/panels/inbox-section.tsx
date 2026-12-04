@@ -78,10 +78,12 @@ import {
 import { useKeptInboxRowText } from "../../inbox/components/inbox-kept-actions";
 import { useArchiveInbox } from "@multica/core/inbox/mutations";
 import { useSmartInboxFilterStore } from "@multica/core/inbox/smart-filter-store";
-import type { SmartSection } from "@multica/core/inbox/smart";
-import { SmartFilterMenu, SmartInboxToggle } from "../../inbox/components/smart-inbox";
+import type { SmartEntry, SmartSection } from "@multica/core/inbox/smart";
+import { tabLists, type TabList } from "@multica/core/inbox/smart-tabs";
+import { InboxTabsToggle, SmartFilterMenu, SmartInboxToggle } from "../../inbox/components/smart-inbox";
 import { SmartSectionHeading, SmartSectionMenu } from "../../inbox/components/smart-inbox-list";
-import { useSmartInboxAvailable } from "../../inbox/components/use-smart-inbox";
+import { InboxTabStrip, TabListHeading, type TabArchive } from "../../inbox/components/smart-tabs";
+import { useInboxTabsAvailable, useSmartInboxAvailable, useSmartInboxOn } from "../../inbox/components/use-smart-inbox";
 import { StatusIcon } from "../../issues/components";
 import { useStatusLabel } from "../../issues/utils/status-label";
 import {
@@ -186,7 +188,12 @@ export function InboxSection({
   // sections (useFilteredInboxRows); each section's first row carries its
   // heading.
   const smartAvailable = useSmartInboxAvailable();
-  const smartSections = list.smart?.sections ?? null;
+  const smartOn = useSmartInboxOn();
+  const tabsAvailable = useInboxTabsAvailable();
+  // contango inbox tabs (patch 43): the rows are the open tab's, each of its
+  // lists headed on its first row, under the tab strip.
+  const smartTabs = list.smart?.tabs ?? null;
+  const smartSections = list.smart && !smartTabs ? list.smart.sections : null;
   const sectionByFirstRow = useMemo(() => {
     const byRow = new Map<string, SmartSection>();
     for (const section of smartSections ?? []) {
@@ -195,6 +202,15 @@ export function InboxSection({
     }
     return byRow;
   }, [smartSections]);
+  const tabListByFirstRow = useMemo(() => {
+    const byRow = new Map<string, TabList>();
+    if (!smartTabs) return byRow;
+    for (const tabList of tabLists(smartTabs.model, smartTabs.tab)) {
+      const first = tabList.rows[0];
+      if (first) byRow.set(first.item.id, tabList);
+    }
+    return byRow;
+  }, [smartTabs]);
   const archiveMutateAsync = useArchiveInbox().mutateAsync;
   const keptText = useKeptInboxRowText(wsId);
   const keptAgents = useIssueAgentState(
@@ -408,7 +424,7 @@ export function InboxSection({
     () => deduplicateInboxItems(list.notifications).length,
     [list.notifications],
   );
-  const sectionAction = (section: SmartSection, action: "read" | "archive") => {
+  const sectionAction = (section: { entries: SmartEntry[] }, action: "read" | "archive") => {
     const entries = section.entries.map((entry) => entry.item);
     if (action === "read") {
       const unread = entries.filter((item) => item.read !== true).map((item) => item.id);
@@ -426,7 +442,25 @@ export function InboxSection({
       else toast.success(tInbox(($) => $.toasts.archived));
     });
   };
+  const tabActions: TabArchive = {
+    onArchive: (id) => {
+      const target = all.find((item) => item.id === id);
+      if (target) latestRef.current.archive(target);
+    },
+    onArchiveEntries: (entries) => sectionAction({ entries }, "archive"),
+    onMarkEntriesRead: (entries) => sectionAction({ entries }, "read"),
+  };
   const headingFor = (item: InboxItem): ReactNode => {
+    const tabList = tab === "inbox" ? tabListByFirstRow.get(item.id) : undefined;
+    if (tabList) {
+      return (
+        <TabListHeading
+          list={tabList}
+          actions={tabActions}
+          menuClassName={cn(TREE_ROW_BUTTON_CLASS, "text-muted-foreground")}
+        />
+      );
+    }
     const section = tab === "inbox" ? sectionByFirstRow.get(item.id) : undefined;
     if (!section) return null;
     return (
@@ -508,6 +542,9 @@ export function InboxSection({
           {tab === "inbox" && smartAvailable && (
             <SmartInboxToggle className={cn(TREE_ROW_BUTTON_CLASS, SECTION_SETTINGS_REVEAL_CLASS)} />
           )}
+          {tab === "inbox" && smartOn && tabsAvailable && (
+            <InboxTabsToggle className={cn(TREE_ROW_BUTTON_CLASS, SECTION_SETTINGS_REVEAL_CLASS)} />
+          )}
           <InboxSectionSettings className={SECTION_SETTINGS_REVEAL_CLASS} />
           {tab !== "snoozed" && (
             <InboxSectionActions
@@ -527,6 +564,7 @@ export function InboxSection({
     >
       <InboxTabBody tab={tab} loading={tabLoading} compact={compact}>
         <InboxContextMenuProvider view={contextView} actions={contextMenuActions}>
+        {tab === "inbox" && smartTabs && <InboxTabStrip model={smartTabs.model} size="panel" className="pb-0.5" />}
         {tab === "snoozed" ? (
           <SnoozedSectionList
             wsId={wsId}
@@ -565,6 +603,21 @@ export function InboxSection({
               {tInbox(($) => $.list.retry)}
             </button>
           </div>
+        ) : smartTabs && smartTabs.tab === "squad" ? (
+          // The Squad screen is a page: it opens on the Inbox page with nothing open.
+          <PanelList>
+            <PanelLink
+              href={inboxTabHref(p, "inbox")}
+              icon={<span className="size-4" aria-hidden />}
+              label={tInbox(($) => $.smart.tabs.open_squad)}
+              active={onInboxPage && !pageKey && pageTab === "inbox"}
+              className="text-caption"
+            />
+          </PanelList>
+        ) : smartTabs && list.load === "loaded" && !list.filtered ? (
+          <p className={cn(PANEL_ROW_CLASS, "pl-[2.375rem] text-caption text-faint-foreground")}>
+            {tInbox(($) => $.smart.tabs.tab_empty)}
+          </p>
         ) : list.filtered || (!!list.smart && list.smart.allSections.length > 0) ? (
           <div className={cn(PANEL_ROW_CLASS, "pl-[2.375rem] text-caption text-faint-foreground")}>
             <span className="min-w-0 flex-1 truncate">{tInbox(($) => $.filters.empty)}</span>
