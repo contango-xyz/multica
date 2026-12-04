@@ -46,6 +46,8 @@ import { useRenderedRouteStore } from "@/stores/rendered-route-store";
 import { TabBar } from "./tab-bar";
 import { TabContent } from "./tab-content";
 import { WindowOverlay } from "./window-overlay";
+import { DesktopPushBridge } from "./desktop-push-bridge";
+import { openExternalTarget } from "../platform/open-external-target";
 import { WindowToolbar, WINDOW_TOOLBAR_CLEARANCE } from "./window-toolbar";
 
 const TOP_BAR_HEIGHT_CLASS = "h-10";
@@ -230,10 +232,18 @@ function DesktopInboxBridge() {
   }, [push]);
 
   useEffect(() => {
-    return window.desktopAPI.onInboxOpen((payload) => {
+    // contango patch 11: open the exact item even when a tab of the same page
+    // is focused, and take in-app paths from push clicks and link handoffs.
+    const offInbox = window.desktopAPI.onInboxOpen((payload) => {
       const path = systemNotificationPath(payload);
-      if (path) pushRef.current(path);
+      if (path) openExternalTarget(path, pushRef.current);
     });
+    // Same adapter, so a path in another workspace becomes a real switchWorkspace.
+    const offRoute = window.desktopAPI.onRouteOpen((path) => openExternalTarget(path, pushRef.current));
+    return () => {
+      offInbox();
+      offRoute();
+    };
   }, []);
 
   return null;
@@ -289,6 +299,9 @@ export function DesktopShell() {
           IndexRedirect, not a route. */}
       <WorkspaceSlugProvider slug={slug}>
         <DesktopInboxBridge />
+        <DesktopPushBridge
+          appId={typeof __CONTANGO_APP_ID__ === "string" ? __CONTANGO_APP_ID__ : ""}
+        />
         <div className="flex h-screen">
           {/* The wrapper alone paints the frame: a second fill under it would
               double the frame's glass over a theme's backdrop.

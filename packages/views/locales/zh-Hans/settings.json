@@ -1616,6 +1616,13 @@
       "reload": "重新加载",
       "close_window": "关闭窗口",
       "unknown_route_error": "未知路由错误"
+    },
+    "open_in_app": {
+      "tab": "桌面端",
+      "toggle": "在桌面端打开链接",
+      "opened": "已在桌面端打开",
+      "continue_in_browser": "在浏览器中继续",
+      "stop": "不再在桌面端打开链接"
     }
   },
   "members": {

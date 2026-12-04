@@ -19,6 +19,9 @@ at `https://<server host>/desktop/`. Upstream's packaging is untouched; the fork
 - Network access to `<publish host>` and its SSH key (touch-confirmed).
 - Xcode command line tools (`xcode-select --install`): the build compiles the push-click addon with
   `node-gyp` against the Electron headers before packaging.
+- Go (the version in `server/go.mod`): like upstream's `scripts/package.mjs`, the build compiles the
+  `multica` CLI for darwin/arm64 into `resources/bin/` and refuses to package without it, then stages
+  the on-device voice engine (`--required`).
 
 One-time server setup (feed directory, a reverse-proxy `/desktop/*` route, APNs allowed bundle id, push-device
 migration deploy) is the operator's job and lives in their private runbook, not in this one.
@@ -62,6 +65,10 @@ app". Reloads, in-app navigation and returns from other sites (such as a checkou
 browser. Turn it on only in desktop browsers, not on a phone (the mobile app registers `multica://`
 but has no open route). An upstream desktop app, or no app, just
 comes forward or does nothing, so "Continue in browser" covers it.
+
+Upstream's own "Open in desktop" action on an issue or chat uses `multica://open/issue?url=` and
+`multica://open/chat?url=`. Both kinds of link share the `open` host; the app tells them apart by
+path (`multica://open?path=` has none), so both work.
 
 The Choosy (or similar) browser-picker rule is optional: it is still useful for links from native
 apps such as a desktop chat app or Mail, which never reach the web setting.

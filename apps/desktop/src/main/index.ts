@@ -6,10 +6,12 @@ import {
   ipcMain,
   nativeImage,
   Notification,
+  pushNotifications,
   screen,
 } from "electron";
 import { homedir } from "os";
 import { join } from "path";
+import { appendFileSync, statSync, writeFileSync } from "fs";
 import { pathToFileURL } from "url";
 import { electronApp, optimizer, is } from "@electron-toolkit/utils";
 import fixPath from "fix-path";
@@ -25,6 +27,7 @@ import { setupThemeFolder } from "./theme-folder";
 import { setupVoiceInput } from "./voice";
 import { configureLinuxFileDialogs } from "./linux-file-dialog";
 import { openExternalSafely, downloadURLSafely } from "./external-url";
+import { decideAppPath, decideWebLink, isOpenPathLink } from "./web-link";
 import { installContextMenu } from "./context-menu";
 import { devToolbarPreferencesPath, installDevToolbarToggle } from "./dev-toolbar-toggle";
 import { handleAppShortcut } from "./keyboard-shortcuts";
@@ -95,7 +98,10 @@ import { MainWindowRegistry } from "./main-window-registry";
 import {
   NotificationGate,
   parseNativeNotificationPayload,
+  retainNotification,
 } from "./notification-gate";
+import { registerForPush, routeForPushPayload, type PushRoute } from "./push";
+import { PushClicks, loadNativeAddon, startNativePushClicks } from "./push-click";
 
 configureLinuxFileDialogs(app.commandLine);
 
@@ -189,6 +195,38 @@ const mainRendererMessages = new MainRendererMessageQueue<BrowserWindow>(
 const unreadBadgeCounts = new Map<BrowserWindow, number>();
 let desktopInitialized = false;
 let authSessionGeneration = 0;
+// contango patch 11: set by the renderer while this device is registered for
+// APNs; read in `notification:show` so a local banner never duplicates a
+// remote push.
+let pushActive = false;
+// Diagnostics for push delivery and clicks, in ~/Library/Logs/<app>/:
+// without it a click that only brings the app forward leaves no trace.
+function pushLog(message: string): void {
+  try {
+    const file = join(app.getPath("logs"), "push-clicks.log");
+    try {
+      if (statSync(file).size > 256 * 1024) writeFileSync(file, "");
+    } catch {
+      // no file yet
+    }
+    appendFileSync(file, `${new Date().toISOString()} ${message}\n`);
+  } catch {
+    // diagnostics must never break the app
+  }
+}
+
+// Clicks on APNs notifications: reported natively by the fork's push-click
+// addon, else guessed from the next activation (see PushClicks).
+const pushClicks = new PushClicks({
+  log: pushLog,
+  open: (route) => openPushRoute(route),
+  focus: () => {
+    const window = ensureMainWindow();
+    if (window) focusWindow(window);
+  },
+});
+// Route from the push notification that cold-launched the app, if any.
+let pendingLaunchRoute: PushRoute | null = null;
 const rendererRouteContexts = new WeakMap<
   Electron.WebContents,
   RendererRouteContext
@@ -321,6 +359,20 @@ function applyUnreadBadge(): void {
   }
 }
 
+// A push click opens the item the way a local banner click does: the inbox
+// selection, or the chat session.
+function openPushRoute(route: PushRoute | null): void {
+  if (!route) return; // no payload: the app just comes forward
+  pushLog(`open: ${route.kind} in ${route.slug}`);
+  dispatchToMainRenderer(
+    "inbox:open",
+    route.kind === "inbox"
+      ? { slug: route.slug, itemId: route.itemId, issueKey: route.issueKey }
+      : { slug: route.slug, itemId: route.sessionId, chatSessionId: route.sessionId },
+    mainWindows.findByWorkspace(route.slug),
+  );
+}
+
 function handleDeepLink(url: string): void {
   try {
     const parsed = new URL(url);
@@ -360,10 +412,61 @@ function handleDeepLink(url: string): void {
       // Keep the source instance in the payload. The authenticated renderer
       // validates it against runtime config before opening a workspace tab.
       dispatchToMainRenderer("issue:open", url);
+      return;
+    }
+
+    // contango patch 11: multica://open?path=<path> (no pathname, unlike
+    // upstream's open/issue and open/chat above). Sent by the web app to hand
+    // a page over to the desktop app. An invalid or focus-only path just
+    // brings the app forward.
+    if (isOpenPathLink(parsed)) {
+      const decision = decideAppPath(parsed.searchParams.get("path") ?? "");
+      if (decision.kind === "route") {
+        dispatchToMainRenderer("route:open", decision.path);
+      } else {
+        const window = ensureMainWindow();
+        if (window) focusWindow(window);
+      }
     }
   } catch {
     // Ignore malformed URLs
   }
+}
+
+// contango patch 11: http(s) links arrive only in builds that declare those
+// schemes (the fork build, via a link router). They need runtime config to
+// know which origin is ours, so those arriving before it loads wait here and
+// are flushed once it has; the route itself then rides the normal
+// renderer-message queue.
+let pendingWebLinks: string[] | null = [];
+
+function handleWebLink(url: string): void {
+  if (pendingWebLinks) {
+    pendingWebLinks.push(url);
+    return;
+  }
+  const decision = decideWebLink(
+    url,
+    runtimeConfigResult.ok ? runtimeConfigResult.config.appUrl : null,
+  );
+  if (decision.kind === "route") {
+    dispatchToMainRenderer("route:open", decision.path);
+  } else if (decision.kind === "focus") {
+    const window = ensureMainWindow();
+    if (window) focusWindow(window);
+  } else {
+    void openExternalSafely(url);
+  }
+}
+
+function flushPendingWebLinks(): void {
+  const queued = pendingWebLinks ?? [];
+  pendingWebLinks = null;
+  for (const url of queued) handleWebLink(url);
+}
+
+function isWebUrl(url: string): boolean {
+  return /^https?:/i.test(url);
 }
 
 // --- Window creation -----------------------------------------------------
@@ -770,7 +873,8 @@ if (!gotTheLock) {
   // main window and its matching React listener exist.
   app.on("open-url", (event, url) => {
     event.preventDefault();
-    handleDeepLink(url);
+    if (isWebUrl(url)) handleWebLink(url);
+    else handleDeepLink(url);
   });
 
   // Windows/Linux: second instance passes deep link via argv
@@ -790,6 +894,33 @@ if (!gotTheLock) {
     arg.startsWith(`${PROTOCOL}://`),
   );
   if (coldStartDeepLink) handleDeepLink(coldStartDeepLink);
+
+  // contango patch 11 — macOS: a push that cold-launched the app arrives as
+  // `ready`'s launchInfo (a NotificationResponse carrying `userInfo`, or the
+  // userInfo itself).
+  app.once("ready", (_event, launchInfo) => {
+    pendingLaunchRoute = routeForPushPayload(
+      (launchInfo as { userInfo?: unknown } | undefined)?.userInfo ?? launchInfo,
+    );
+    pushClicks.start(launchInfo, (onClick) =>
+      startNativePushClicks({
+        platform: process.platform,
+        isPackaged: app.isPackaged,
+        resourcesPath: process.resourcesPath,
+        ensureNotificationDelegate: () => Notification.isSupported(),
+        load: loadNativeAddon,
+        onClick,
+        log: pushLog,
+      }),
+    );
+  });
+
+  if (process.platform === "darwin") {
+    pushNotifications.on("received-apns-notification", (_event, userInfo) => {
+      pushClicks.received(userInfo, BrowserWindow.getFocusedWindow() !== null);
+    });
+    app.on("did-become-active", () => pushClicks.activated());
+  }
 
   // scripts/dev-env.sh starts a managed dev Desktop signed in by handing it
   // the token a browser login would deliver. An environment variable rather
@@ -819,6 +950,7 @@ if (!gotTheLock) {
         appUrl: viteEnv.VITE_APP_URL,
       },
     });
+    flushPendingWebLinks();
 
     electronApp.setAppUserModelId(
       is.dev ? "ai.multica.desktop.dev" : "ai.multica.desktop",
@@ -1017,6 +1149,7 @@ if (!gotTheLock) {
         if (accountInvalidated) {
           authSessionGeneration += 1;
           mainRendererMessages.clear("inbox:open");
+          mainRendererMessages.clear("route:open");
         }
         return;
       }
@@ -1057,7 +1190,7 @@ if (!gotTheLock) {
       const payload = parseNativeNotificationPayload(value);
       if (!payload || !Notification.isSupported()) return;
       const anyWindowFocused = BrowserWindow.getAllWindows().some(windowForeground);
-      if (!notificationGate.shouldShow(payload.itemId, anyWindowFocused)) {
+      if (!notificationGate.shouldShow(payload.itemId, anyWindowFocused, pushActive)) {
         return;
       }
 
@@ -1089,7 +1222,15 @@ if (!gotTheLock) {
         console.warn("Native notification delivery failed:", error);
       });
       notification.on("show", () => console.info("Native notification displayed"));
+      retainNotification(notification);
       notification.show();
+    });
+
+    // contango patch 11: APNs registration is renderer-initiated and gated on
+    // the fork build (DesktopPushBridge), so upstream builds never register.
+    ipcMain.handle("push:register", () => registerForPush());
+    ipcMain.on("push:active", (_event, active: unknown) => {
+      pushActive = active === true;
     });
 
     // IPC: update the dock / taskbar unread badge. Values above 99 render as
@@ -1117,6 +1258,9 @@ if (!gotTheLock) {
     for (const saved of loadWindowSession(windowStateFile())) {
       createMainWindow(saved);
     }
+    // Queued until the renderer's matching listener is ready.
+    openPushRoute(pendingLaunchRoute);
+    pendingLaunchRoute = null;
 
     // Register first so the update quit gate can block daemon autoStop.
     setupAutoUpdater(() => mainWindows.all(), {

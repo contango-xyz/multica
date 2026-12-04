@@ -1632,6 +1632,13 @@
       "reload": "Recargar",
       "close_window": "Cerrar ventana",
       "unknown_route_error": "Error de ruta desconocido"
+    },
+    "open_in_app": {
+      "tab": "App de escritorio",
+      "toggle": "Abrir enlaces en la app de escritorio",
+      "opened": "Abierto en la app de escritorio",
+      "continue_in_browser": "Continuar en el navegador",
+      "stop": "Dejar de abrir enlaces en la app"
     }
   },
   "members": {
