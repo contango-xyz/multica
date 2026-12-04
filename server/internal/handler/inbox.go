@@ -374,8 +374,14 @@ func (h *Handler) MarkInboxRead(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	row, err := h.Queries.MarkInboxRead(r.Context(), prev.ID)
+	var row db.MarkInboxReadRow
+	err := h.withInboxWriteLock(r.Context(), uuidToString(prev.RecipientID), func(q *db.Queries) error {
+		var err error
+		row, err = q.MarkInboxRead(r.Context(), prev.ID)
+		return err
+	})
 	if err != nil {
+		slog.Warn("inbox: mark read failed", append(logger.RequestAttrs(r), "item_id", id, "error", err)...)
 		writeError(w, http.StatusInternalServerError, "failed to mark read")
 		return
 	}
@@ -421,8 +427,14 @@ func (h *Handler) MarkInboxUnread(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	item, err := h.Queries.MarkInboxUnread(r.Context(), prev.ID)
+	var item db.InboxItem
+	err := h.withInboxWriteLock(r.Context(), uuidToString(prev.RecipientID), func(q *db.Queries) error {
+		var err error
+		item, err = q.MarkInboxUnread(r.Context(), prev.ID)
+		return err
+	})
 	if err != nil {
+		slog.Warn("inbox: mark unread failed", append(logger.RequestAttrs(r), "item_id", id, "error", err)...)
 		writeError(w, http.StatusInternalServerError, "failed to mark unread")
 		return
 	}
@@ -454,12 +466,18 @@ func (h *Handler) DeleteInboxItem(w http.ResponseWriter, r *http.Request) {
 	if !h.requireIssueIDVisible(w, r, uuidToString(item.WorkspaceID), item.IssueID, http.StatusNotFound, "inbox item not found") {
 		return
 	}
-	count, err := h.Queries.DeleteInboxGroup(r.Context(), db.DeleteInboxGroupParams{
-		ID:          item.ID,
-		WorkspaceID: item.WorkspaceID,
-		RecipientID: item.RecipientID,
+	var count int64
+	err := h.withInboxWriteLock(r.Context(), uuidToString(item.RecipientID), func(q *db.Queries) error {
+		var err error
+		count, err = q.DeleteInboxGroup(r.Context(), db.DeleteInboxGroupParams{
+			ID:          item.ID,
+			WorkspaceID: item.WorkspaceID,
+			RecipientID: item.RecipientID,
+		})
+		return err
 	})
 	if err != nil {
+		slog.Warn("inbox: delete failed", append(logger.RequestAttrs(r), "item_id", uuidToString(item.ID), "error", err)...)
 		writeError(w, http.StatusInternalServerError, "failed to delete notification")
 		return
 	}
@@ -477,22 +495,29 @@ func (h *Handler) ArchiveInboxItem(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	item, err := h.Queries.ArchiveInboxItem(r.Context(), prev.ID)
+	var item db.InboxItem
+	count := changedCount(!prev.Archived)
+	err := h.withInboxWriteLock(r.Context(), uuidToString(prev.RecipientID), func(q *db.Queries) error {
+		var err error
+		if item, err = q.ArchiveInboxItem(r.Context(), prev.ID); err != nil {
+			return err
+		}
+		// Archive all sibling inbox items for the same issue (issue-level archive)
+		if item.IssueID.Valid {
+			siblings, _ := q.ArchiveInboxByIssue(r.Context(), db.ArchiveInboxByIssueParams{
+				WorkspaceID:   item.WorkspaceID,
+				RecipientType: item.RecipientType,
+				RecipientID:   item.RecipientID,
+				IssueID:       item.IssueID,
+			})
+			count += siblings
+		}
+		return nil
+	})
 	if err != nil {
+		slog.Warn("inbox: archive failed", append(logger.RequestAttrs(r), "item_id", id, "error", err)...)
 		writeError(w, http.StatusInternalServerError, "failed to archive")
 		return
-	}
-
-	count := changedCount(!prev.Archived)
-	// Archive all sibling inbox items for the same issue (issue-level archive)
-	if item.IssueID.Valid {
-		siblings, _ := h.Queries.ArchiveInboxByIssue(r.Context(), db.ArchiveInboxByIssueParams{
-			WorkspaceID:   item.WorkspaceID,
-			RecipientType: item.RecipientType,
-			RecipientID:   item.RecipientID,
-			IssueID:       item.IssueID,
-		})
-		count += siblings
 	}
 
 	logAgentInboxWrite(r, "archive", "item_id", uuidToString(item.ID), "issue_id", uuidToPtr(item.IssueID), "count", count)
@@ -522,22 +547,29 @@ func (h *Handler) UnarchiveInboxItem(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	item, err := h.Queries.UnarchiveInboxItem(r.Context(), prev.ID)
+	var item db.InboxItem
+	count := changedCount(prev.Archived)
+	err := h.withInboxWriteLock(r.Context(), uuidToString(prev.RecipientID), func(q *db.Queries) error {
+		var err error
+		if item, err = q.UnarchiveInboxItem(r.Context(), prev.ID); err != nil {
+			return err
+		}
+		// Restore all sibling inbox items for the same issue (issue-level restore).
+		if item.IssueID.Valid {
+			siblings, _ := q.UnarchiveInboxByIssue(r.Context(), db.UnarchiveInboxByIssueParams{
+				WorkspaceID:   item.WorkspaceID,
+				RecipientType: item.RecipientType,
+				RecipientID:   item.RecipientID,
+				IssueID:       item.IssueID,
+			})
+			count += siblings
+		}
+		return nil
+	})
 	if err != nil {
+		slog.Warn("inbox: unarchive failed", append(logger.RequestAttrs(r), "item_id", id, "error", err)...)
 		writeError(w, http.StatusInternalServerError, "failed to unarchive")
 		return
-	}
-
-	count := changedCount(prev.Archived)
-	// Restore all sibling inbox items for the same issue (issue-level restore).
-	if item.IssueID.Valid {
-		siblings, _ := h.Queries.UnarchiveInboxByIssue(r.Context(), db.UnarchiveInboxByIssueParams{
-			WorkspaceID:   item.WorkspaceID,
-			RecipientType: item.RecipientType,
-			RecipientID:   item.RecipientID,
-			IssueID:       item.IssueID,
-		})
-		count += siblings
 	}
 
 	logAgentInboxWrite(r, "unarchive", "item_id", uuidToString(item.ID), "issue_id", uuidToPtr(item.IssueID), "count", count)
@@ -670,11 +702,17 @@ func (h *Handler) MarkAllInboxRead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	count, err := h.Queries.MarkAllInboxRead(r.Context(), db.MarkAllInboxReadParams{
-		WorkspaceID: wsUUID,
-		RecipientID: parseUUID(userID),
+	var count int64
+	err := h.withInboxWriteLock(r.Context(), userID, func(q *db.Queries) error {
+		var err error
+		count, err = q.MarkAllInboxRead(r.Context(), db.MarkAllInboxReadParams{
+			WorkspaceID: wsUUID,
+			RecipientID: parseUUID(userID),
+		})
+		return err
 	})
 	if err != nil {
+		slog.Warn("inbox: mark all read failed", append(logger.RequestAttrs(r), "error", err)...)
 		writeError(w, http.StatusInternalServerError, "failed to mark all inbox read")
 		return
 	}
@@ -725,12 +763,18 @@ func (h *Handler) MarkIssueInboxRead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	count, err := h.Queries.MarkInboxReadByIssue(r.Context(), db.MarkInboxReadByIssueParams{
-		WorkspaceID: wsUUID,
-		RecipientID: parseUUID(userID),
-		IssueID:     issueUUID,
+	var count int64
+	err = h.withInboxWriteLock(r.Context(), userID, func(q *db.Queries) error {
+		var err error
+		count, err = q.MarkInboxReadByIssue(r.Context(), db.MarkInboxReadByIssueParams{
+			WorkspaceID: wsUUID,
+			RecipientID: parseUUID(userID),
+			IssueID:     issueUUID,
+		})
+		return err
 	})
 	if err != nil {
+		slog.Warn("inbox: mark issue read failed", append(logger.RequestAttrs(r), "error", err)...)
 		writeError(w, http.StatusInternalServerError, "failed to mark issue inbox read")
 		return
 	}
