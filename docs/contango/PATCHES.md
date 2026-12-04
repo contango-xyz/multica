@@ -165,9 +165,10 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
 - **What:** wakeup capture ignores the registering run's own events, so an event wakeup filtered on
   that run could only fire at expiry (its timeout). It
   is now rejected with `ErrWakeupInput` and a reason.
-- **Commit:** `fix(server): refuse a wakeup that waits for the run creating it (contango)`.
-- **Touches:** `server/internal/service/issue_wakeup.go`.
-- **Upstream status:** v0.6.2–v0.7.0 wakeup fixes (#9066, #9069, #9202, #9039) don't cover it.
+- **Commit:** `fix(server): refuse a wakeup that waits for the run creating it (contango patch 7)`.
+- **Touches:** `server/internal/service/issue_wakeup.go` (`save`), `issue_wakeup_test.go`.
+- **Upstream status:** not covered as of v0.14.1. d0b587eed (a run's own events leave a once-rule
+  waiting) is related but still accepts a wait on the run's own events. Ported without changes.
 - **Drop when:** upstream rejects it, or lets a run's own completion satisfy the wakeup.
 
 ### 8. A Codex preamble before tool calls is not the run's output
