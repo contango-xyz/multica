@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo } from "react";
 import dynamic from "next/dynamic";
+import { configStore } from "@multica/core/config";
 import { CoreProvider } from "@multica/core/platform";
 import { installUserTimingCap } from "@multica/core/diagnostics";
 // contango: no commercial (ee) features in our builds; see docs/contango/PATCHES.md "OSS build".
@@ -63,6 +64,7 @@ export function WebProviders({
   apiBaseUrl,
   wsUrl,
   devToolbarApiUrl,
+  desktopDownloadUrl,
 }: {
   children: React.ReactNode;
   locale: SupportedLocale;
@@ -70,7 +72,14 @@ export function WebProviders({
   wsUrl?: string;
   /** Set only when the dev toolbar is enabled; the backend it reports. */
   devToolbarApiUrl?: string;
+  /** contango patch 12: the fork's own download page, when the web server has a feed. */
+  desktopDownloadUrl?: string;
 }) {
+  // Constant per deployment, so writing it during render is idempotent and
+  // keeps the SSR markup identical to the hydrated one.
+  if (configStore.getState().desktopDownloadUrl !== (desktopDownloadUrl ?? "")) {
+    configStore.getState().setDesktopDownloadUrl(desktopDownloadUrl);
+  }
   const cookieAuth = !hasLegacyToken();
   const syncUserLocale = useUserLocaleSyncEnabled();
   // Stable identity reference so downstream effects keyed on it don't see a
