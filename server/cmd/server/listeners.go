@@ -94,6 +94,10 @@ var memberPrivateEvents = map[string]bool{
 	protocol.EventPinReordered:               true,
 }
 
+// inboxDesktopNotify decides whether a new inbox item may raise a desktop or web banner for its recipient
+// (notification levels, contango patch 39). Nil leaves every item as before; main.go sets it.
+var inboxDesktopNotify func(workspaceID, recipientID string, item map[string]any) bool
+
 // registerListeners wires up event bus listeners for WS broadcasting.
 // Personal events (inbox, invites) are sent only to the target user via
 // SendToUser, chat content only to the chat session's creator, and
@@ -168,6 +172,21 @@ func registerListeners(bus *events.Bus, b realtime.Broadcaster, audience ...priv
 			return
 		}
 		recipientID, _ := item["recipient_id"].(string)
+		if inboxDesktopNotify != nil {
+			// The desktop banner follows the person's notification levels (contango patch 39): the client shows
+			// one only when "notify" isn't false. Copies, so other subscribers see the event unchanged.
+			withFlag := make(map[string]any, len(item)+1)
+			for k, v := range item {
+				withFlag[k] = v
+			}
+			withFlag["notify"] = inboxDesktopNotify(e.WorkspaceID, recipientID, item)
+			out := make(map[string]any, len(payload))
+			for k, v := range payload {
+				out[k] = v
+			}
+			out["item"] = withFlag
+			e.Payload = out
+		}
 		sendToRecipient(b, e, recipientID)
 	})
 

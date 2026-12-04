@@ -1450,6 +1450,36 @@ each person picks the minimum level that notifies them; the default levels are o
 Rebase check: `push.Store` has `NotificationPrefs`/`IssueLabels`; `registerListeners`'s `inbox:new` handler keeps the
 `inboxDesktopNotify` copy; `decodeNotificationPreferenceRequest` asks `notiflevel.ValidKey` first.
 
+- **Commit:** `feat(notifications): levels per category, with phone and desktop minimums (contango patch 39)`.
+- **Upstream status (v0.14.1):** upstream decides what reaches the **inbox**: every inbox write goes through
+  `inbox.Deliver`, which drops a type whose mute group (assignments, status changes (muted by default), comments,
+  mentions, reactions, updates, agent activity, new issues, `squad_handoffs`) the person muted, and narrows other
+  people's issues to key updates (`others_issues`). OS banners and pushes have one master switch
+  (`system_notifications`) plus `chat_replies`. Upstream has no levels, no per-surface minimum and no quiet hours.
+- **v0.14.1 port (how the two fit):** upstream's mutes are kept as they are and act first: a muted type never becomes
+  an inbox row, so it never pushes. Our levels only decide which delivered rows push to the phone and raise a
+  desktop/web banner; `system_notifications` muted still silences everything (the push dispatcher checks it, with
+  `chat_replies` for chat, before the level gate). Category keys live in their own namespace (`level_<category>`,
+  `push_min_mobile`, `push_min_desktop`), validated by `notiflevel.ValidKey` before upstream's `validNotifValue`.
+  Upstream's preference API answers with `inbox.WithDefaults` + `auto_archive_prompt`; `categories` is added next to
+  them. Writes now go through upstream's atomic PATCH (one key per change, `useUpdateNotificationLevel`, like work
+  hours); upstream's switch patch logic ignores these keys. PATCH cannot delete a key, so **"" means the default**
+  (`ValidKey` accepts it; the settings page stores "" when the default is picked). New upstream types are mapped:
+  `doc_comment` → comments, `doc_mentioned` → mentions, `blockers_done` → status changes, `issue_created` →
+  activity on cards you follow, `project_owner_joined` → priority and date changes, `app_action_result` → agent
+  finished, `app_tool_calls_quota_exceeded` → automation, `app_action_requested`/`app_action_reminder`/
+  `app_connect_requested` → questions and decisions (High: an agent is stopped until the person answers). A test
+  keeps every type in upstream's `inbox.Types()` mapped. The web banner check moved to upstream's
+  `systemNotificationSuppressedByFocus()` and then honours `notify: false`. Category names are translated in all 9
+  locales (`notifications.levels.categories`; a category from a newer server shows the server's English label).
+- **Touches:** ours: `server/internal/notiflevel/*`, `server/cmd/server/notify_levels{,_test}.go`,
+  `packages/core/notification-preferences/levels.ts`, `packages/views/settings/components/notification-levels-setting{,.test}.tsx`.
+  Upstream files: `server/cmd/server/{listeners,main}.go`, `server/internal/handler/notification_preference.go`,
+  `server/internal/push/{apns,dispatcher,dispatcher_test,store_db}.go`, `packages/core/{api/schemas.ts,
+  realtime/use-realtime-sync{,.test}.ts,types/*,package.json}`, `packages/views/settings/components/notifications-tab.tsx`,
+  `packages/views/locales/*/settings.json`.
+- **Drop when:** upstream has per-category push levels or quiet hours.
+
 ### 40. Squad agents may manage a wakeup on their own card
 
 Owner 2026-11-11 (wakeups had to be disabled by hand): an agent's run acts for the

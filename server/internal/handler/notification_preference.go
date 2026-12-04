@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/multica-ai/multica/server/internal/inbox"
 	"github.com/multica-ai/multica/server/internal/logger"
+	"github.com/multica-ai/multica/server/internal/notiflevel"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 )
 
@@ -114,6 +115,7 @@ func (h *Handler) GetNotificationPreferences(w http.ResponseWriter, r *http.Requ
 				"workspace_id":        workspaceID,
 				"preferences":         inbox.WithDefaults(nil),
 				"auto_archive_prompt": false,
+				"categories":          notiflevel.Categories, // contango patch 39
 			})
 			return
 		}
@@ -143,6 +145,14 @@ func decodeNotificationPreferenceRequest(w http.ResponseWriter, r *http.Request)
 	}
 
 	for k, v := range req.Preferences {
+		// Notification levels (contango patch 39): per-category levels and per-surface push minimums.
+		if known, ok := notiflevel.ValidKey(k, v); known {
+			if !ok {
+				writeError(w, http.StatusBadRequest, "invalid value for "+k+": "+v)
+				return nil, false
+			}
+			continue
+		}
 		if !validNotifGroups[k] {
 			writeError(w, http.StatusBadRequest, "invalid preference group: "+k)
 			return nil, false
@@ -193,6 +203,7 @@ func writeNotificationPreferenceResponse(
 		"workspace_id":        workspaceID,
 		"preferences":         inbox.WithDefaults(prefs),
 		"auto_archive_prompt": prompt,
+		"categories":          notiflevel.Categories, // contango patch 39
 	})
 }
 
