@@ -335,7 +335,8 @@
         "decisions": "Decisões",
         "approval": "Precisam da sua aprovação",
         "post_merge": "Mesclados sem você",
-        "else": "Todo o resto"
+        "else": "Todo o resto",
+        "notices": "Lembretes"
       },
       "tab_empty": "Nada nesta aba",
       "open_squad": "Abrir a tela da equipe",
@@ -420,7 +421,8 @@
       "confirm_archive_title_other": "Arquivar {{count}} cartões?",
       "confirm_archive_description": "Todas as entradas da caixa de entrada nesses cartões vão para Arquivados. Você pode restaurá-las de lá.",
       "confirm_archive": "Arquivar",
-      "archive": "Arquivar"
+      "archive": "Arquivar",
+      "notice": "Lembrete"
     }
   }
 }

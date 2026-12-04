@@ -327,6 +327,7 @@
       "today_empty": "対応待ちはありません",
       "today_more_other": "残り {{count}} 件:",
       "alert": "チームアラート",
+      "notice": "リマインダー",
       "frees_other": "{{count}} 件が進む",
       "card_hours": "{{hours}} カード時間の損失",
       "asked": "{{time}} に依頼",
@@ -396,7 +397,8 @@
         "decisions": "判断",
         "approval": "承認待ち",
         "post_merge": "あなた抜きでマージ済み",
-        "else": "その他"
+        "else": "その他",
+        "notices": "リマインダー"
       },
       "tab_empty": "このタブには何もありません",
       "open_squad": "チーム画面を開く"
