@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -2147,6 +2148,40 @@ func agentAnswersMemberWhoNamedIt(parent *db.Comment, agentID string) bool {
 	return false
 }
 
+// agentRunAnswersMemberWhoNamedIt reports whether the agent run that wrote a comment was started by a live human
+// comment that names that agent (Contango patch 37): its untagged comment answers that human, even top-level.
+func (h *Handler) agentRunAnswersMemberWhoNamedIt(ctx context.Context, taskID pgtype.UUID, agentID string) bool {
+	if !taskID.Valid {
+		return false
+	}
+	task, err := h.Queries.GetAgentTask(ctx, taskID)
+	if err != nil || !task.TriggerCommentID.Valid || uuidToString(task.AgentID) != agentID {
+		return false
+	}
+	trigger, err := h.Queries.GetComment(ctx, task.TriggerCommentID)
+	if err != nil {
+		return false
+	}
+	return agentAnswersMemberWhoNamedIt(&trigger, agentID)
+}
+
+// isOperatorAskComment: a [NEEDS OPERATOR] ask is for the operator's ask watcher, not the squad leader
+// (Contango patch 37; such leader wakes were almost always empty).
+func isOperatorAskComment(content string) bool {
+	return operatorAskRE.MatchString(content)
+}
+
+var operatorAskRE = regexp.MustCompile(`^\s*(?:/note\s+)?(?:\*\*)?\[NEEDS OPERATOR\]`)
+
+// isStatusOnlyAgentComment: an agent comment that only says it is waiting, withdrew an ask or already did what was
+// asked gives the leader nothing to route (Contango patch 37: such leader wakes ended without a comment). Conservative on purpose: only openers that were always empty.
+func isStatusOnlyAgentComment(content string) bool {
+	return statusOnlyRE.MatchString(content)
+}
+
+var statusOnlyRE = regexp.MustCompile(`(?i)^\s*(?:\*\*)?(?:still waiting|waiting for|waiting on|i'm waiting|i am waiting|ask withdrawn|` +
+	`watch is armed|nothing is needed|nothing to do|nothing else from|there's nothing|recorded your|already done:|already posted:|no action needed)\b`)
+
 // triggerTasksForComment resolves and enqueues the comment's agent triggers and
 // returns the per-target outcomes for explicit @agent / @squad mentions
 // (MUL-4525 §2): blocked mentions from resolution plus queued / coalesced /
@@ -2945,6 +2980,15 @@ func (h *Handler) computeCommentAgentTriggers(ctx context.Context, issue db.Issu
 			h.agentAnswersMemberInThread(ctx, issue, parentComment, actorID, opts.AuthoringTaskID)) {
 			return nil, nil
 		}
+		// Contango patch 37: a reply to the last agent should not also wake the leader, and
+		// the same holds for a top-level answer, when the run that wrote it was started by a human's
+		// comment naming this agent. And an operator ask or a status-only note asks the leader nothing; in
+		// direct handoff mode those two still go back to the leader (upstream's guard: a member reply that
+		// names no next owner returns to the leader, so the handoff loop cannot stall).
+		if actorType == "agent" && (h.agentRunAnswersMemberWhoNamedIt(ctx, opts.AuthoringTaskID, actorID) ||
+			(!memberHandoff && (isOperatorAskComment(content) || isStatusOnlyAgentComment(content)))) {
+			return nil, nil
+		}
 		return h.routeAgentCommentFallback(ctx, issue, parentComment, mentions, actorType, actorID, memberHandoff, opts), nil
 	}
 
@@ -2984,6 +3028,8 @@ func (h *Handler) computeCommentAgentTriggers(ctx context.Context, issue db.Issu
 		}
 	}
 
+	// A new top-level comment starts a new thread, and with no tag the leader is its natural
+	// default. A reply inside a thread goes to the agent that thread is with (routeUntaggedThreadReply, patch 36).
 	if trigger, ok := h.routeAssigneeFallback(ctx, issue, actorType, actorID, opts); ok {
 		return []commentAgentTrigger{trigger}, nil
 	}
