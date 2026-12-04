@@ -585,11 +585,20 @@ const InboxItemSchema: z.ZodType<InboxItem> = z.object({
   // numbers (children_done records `total` and `stage` as ints). Renderers read
   // strings, so scalars are stringified; any other value is dropped so one
   // unexpected field cannot fail the array parse and blank the whole Inbox.
-  details: z.preprocess(
-    normalizeInboxDetails,
-    z.record(z.string(), z.string()).nullable().default(null),
-  ),
-}).loose();
+  // A contango smart-inbox `signal` (docs/contango/SMART-INBOX.md) keeps its
+  // details as sent: its `actions`/`replies` arrays and `rank` object are read
+  // through core's `signalDetails`, which validates them per field.
+  details: z.unknown(),
+}).loose().transform((item) => ({
+  ...item,
+  details: (item.type === "signal" ? signalRowDetails(item.details) : normalizeInboxDetails(item.details)) as
+    | InboxItem["details"]
+    | null,
+})) as unknown as z.ZodType<InboxItem>;
+
+function signalRowDetails(value: unknown): unknown {
+  return value != null && typeof value === "object" && !Array.isArray(value) ? value : null;
+}
 
 function normalizeInboxDetails(value: unknown): unknown {
   if (value == null || typeof value !== "object" || Array.isArray(value)) {
