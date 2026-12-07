@@ -215,8 +215,9 @@ in dry-run mode. Tear it down and delete the dump afterwards.
 
 Merge first, then deploy from what is merged; never deploy from a branch.
 
-1. The owner approves; `contango/main` moves to the rebase branch (a rewrite: tag the old head, e.g.
-   `contango/main-before-$NEW`, for rollback). The fork's image workflows (`contango-backend-image.yml`,
+1. `contango/main` always moves to the rebase branch as part of the upgrade; the owner's approval of the
+   upgrade covers it, so it needs no separate ask. It is a rewrite: first tag the old head
+   `contango/main-before-$NEW` and push the tag, then `git push --force-with-lease origin HEAD:contango/main`. The fork's image workflows (`contango-backend-image.yml`,
    `contango-web-image.yml`) build the images; pin them **by digest** only.
 2. Update the image pins in the deployment's own repository, owner approval, merge, deploy from its main.
 3. Diff the live deploy files against that repository first (live can carry env the repository lacks) and change
