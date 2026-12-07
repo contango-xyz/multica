@@ -237,9 +237,14 @@ file change only the Multica lines (it can carry other people's undeployed pins)
 
 ## 9. Desktop and iOS
 
-Tag the merged commit `v<upstream>-contango.<n>` (e.g. `v0.14.1-contango.1`) and push the tag; the release job
-builds the desktop app for our update feed and the iOS app for TestFlight. Details:
-[desktop-release.md](desktop-release.md).
+Every upgrade ships the apps too: the upgrade is not done until the desktop app is on our update feed and the iOS
+app is on TestFlight, built from the deployed commit.
+
+Tag the deployed commit `v<upstream>-contango.<n>` (e.g. `v0.14.1-contango.1`) and push the tag; the release job
+picks up the newest unreleased tag and builds the desktop app for our update feed and the iOS app for TestFlight.
+Don't run the build scripts by hand while the job may pick the tag up: two builds share one checkout and break
+each other. Before tagging, make sure the build machine has the Go version from `server/go.mod`: since v0.14 the
+desktop app bundles the CLI and builds it. Details: [desktop-release.md](desktop-release.md).
 
 ## 10. Outside tooling
 
