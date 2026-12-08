@@ -350,3 +350,20 @@ it("omits the header New button and exposes New doc / New folder menus on each s
     }),
   );
 });
+
+it("offers no changes on a read-only folder or the docs in it", async () => {
+  qc.setQueryData(docKeys.tree("ws"), {
+    folders: [folder("mirror", "Mirror", null, { readOnly: true }), folder("nested", "Nested", "mirror")],
+    docs: [doc("inside", "Inside", "nested"), doc("open", "Open")],
+  });
+  renderTree();
+  fireEvent.click(screen.getByRole("button", { name: "Mirror" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Nested" }));
+  await screen.findByRole("link", { name: "Inside" });
+
+  for (const name of ["Mirror", "Nested", "Inside"]) {
+    expect(screen.queryByRole("button", { name: `More actions for ${name}` })).toBeNull();
+  }
+  expect(screen.queryByRole("button", { name: "New doc in Mirror" })).toBeNull();
+  expect(screen.getByRole("button", { name: "More actions for Open" })).toBeTruthy();
+});

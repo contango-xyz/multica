@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useWorkspaceId } from "@multica/core/hooks";
 import { useWorkspacePaths } from "@multica/core/paths";
-import { docTreeOptions, sortDocNodes } from "@multica/core/docs";
+import { docTreeOptions, isDocFolderReadOnly, sortDocNodes } from "@multica/core/docs";
 import {
   AlertCircle,
   FileQuestion,
@@ -153,7 +153,8 @@ export function DocsHomePage({
           title: folder.title,
         })}
         actions={
-          <>
+          // Nothing is added to a mirrored folder here (contango patch 52).
+          isDocFolderReadOnly(tree.data?.folders ?? [], folder.id) ? undefined : <>
             <Button
               type="button"
               size="sm"

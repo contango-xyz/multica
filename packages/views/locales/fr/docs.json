@@ -189,5 +189,8 @@
     "make_private_confirm": "Déplacer vers Moi uniquement",
     "published_toast": "Publié dans l'espace de travail",
     "made_private_toast": "Déplacé vers Moi uniquement"
+  },
+  "read_only": {
+    "banner": "Miroir en lecture seule. Commentez un passage pour proposer une modification ; les modifications arrivent par le dépôt source."
   }
 }

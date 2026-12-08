@@ -188,5 +188,8 @@
     "make_private_confirm": "나만 보기로 이동",
     "published_toast": "워크스페이스에 공개됨",
     "made_private_toast": "나만 보기로 이동됨"
+  },
+  "read_only": {
+    "banner": "읽기 전용 미러입니다. 변경을 제안하려면 해당 부분에 댓글을 남기세요. 변경 사항은 원본 저장소를 통해 반영됩니다."
   }
 }

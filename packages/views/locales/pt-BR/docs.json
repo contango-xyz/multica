@@ -189,5 +189,8 @@
     "make_private_confirm": "Mover para Somente eu",
     "published_toast": "Publicado no espaço de trabalho",
     "made_private_toast": "Movido para Somente eu"
+  },
+  "read_only": {
+    "banner": "Espelho somente leitura. Comente um trecho para propor uma alteração; as alterações chegam pelo repositório de origem."
   }
 }

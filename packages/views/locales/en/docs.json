@@ -189,5 +189,8 @@
     "make_private_confirm": "Make private",
     "published_toast": "Published to workspace",
     "made_private_toast": "Moved to Only me"
+  },
+  "read_only": {
+    "banner": "Read-only mirror. Comment on a passage to propose a change; changes land through the source repository."
   }
 }

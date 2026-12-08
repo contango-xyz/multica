@@ -87,6 +87,7 @@ import {
   folderAncestry,
   removeDocDraft,
   sortDocNodes,
+  isDocFolderReadOnly,
   useCreateDoc,
   useCreateDocFolder,
   useDeleteDoc,
@@ -709,6 +710,17 @@ export function DocTree() {
   const canDelete = useCanDeleteDoc();
   const canReclaim = useCanReclaimDoc();
 
+  // Mirrored folders and their docs are only read here (contango patch 52).
+  const readOnlyFolders = useMemo(
+    () => new Set(folders.filter((f) => isDocFolderReadOnly(folders, f.id)).map((f) => f.id)),
+    [folders],
+  );
+  const itemReadOnly = (item: Item) =>
+    item.kind === "doc"
+      ? item.item.readOnly === true ||
+        (item.item.folderId !== null && readOnlyFolders.has(item.item.folderId))
+      : readOnlyFolders.has(item.item.id);
+
   // --- Drag & drop (@dnd-kit) ---
   const [dragged, setDragged] = useState<Item | null>(null);
   const [dropIntent, setDropIntent] = useState<DocDropIntent | null>(null);
@@ -774,7 +786,7 @@ export function DocTree() {
             ? activeRect.top + activeRect.height / 2
             : rect.top + rect.height / 2;
       const ratio = rect.height > 0 ? Math.min(1, Math.max(0, (pointerY - rect.top) / rect.height)) : 0.5;
-      return resolveDocDropIntent({
+      const intent = resolveDocDropIntent({
         dragged: activeItem,
         overItem,
         overIsRoot: false,
@@ -782,8 +794,10 @@ export function DocTree() {
         overFolderExpanded: overItem.kind === "folder" && expandedSet.has(overItem.item.id),
         folders,
       });
+      const destination = intent?.kind === "into" ? intent.folderId : intent?.parentId;
+      return destination && readOnlyFolders.has(destination) ? null : intent;
     },
-    [folders, expandedSet],
+    [folders, expandedSet, readOnlyFolders],
   );
 
   const skipDropAnimationRef = useRef(false);
@@ -1000,6 +1014,7 @@ export function DocTree() {
 
   // Right-click opens the same menu at the cursor.
   const menu = (target: Item, rowMenu: RowMenu) => {
+    if (itemReadOnly(target)) return null;
     const targetVis = itemVisibility(target.item);
     return (
       <DropdownMenu open={rowMenu.menu.open} onOpenChange={rowMenu.onOpenChange}>
@@ -1187,7 +1202,8 @@ export function DocTree() {
               isDragging={
                 dragged?.kind === "folder" && dragged.item.id === folder.id
               }
-              actions={(rowMenu) => (
+              readOnly={itemReadOnly(item)}
+              actions={(rowMenu) => itemReadOnly(item) ? null : (
                 <>
                   <button
                     type="button"
@@ -1244,6 +1260,7 @@ export function DocTree() {
               dropLine={dropLine}
               isDragging={dragged?.kind === "doc" && dragged.item.id === doc.id}
               linkProps={prefetchDoc(doc.id)}
+              readOnly={itemReadOnly(item)}
               actions={(rowMenu) => menu(item, rowMenu)}
             />
           );
@@ -1470,6 +1487,7 @@ function DocItem({
   dropLine,
   isDragging,
   linkProps,
+  readOnly,
   actions,
 }: {
   item: Extract<Item, { kind: "doc" }>;
@@ -1481,6 +1499,8 @@ function DocItem({
   onCancelRename: () => void;
   dropLine: "before" | "after" | null;
   isDragging: boolean;
+  /** Never dragged, and without a row menu. */
+  readOnly: boolean;
   linkProps: Record<string, unknown>;
   actions: (rowMenu: RowMenu) => ReactNode;
 }) {
@@ -1490,7 +1510,7 @@ function DocItem({
   const { listeners, setNodeRef: setDragRef } = useDraggable({
     id,
     data: { item },
-    disabled: isRenaming,
+    disabled: isRenaming || readOnly,
   });
   const { setNodeRef: setDropRef } = useDroppable({
     id,
@@ -1511,7 +1531,7 @@ function DocItem({
       {...panelRowAnchor(active)}
       data-doc-id={item.item.id}
       data-menu-open={rowMenu.menu.open ? "" : undefined}
-      onContextMenu={openRowMenu(rowMenu)}
+      onContextMenu={readOnly ? undefined : openRowMenu(rowMenu)}
       className={cn(
         PANEL_ROW_CLASS,
         panelRowStateClass(active),
@@ -1565,6 +1585,7 @@ function DocFolderItem({
   isDropTarget,
   dropLine,
   isDragging,
+  readOnly,
   actions,
   children,
 }: {
@@ -1579,6 +1600,8 @@ function DocFolderItem({
   isDropTarget: boolean;
   dropLine: "before" | "after" | null;
   isDragging: boolean;
+  /** Never dragged, and without a row menu. */
+  readOnly: boolean;
   actions: (rowMenu: RowMenu) => ReactNode;
   children: ReactNode;
 }) {
@@ -1589,7 +1612,7 @@ function DocFolderItem({
   const { listeners, setNodeRef: setDragRef } = useDraggable({
     id,
     data: { item },
-    disabled: isRenaming,
+    disabled: isRenaming || readOnly,
   });
   const { setNodeRef: setDropRef } = useDroppable({
     id,
@@ -1621,7 +1644,7 @@ function DocFolderItem({
         data-located={located ? "" : undefined}
         data-menu-open={rowMenu.menu.open ? "" : undefined}
         {...listeners}
-        onContextMenu={openRowMenu(rowMenu)}
+        onContextMenu={readOnly ? undefined : openRowMenu(rowMenu)}
         className={cn(
           PANEL_ROW_CLASS,
           panelRowStateClass(false),

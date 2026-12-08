@@ -4,6 +4,8 @@ import {
   canMoveFolder,
   computeFolderStats,
   folderAncestry,
+  isDocFolderReadOnly,
+  isDocReadOnly,
   sortDocNodes,
 } from "./tree";
 import type { DocFolder, DocSummary } from "../types";
@@ -129,5 +131,23 @@ describe("computeFolderStats", () => {
     expect(docCounts.get("empty")).toBe(0);
     expect(latestUpdated.get("root")).toBe("2026-01-09T00:00:00Z");
     expect(latestUpdated.get("sub")).toBe("2026-01-09T00:00:00Z");
+  });
+});
+
+describe("read-only doc folders", () => {
+  const folders = [
+    { ...folder("mirror", null), readOnly: true },
+    folder("nested", "mirror"),
+    folder("other", null),
+  ];
+  it("inherits from any ancestor; the top level never is", () => {
+    expect(isDocFolderReadOnly(folders, "nested")).toBe(true);
+    expect(isDocFolderReadOnly(folders, "other")).toBe(false);
+    expect(isDocFolderReadOnly(folders, null)).toBe(false);
+  });
+  it("a doc is read-only by its own flag or its folder", () => {
+    expect(isDocReadOnly(folders, { folderId: "nested", readOnly: false })).toBe(true);
+    expect(isDocReadOnly(folders, { folderId: null, readOnly: true })).toBe(true);
+    expect(isDocReadOnly(folders, { folderId: "other" })).toBe(false);
   });
 });

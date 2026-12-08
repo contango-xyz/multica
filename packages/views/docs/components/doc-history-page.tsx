@@ -8,9 +8,11 @@ import { Button } from "@multica/ui/components/ui/button";
 import { UI_EASE_OUT } from "@multica/ui/lib/motion";
 import {
   docDetailOptions,
+  docTreeOptions,
   docVersionsOptions,
   docVersionOptions,
   isDocNotFound,
+  isDocReadOnly,
   useUpdateDoc,
 } from "@multica/core/docs";
 import { useWorkspaceId } from "@multica/core/hooks";
@@ -31,6 +33,9 @@ export function DocHistoryPage({ docId }: { docId: string }) {
   const { getActorName } = useActorName();
   const doc = useQuery(docDetailOptions(wsId, docId));
   const versions = useQuery(docVersionsOptions(wsId, docId));
+  const tree = useQuery(docTreeOptions(wsId));
+  // A mirrored doc is never restored here (contango patch 52).
+  const readOnly = !!doc.data && isDocReadOnly(tree.data?.folders ?? [], doc.data);
   const [selected, setSelected] = useState<number | null>(null);
   const number = selected ?? versions.data?.[0]?.number ?? 1;
   const selectedVersion = versions.data?.find((v) => v.number === number);
@@ -135,7 +140,7 @@ export function DocHistoryPage({ docId }: { docId: string }) {
                   <h1 className="min-w-0 flex-1 text-display-sm font-semibold leading-snug wrap-anywhere">
                     {version.data.title || t(($) => $.untitled)}
                   </h1>
-                  <Button
+                  {!readOnly && <Button
                     variant="outline"
                     size="sm"
                     className="shrink-0"
@@ -148,7 +153,7 @@ export function DocHistoryPage({ docId }: { docId: string }) {
                     onClick={() => void restore()}
                   >
                     {t(($) => $.history.restore)}
-                  </Button>
+                  </Button>}
                 </div>
                 {selectedVersion?.docThreadId && (
                   <AppLink

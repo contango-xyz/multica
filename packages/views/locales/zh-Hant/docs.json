@@ -188,5 +188,8 @@
     "make_private_confirm": "移至僅自己",
     "published_toast": "已發布到工作區",
     "made_private_toast": "已轉為僅自己可見"
+  },
+  "read_only": {
+    "banner": "唯讀鏡像。選取一段文字留言以提議修改；修改會透過來源儲存庫合入。"
   }
 }
