@@ -144,6 +144,25 @@ describe("EditorBubbleMenu accessibility", () => {
     if (codeBlock) expect(screen.queryByLabelText("Bold")).not.toBeInTheDocument();
   });
 
+  it("offers only the selection action in a read-only editor, and nothing without one", () => {
+    const editor = createEditor();
+    Object.defineProperty(editor, "isInitialized", { value: true });
+    Object.defineProperty(editor, "isEditable", { value: false });
+    const onSelect = vi.fn();
+    const { container, rerender } = render(<EditorBubbleMenu editor={editor} selectionAction={{ label: "Comment", onSelect }} />);
+    const transaction = vi.mocked(editor.on).mock.calls.find(([event]) => event === "transaction")?.[1] as (() => void);
+    act(() => transaction());
+    fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+    expect(onSelect).toHaveBeenCalledOnce();
+    expect(screen.queryByLabelText("Bold")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Quote")).not.toBeInTheDocument();
+
+    rerender(<EditorBubbleMenu editor={editor} />);
+    const latest = vi.mocked(editor.on).mock.calls.filter(([event]) => event === "transaction").at(-1)?.[1] as (() => void);
+    act(() => latest());
+    expect(container.querySelector('[data-mc="editor-toolbar"]')).toHaveAttribute("data-state", "closed");
+  });
+
   it("gives every icon-only formatting control an accessible name", () => {
     render(
       <EditorBubbleMenu editor={createEditor()} currentIssueId="issue-parent" />,

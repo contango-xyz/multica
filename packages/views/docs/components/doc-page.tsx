@@ -38,6 +38,7 @@ import {
   folderAncestry,
   holdLiveDoc,
   isDocNotFound,
+  isDocReadOnly,
 } from "@multica/core/docs";
 import { useAuthStore } from "@multica/core/auth";
 import { useWorkspaceId } from "@multica/core/hooks";
@@ -70,6 +71,7 @@ import { MoveDialog } from "./move-dialog";
 import { DeleteDocDialog } from "./doc-tree";
 import { useCanDeleteDoc } from "./use-can-delete-doc";
 import { DocNotFound } from "./doc-not-found";
+import { DocReadOnlyBanner } from "./doc-read-only";
 
 /** How long the page waits for the doc's live session info before showing
  *  the doc without it. The two requests leave together, so this is rarely
@@ -282,14 +284,16 @@ function DocEditor({ doc, restoreScroll }: { doc: Doc; restoreScroll: boolean })
   const collab = useDocCollab(doc.id, doc.content);
   const live = collab.mode === "live" ? collab : null;
   const solo = collab.mode === "solo";
-  const { draft, status, dirty, change, retry, reload, setAside } = useDocDraft(doc, solo);
+  // A mirrored doc is read and discussed here, never changed (contango patch 52).
+  const readOnly = isDocReadOnly(tree?.folders ?? [], doc);
+  const { draft, status, dirty, change, retry, reload, setAside } = useDocDraft(doc, solo && !readOnly);
   const liveTitle = useLiveDocTitle(doc, !!live);
   // The live editor appears once its Tiptap instance exists; until then the
   // static copy stands in, so the body never goes blank.
   const [editorReadyFor, setEditorReadyFor] = useState<number | null>(null);
   const showLiveEditor = !!live?.ready && editorReadyFor === live.generation;
   useEffect(() => {
-    if (solo) {
+    if (solo && !readOnly) {
       const title = liveTitle.take();
       const content = collab.carried ?? null;
       if (title !== null || content !== null) {
@@ -437,7 +441,7 @@ function DocEditor({ doc, restoreScroll }: { doc: Doc; restoreScroll: boolean })
                 titleFailed={liveTitle.failed}
                 onRetryTitle={liveTitle.retry}
               />
-            ) : collab.mode === "checking" ? null : (
+            ) : collab.mode === "checking" || readOnly ? null : (
             <span role="status" className="px-1 text-caption text-muted-foreground">
               {status === "error" ? (
                 <Button size="xs" variant="ghost" onClick={() => void retry()}>
@@ -490,12 +494,14 @@ function DocEditor({ doc, restoreScroll }: { doc: Doc; restoreScroll: boolean })
                   <History />
                   {t(($) => $.actions.history)}
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => setMoving(true)}>
-                  <FolderInput />
-                  {t(($) => $.actions.move)}
-                </DropdownMenuItem>
-                {canDelete && (
+                {!readOnly && <DropdownMenuSeparator />}
+                {!readOnly && (
+                  <DropdownMenuItem onClick={() => setMoving(true)}>
+                    <FolderInput />
+                    {t(($) => $.actions.move)}
+                  </DropdownMenuItem>
+                )}
+                {canDelete && !readOnly && (
                   <DropdownMenuItem
                     variant="destructive"
                     onClick={() => setDeleting(true)}
@@ -509,7 +515,8 @@ function DocEditor({ doc, restoreScroll }: { doc: Doc; restoreScroll: boolean })
           </>
         }
       />
-      {solo && status === "conflict" && (
+      {readOnly && <DocReadOnlyBanner />}
+      {solo && !readOnly && status === "conflict" && (
         <div
           role="alert"
           className="flex flex-wrap items-center gap-2 border-b bg-warning/10 px-6 py-2 text-body"
@@ -550,6 +557,13 @@ function DocEditor({ doc, restoreScroll }: { doc: Doc; restoreScroll: boolean })
                   />
                 </details>
               )}
+              {readOnly ? (
+                <h1 className={DOC_TITLE_CLASS}>
+                  {doc.title || (
+                    <span className="text-muted-foreground">{t(($) => $.untitled)}</span>
+                  )}
+                </h1>
+              ) : (
               <DocTitleInput
                 ariaLabel={t(($) => $.editor.title_label)}
                 value={titleValue}
@@ -561,6 +575,7 @@ function DocEditor({ doc, restoreScroll }: { doc: Doc; restoreScroll: boolean })
                 }
                 onBlur={solo ? undefined : liveTitle.blur}
               />
+              )}
               <div className="mt-3 mb-8 flex items-center gap-2 text-caption text-muted-foreground">
                 <ActorAvatar
                   actorType={doc.updatedByType}
@@ -610,15 +625,16 @@ function DocEditor({ doc, restoreScroll }: { doc: Doc; restoreScroll: boolean })
                     {live?.ready && (
                       <div hidden={!showLiveEditor}>
                         <ContentEditor
-                          key={live.generation}
+                          key={`${live.generation}:${readOnly}`}
                           collaboration={live.collaboration}
                           onReady={() => setEditorReadyFor(live.generation)}
                           selectionAction={commentAction}
+                          readOnly={readOnly}
                           placeholder={t(($) => $.editor.placeholder)}
-                          enableSlashCommands
+                          enableSlashCommands={!readOnly}
                           slashCommandMode="blocks"
-                          showBlockHandles
-                          onUploadFile={uploadFile}
+                          showBlockHandles={!readOnly}
+                          onUploadFile={readOnly ? undefined : uploadFile}
                           className="min-h-80"
                         />
                       </div>
@@ -626,16 +642,18 @@ function DocEditor({ doc, restoreScroll }: { doc: Doc; restoreScroll: boolean })
                   </>
                 ) : (
                 <ContentEditor
+                  key={readOnly ? "read-only" : "editable"}
                   ref={soloEditor}
                   selectionAction={commentAction}
-                  value={draft.content}
-                  onUpdate={(content) => change({ content })}
-                  flushPendingOnUnmount
+                  readOnly={readOnly}
+                  value={readOnly ? doc.content : draft.content}
+                  onUpdate={readOnly ? undefined : (content) => change({ content })}
+                  flushPendingOnUnmount={!readOnly}
                   placeholder={t(($) => $.editor.placeholder)}
-                  enableSlashCommands
+                  enableSlashCommands={!readOnly}
                   slashCommandMode="blocks"
-                  showBlockHandles
-                  onUploadFile={uploadFile}
+                  showBlockHandles={!readOnly}
+                  onUploadFile={readOnly ? undefined : uploadFile}
                   className="min-h-80"
                 />
                 )}

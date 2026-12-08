@@ -144,5 +144,8 @@
       "change": "Runbook · added 4 steps",
       "from_comment": "From a comment"
     }
+  },
+  "read_only": {
+    "banner": "Read-only mirror. Comment on a passage to propose a change; changes land through the source repository."
   }
 }

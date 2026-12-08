@@ -16,6 +16,7 @@ import { cn } from "@multica/ui/lib/utils";
 import {
   canMoveFolder,
   docTreeOptions,
+  isDocFolderReadOnly,
   useMoveDoc,
   useMoveDocFolder,
 } from "@multica/core/docs";
@@ -84,8 +85,9 @@ export function MoveDialog({
 
   const allowed = (folderId: string | null) =>
     !target ||
-    target.kind === "doc" ||
-    (folderId !== target.id && canMoveFolder(folders, target.id, folderId));
+    (!isDocFolderReadOnly(folders, folderId) &&
+      (target.kind === "doc" ||
+        (folderId !== target.id && canMoveFolder(folders, target.id, folderId))));
 
   const close = () => {
     setSelected(undefined);

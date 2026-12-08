@@ -81,7 +81,8 @@ import {
 // Helpers
 
 function shouldShowBubbleMenu(editor: Editor, hasSelectionAction = false): boolean {
-  if (!editor.isEditable) return false;
+  // A read-only editor offers only the selection action (contango patch 52).
+  if (!editor.isEditable && !hasSelectionAction) return false;
   const { selection } = editor.state;
   if (selection.empty) return false;
   const { from, to } = selection;
@@ -645,7 +646,7 @@ function EditorBubbleMenu({
       ) : (
         <TooltipProvider delay={300}>
           <div className="bubble-menu">
-            {!fmt.codeBlock && <>
+            {!fmt.codeBlock && editor.isEditable && <>
             <MarkButton editor={editor} mark="bold" icon={Bold} label={t(($) => $.bubble_menu.bold)} shortcut={createShortcutChord("B", { primary: true })} isActive={fmt.bold} />
             <MarkButton editor={editor} mark="italic" icon={Italic} label={t(($) => $.bubble_menu.italic)} shortcut={createShortcutChord("I", { primary: true })} isActive={fmt.italic} />
             <MarkButton editor={editor} mark="strike" icon={Strikethrough} label={t(($) => $.bubble_menu.strikethrough)} shortcut={createShortcutChord("S", { primary: true, shift: true })} isActive={fmt.strike} />
@@ -710,7 +711,7 @@ function EditorBubbleMenu({
             )}
             </>}
             {selectionAction && <>
-              {!fmt.codeBlock && <Separator orientation="vertical" className="mx-0.5 h-5" />}
+              {!fmt.codeBlock && editor.isEditable && <Separator orientation="vertical" className="mx-0.5 h-5" />}
               <Tooltip>
                 <TooltipTrigger render={
                   <button type="button" className={toggleVariants({ size: "sm" })}

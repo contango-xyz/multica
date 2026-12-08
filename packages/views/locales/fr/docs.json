@@ -144,5 +144,8 @@
       "change": "Procédure · 4 étapes ajoutées",
       "from_comment": "Depuis un commentaire"
     }
+  },
+  "read_only": {
+    "banner": "Miroir en lecture seule. Commentez un passage pour proposer une modification ; les modifications arrivent par le dépôt source."
   }
 }

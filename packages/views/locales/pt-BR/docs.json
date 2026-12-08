@@ -144,5 +144,8 @@
       "change": "Runbook · 4 passos adicionados",
       "from_comment": "De um comentário"
     }
+  },
+  "read_only": {
+    "banner": "Espelho somente leitura. Comente um trecho para propor uma alteração; as alterações chegam pelo repositório de origem."
   }
 }

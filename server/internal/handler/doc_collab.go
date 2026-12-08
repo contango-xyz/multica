@@ -243,6 +243,7 @@ func (h *Handler) CreateDocCollabTicket(w http.ResponseWriter, r *http.Request) 
 		Document:    document,
 		WorkspaceID: workspaceID,
 		Actor:       h.collabActor(r.Context(), actorType, actorID),
+		ReadOnly:    h.docReadOnlyFor(r, userID, wsUUID, doc.FolderID),
 		IssuedAt:    checked,
 		ExpiresAt:   expires,
 	})
@@ -455,6 +456,9 @@ func (h *Handler) EditDoc(w http.ResponseWriter, r *http.Request) {
 	}
 	actorType, actorID := h.resolveActor(r, userID, workspaceID)
 	taskID, issueID := h.docTaskContext(r, actorType)
+	if !h.allowDocWrite(w, r, h.Queries, wsUUID, userID, docUUID) {
+		return
+	}
 
 	ctx := r.Context()
 	if h.Collab != nil {

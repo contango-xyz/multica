@@ -42,6 +42,8 @@ type DocSummaryResponse struct {
 	UpdatedByID   string  `json:"updated_by_id"`
 	CreatedAt     string  `json:"created_at"`
 	UpdatedAt     string  `json:"updated_at"`
+	// ReadOnly: the caller cannot change this doc (contango patch 52).
+	ReadOnly bool `json:"read_only"`
 }
 
 type DocResponse struct {
@@ -58,6 +60,9 @@ type DocFolderResponse struct {
 	CreatedByID   string  `json:"created_by_id"`
 	CreatedAt     string  `json:"created_at"`
 	UpdatedAt     string  `json:"updated_at"`
+	// ReadOnly: the caller cannot change this folder or what is in it
+	// (contango patch 52).
+	ReadOnly bool `json:"read_only"`
 }
 
 type DocVersionResponse struct {
@@ -277,7 +282,7 @@ func requireDocFolder(ctx context.Context, w http.ResponseWriter, q *db.Queries,
 // ListDocTree returns every folder and doc (metadata only) in the workspace.
 // Knowledge bases are small enough that the client builds the tree itself.
 func (h *Handler) ListDocTree(w http.ResponseWriter, r *http.Request) {
-	_, wsUUID, _, ok := h.docWorkspace(w, r)
+	userID, wsUUID, _, ok := h.docWorkspace(w, r)
 	if !ok {
 		return
 	}
@@ -299,6 +304,7 @@ func (h *Handler) ListDocTree(w http.ResponseWriter, r *http.Request) {
 	for i, d := range docs {
 		docResp[i] = docListRowToSummary(d)
 	}
+	h.markReadOnlyDocTree(r, userID, wsUUID, folders, folderResp, docResp)
 	writeJSON(w, http.StatusOK, map[string]any{"folders": folderResp, "docs": docResp})
 }
 
@@ -322,7 +328,9 @@ func (h *Handler) GetDoc(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	writeJSON(w, http.StatusOK, DocResponse{DocSummaryResponse: docToSummary(doc), Content: doc.Content})
+	resp := DocResponse{DocSummaryResponse: docToSummary(doc), Content: doc.Content}
+	resp.ReadOnly = h.docReadOnlyFor(r, userID, wsUUID, doc.FolderID)
+	writeJSON(w, http.StatusOK, resp)
 }
 
 type CreateDocRequest struct {
@@ -367,7 +375,7 @@ func (h *Handler) CreateDoc(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folderUUID, ok := requireDocFolder(ctx, w, qtx, wsUUID, req.FolderID, "folder_id")
-	if !ok {
+	if !ok || !h.allowDocTreeWrite(w, r, qtx, wsUUID, userID, "folder", folderUUID) {
 		return
 	}
 	doc, err := qtx.CreateDoc(ctx, db.CreateDocParams{
@@ -473,6 +481,9 @@ func (h *Handler) UpdateDoc(w http.ResponseWriter, r *http.Request) {
 
 	actorType, actorID := h.resolveActor(r, userID, workspaceID)
 	taskID, issueID := h.docTaskContext(r, actorType)
+	if !h.allowDocWrite(w, r, h.Queries, wsUUID, userID, docUUID) {
+		return
+	}
 
 	ctx := r.Context()
 	if h.Collab != nil {
@@ -584,7 +595,7 @@ func (h *Handler) MoveDoc(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folderUUID, ok := requireDocFolder(ctx, w, qtx, wsUUID, req.FolderID, "folder_id")
-	if !ok {
+	if !ok || !h.allowDocWrite(w, r, qtx, wsUUID, userID, docUUID, folderUUID) {
 		return
 	}
 	doc, err := qtx.MoveDoc(ctx, db.MoveDocParams{FolderID: folderUUID, ID: docUUID, WorkspaceID: wsUUID})
@@ -631,7 +642,7 @@ func (h *Handler) DeleteDoc(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if !h.requireDocDeletionFor(w, r, doc) {
+	if !h.requireDocDeletionFor(w, r, doc) || !h.allowDocTreeWrite(w, r, q, wsUUID, userID, "doc", doc.FolderID) {
 		return
 	}
 	if err = q.DeleteDoc(ctx, db.DeleteDocParams{ID: id, WorkspaceID: wsUUID}); err != nil {
@@ -780,7 +791,7 @@ func (h *Handler) CreateDocFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	parentUUID, ok := requireDocFolder(ctx, w, qtx, wsUUID, req.ParentID, "parent_id")
-	if !ok {
+	if !ok || !h.allowDocTreeWrite(w, r, qtx, wsUUID, userID, "folder", parentUUID) {
 		return
 	}
 	folder, err := qtx.CreateDocFolder(ctx, db.CreateDocFolderParams{
@@ -823,7 +834,7 @@ func (h *Handler) UpdateDocFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Title = strings.TrimSpace(sanitizeNullBytes(req.Title))
-	if !validateDocFolderTitle(w, req.Title) {
+	if !validateDocFolderTitle(w, req.Title) || !h.allowDocTreeWrite(w, r, h.Queries, wsUUID, userID, "folder", folderUUID) {
 		return
 	}
 	folder, err := h.Queries.RenameDocFolder(r.Context(), db.RenameDocFolderParams{Title: req.Title, ID: folderUUID, WorkspaceID: wsUUID})
@@ -895,7 +906,7 @@ func (h *Handler) MoveDocFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	parentUUID, ok := requireDocFolder(ctx, w, qtx, wsUUID, req.ParentID, "parent_id")
-	if !ok {
+	if !ok || !h.allowDocTreeWrite(w, r, qtx, wsUUID, userID, "folder", folderUUID, parentUUID) {
 		return
 	}
 	folders, err := qtx.ListDocFolders(ctx, wsUUID)
@@ -957,7 +968,7 @@ func (h *Handler) DeleteDocFolder(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if !h.requireDocFolderDeletionFor(w, r, folder) {
+	if !h.requireDocFolderDeletionFor(w, r, folder) || !h.allowDocTreeWrite(w, r, qtx, wsUUID, userID, "folder", folder.ID) {
 		return
 	}
 	children, err := qtx.CountDocFolderChildren(ctx, db.CountDocFolderChildrenParams{WorkspaceID: wsUUID, FolderID: folderUUID})

@@ -1447,6 +1447,53 @@ Drop when: upstream restricts `@all` to human authors.
   since patch 14's port; the brief there is `SignalBrief`. pt-BR and ru strings added.
 - **Drop when:** fold into patch 14 (body limit and renderer) and 43/45 (Squad columns).
 
+### 52. Read-only doc folders for mirrored content
+
+- **What:** a Docs folder can mirror a Git repository that a sync bot writes. Everyone else reads and discusses
+  it; changes go through pull requests on the repository, started from a doc discussion that tags an agent.
+  Upstream lets every member and agent edit every doc.
+  - Config (read once at startup; empty folders = off, upstream behaviour):
+    `MULTICA_READONLY_DOC_FOLDERS` (comma-separated folder UUIDs; each folder, every folder below it at any depth,
+    and every doc in them is read-only), `MULTICA_READONLY_DOC_WRITERS` (comma-separated member emails that may
+    still write there, e.g. the sync bot's account; case-insensitive; agents are never writers, whoever they act
+    for), `MULTICA_READONLY_DOC_DEFAULT_AGENT_ID` (optional agent UUID, see routing). Malformed UUIDs are skipped
+    with a warning.
+  - Server (`doc_readonly.go`): `allowDocTreeWrite` / `allowDocWrite` refuse non-writers with 403, code
+    `doc_read_only`, "This doc (folder) mirrors a Git repository and is read-only here. Comment on a passage to
+    propose a change." on PATCH (edit and restore), POST `/edits`, move (out of, within, or into a read-only
+    folder), delete, create doc in, and folder create/rename/move/delete in or of a read-only folder. Folder
+    ancestry is a bounded walk over `ListDocFolders` (one query, only when the feature is on). Reads, search,
+    history and every doc comment operation are unchanged.
+  - Live co-editing: `CreateDocCollabTicket` issues a read-only ticket (`ro`, already honoured by apps/collab:
+    the Hocuspocus connection is `readOnly`, its updates are dropped) to a non-writer on a read-only doc. It fails
+    closed (read-only) when the folders cannot be read.
+  - API: `read_only` on doc and folder JSON, per caller (false for a writer): set on `GET /api/docs` (tree) and
+    `GET /api/docs/{id}`; other responses and `doc:updated` events carry `false`, so the web also inherits it from
+    the folders (`isDocReadOnly` / `isDocFolderReadOnly` in core `docs/tree.ts`).
+  - Routing (`docCommentAgentIDs`): on a read-only doc with the default agent set, a member's new discussion
+    (no parent) that mentions nobody (no member, group, agent, squad or @all) starts a run for that agent, through
+    the same `canInvokeAgent`/archived/runtime checks. Replies and mentions keep upstream routing. A default agent
+    not in the doc's workspace is ignored (logged once).
+  - Web: read-only docs show a banner ("Read-only mirror. Comment on a passage to propose a change; changes land
+    through the source repository."), a static title, and the editor with `readOnly` (new mount-time
+    `ContentEditor` prop: Tiptap `editable: false`; the bubble menu offers only the selection action, so
+    select-and-Comment still works; no slash menu, block handles or uploads); no draft saving; Move/Delete hidden.
+    The tree hides row actions and dragging for read-only items and refuses drops into read-only folders; the move
+    dialog disables read-only destinations; an empty read-only folder page has no New buttons; history hides
+    Restore. No "last sync" line: the doc payload has no version message.
+
+- **Commit:** `feat(docs): read-only doc folders for mirrored content (contango patch 52)`.
+- **Touches:** `server/internal/handler/doc_readonly{,_test}.go` (new), hooks in `doc.go`, `doc_collab.go`
+  (`EditDoc`, ticket), `doc_task.go` (one call), `handler.go` (field + env); `packages/core/types/doc.ts`,
+  `packages/core/docs/{schemas,tree}.ts` (+ tests), `packages/views/docs/components/{doc-page,doc-tree,move-dialog,
+  docs-home-page,doc-history-page}.tsx`, `doc-read-only.tsx` (new), `doc-page.read-only.test.tsx` (new),
+  `doc-tree.panel.test.tsx`, `packages/views/editor/{content-editor,bubble-menu}.tsx` (+ bubble test), locales
+  `docs.json` (`read_only.banner`, web 9). No migration. iOS has no Docs screen.
+- **Upstream status:** none as of v0.14.1 (no per-doc or per-folder permissions).
+- **Drop when:** upstream adds doc/folder permissions (read-only or per-role write): map the configured folders
+  onto them, keep only the default-agent routing if upstream lacks it, and drop `ContentEditor.readOnly` if
+  upstream ships its own read-only editor mode.
+
 ## Dropped at v0.14.1
 
 Patches whose "Drop when" held at the v0.14.1 rebase. Kept here for the record; none of their code is

@@ -144,5 +144,8 @@
       "change": "Manual · 4 pasos añadidos",
       "from_comment": "Desde un comentario"
     }
+  },
+  "read_only": {
+    "banner": "Copia de solo lectura. Comenta un pasaje para proponer un cambio; los cambios llegan a través del repositorio de origen."
   }
 }

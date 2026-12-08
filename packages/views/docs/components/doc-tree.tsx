@@ -48,6 +48,7 @@ import {
 } from "@multica/ui/components/ui/dropdown-menu";
 import {
   docTreeOptions,
+  isDocFolderReadOnly,
   useCreateDoc,
   useCreateDocFolder,
   useMoveDoc,
@@ -340,7 +341,19 @@ export function DocTree() {
   const [moving, setMoving] = useState<MoveTarget | null>(null);
   const [deleting, setDeleting] = useState<Item | null>(null);
   const canDelete = useCanDeleteDoc();
-  const dragProps = (item: Item) => ({
+  // Mirrored folders and their docs are only read here (contango patch 52).
+  const readOnlyFolders = useMemo(
+    () => new Set(folders.filter((f) => isDocFolderReadOnly(folders, f.id)).map((f) => f.id)),
+    [folders],
+  );
+  const folderReadOnly = (id: string | null) => id !== null && readOnlyFolders.has(id);
+  const itemReadOnly = (item: Item) =>
+    item.kind === "doc"
+      ? item.item.readOnly === true || folderReadOnly(item.item.folderId)
+      : folderReadOnly(item.item.id);
+  const canDrop = (item: Item, destination: string | null) =>
+    !folderReadOnly(destination) && canDropInto(item, destination, folders);
+  const dragProps = (item: Item) => itemReadOnly(item) ? {} : ({
     draggable: true,
     onDragStart: (event: DragEvent) => {
       event.stopPropagation();
@@ -362,7 +375,7 @@ export function DocTree() {
     onDragOver: (event: DragEvent) => {
       if (!dragged) return;
       event.stopPropagation();
-      if (!canDropInto(dragged, destination, folders)) {
+      if (!canDrop(dragged, destination)) {
         setDropTarget(undefined);
         return;
       }
@@ -378,7 +391,7 @@ export function DocTree() {
       if (!dragged) return;
       event.preventDefault();
       event.stopPropagation();
-      if (!canDropInto(dragged, destination, folders)) {
+      if (!canDrop(dragged, destination)) {
         setDragged(null);
         setDropTarget(undefined);
         return;
@@ -403,7 +416,7 @@ export function DocTree() {
     target?: Item,
   ) => setForm({ kind, parentId, target });
   // Right-click opens the same menu at the cursor.
-  const menu = (target: Item, rowMenu: RowMenu) => (
+  const menu = (target: Item, rowMenu: RowMenu) => itemReadOnly(target) ? null : (
     <DropdownMenu open={rowMenu.menu.open} onOpenChange={rowMenu.onOpenChange}>
       <DropdownMenuTrigger
         render={
@@ -484,7 +497,7 @@ export function DocTree() {
             isDropTarget={dropTarget === folder.id}
             dragProps={dragProps({ kind: "folder", item: folder })}
             dropProps={dropProps(folder.id)}
-            actions={(rowMenu) => (
+            actions={(rowMenu) => folderReadOnly(folder.id) ? null : (
               <>
                 <button
                   type="button"

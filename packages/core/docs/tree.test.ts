@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { canMoveFolder, folderAncestry } from "./tree";
+import { canMoveFolder, folderAncestry, isDocFolderReadOnly, isDocReadOnly } from "./tree";
 import type { DocFolder } from "../types";
 const folder = (id: string, parentId: string | null): DocFolder => ({
   id,
@@ -24,5 +24,23 @@ describe("doc folder moves", () => {
       "b",
       "c",
     ]);
+  });
+});
+
+describe("read-only doc folders", () => {
+  const folders = [
+    { ...folder("mirror", null), readOnly: true },
+    folder("nested", "mirror"),
+    folder("other", null),
+  ];
+  it("inherits from any ancestor; the top level never is", () => {
+    expect(isDocFolderReadOnly(folders, "nested")).toBe(true);
+    expect(isDocFolderReadOnly(folders, "other")).toBe(false);
+    expect(isDocFolderReadOnly(folders, null)).toBe(false);
+  });
+  it("a doc is read-only by its own flag or its folder", () => {
+    expect(isDocReadOnly(folders, { folderId: "nested", readOnly: false })).toBe(true);
+    expect(isDocReadOnly(folders, { folderId: null, readOnly: true })).toBe(true);
+    expect(isDocReadOnly(folders, { folderId: "other" })).toBe(false);
   });
 });

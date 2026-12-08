@@ -246,6 +246,9 @@ type Handler struct {
 	// InboxTabsEmails is the lowercase MULTICA_INBOX_TABS_EMAILS set (contango
 	// patch 43): the tabbed smart inbox. Requires the smart flag too.
 	InboxTabsEmails map[string]bool
+	// ReadOnlyDocs is the MULTICA_READONLY_DOC_* configuration (contango
+	// patch 52): doc folders only listed writers may change.
+	ReadOnlyDocs ReadOnlyDocConfig
 	// PassiveProperties is the lowercase MULTICA_PASSIVE_PROPERTIES name set
 	// (contango patch 23): writes to these properties never bump
 	// issue.updated_at / last_activity_at. Empty means none.
@@ -559,6 +562,7 @@ func New(queries *db.Queries, txStarter txStarter, hub *realtime.Hub, bus *event
 	h := &Handler{
 		SmartInboxEmails:             smartInboxEmailsFromEnv(),
 		InboxTabsEmails:              inboxTabsEmailsFromEnv(),
+		ReadOnlyDocs:                 readOnlyDocConfigFromEnv(),
 		PassiveProperties:            passivePropertiesFromEnv(),
 		Queries:                      queries,
 		ReadSelector:                 dbreader.NewPrimaryOnly(queries),

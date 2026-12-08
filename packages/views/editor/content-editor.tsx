@@ -206,6 +206,12 @@ interface ContentEditorBaseProps {
   /** Additional non-editing action for the current text selection. */
   selectionAction?: { label: string; onSelect: () => boolean | void };
   /**
+   * Show the content without letting anyone change it; text stays selectable
+   * and the bubble menu offers only `selectionAction`. Read once at mount:
+   * remount (`key`) to switch (contango patch 52).
+   */
+  readOnly?: boolean;
+  /**
    * ID of the issue this editor belongs to. When set, the bubble menu exposes
    * a "Create sub-issue from selection" action that parents the new issue
    * under this ID and replaces the selection with a mention link.
@@ -433,6 +439,7 @@ const ContentEditor = forwardRef<ContentEditorRef, ContentEditorProps>(
       onUploadingChange,
       showBubbleMenu = true,
       selectionAction,
+      readOnly = false,
       currentIssueId,
       disableMentions = false,
       mentionMode = "default",
@@ -758,6 +765,7 @@ const ContentEditor = forwardRef<ContentEditorRef, ContentEditorProps>(
 
     const editor = useEditor({
       immediatelyRender: false,
+      editable: !readOnly,
       // Explicit for clarity — the real perf win is useEditorState in BubbleMenu.
       shouldRerenderOnTransaction: false,
       onCreate: ({ editor: ed }) => {
@@ -1140,7 +1148,7 @@ const ContentEditor = forwardRef<ContentEditorRef, ContentEditorProps>(
     const hover = useLinkHover(wrapperRef, hoverDisabled);
 
     const handleContainerMouseDown = (event: ReactMouseEvent<HTMLDivElement>) => {
-      if (!editor) return;
+      if (!editor || readOnly) return;
 
       const target = event.target as HTMLElement;
       // React events bubble through portals: a press inside an overlay (the

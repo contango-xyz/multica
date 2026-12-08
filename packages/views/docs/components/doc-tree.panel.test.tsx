@@ -108,3 +108,18 @@ it.each([
   fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
   await waitFor(() => expect(row?.hasAttribute("data-menu-open")).toBe(false));
 });
+
+it("offers no changes on a read-only folder or the docs in it", () => {
+  qc.setQueryData(docKeys.tree("ws"), {
+    folders: [{ id: "mirror", title: "Mirror", parentId: null, readOnly: true }, { id: "nested", title: "Nested", parentId: "mirror" }],
+    docs: [doc("inside", "Inside", "nested"), doc("open", "Open")],
+  });
+  render(<QueryClientProvider client={qc}><I18nProvider locale="en" resources={{ en: { docs: enDocs } }}><DocTree /></I18nProvider></QueryClientProvider>);
+
+  for (const name of ["Mirror", "Nested", "Inside"]) {
+    expect(screen.queryByRole("button", { name: `More actions for ${name}` })).toBeNull();
+  }
+  expect(screen.queryByRole("button", { name: "New doc in Mirror" })).toBeNull();
+  expect(screen.getByRole("link", { name: "Inside" }).closest("li")?.getAttribute("draggable")).toBeNull();
+  expect(screen.getByRole("button", { name: "More actions for Open" })).toBeTruthy();
+});

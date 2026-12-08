@@ -12,6 +12,9 @@ export interface DocSummary {
   updatedById: string;
   createdAt: string;
   updatedAt: string;
+  /** The viewer cannot change this doc: it mirrors content kept elsewhere
+   *  (contango patch 52). Comments still work. */
+  readOnly?: boolean;
 }
 /**
  * A comment in a discussion on a doc's text. The discussion's first comment
@@ -61,6 +64,8 @@ export interface DocFolder {
   createdById: string;
   createdAt: string;
   updatedAt: string;
+  /** The viewer cannot change this folder or anything in it (contango patch 52). */
+  readOnly?: boolean;
 }
 export interface DocTree {
   folders: DocFolder[];
