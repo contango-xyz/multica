@@ -230,6 +230,8 @@ collab 只能執行單一執行個體：每份開啟的文件狀態都存放在�
 | 企業微信 | `MULTICA_WECOM_SECRET_KEY` | base64 編碼的 32 位元組智慧機器人金鑰加密金鑰 |
 | Telegram | `MULTICA_TELEGRAM_SECRET_KEY` | base64 編碼的 32 位元組 Bot token 加密金鑰 |
 | 微信 | `MULTICA_WEIXIN_SECRET_KEY` | base64 編碼的 32 位元組金鑰，用於加密 iLink 憑據、登入狀態與回覆上下文；未設定時不開放微信連線 |
+| 已連線應用程式 | `MULTICA_APPS_SECRET_KEY` | base64 編碼的 32 位元組權杖加密金鑰；設定後啟用遠端 MCP 應用程式（Mobbin、Paper）。成員的瀏覽器與執行智慧體的機器都必須能存取 `MULTICA_PUBLIC_URL` |
+| 已連線應用程式 | `MULTICA_REMOTE_APPS` | 可選，以逗號分隔的遠端應用程式清單：內建應用程式的 slug，或用 `slug=https://host/mcp` 加入其他支援 OAuth 動態用戶端註冊的 MCP 伺服器。留空則提供全部內建應用程式 |
 | Telegram | `MULTICA_TELEGRAM_TOOL_PROGRESS` | 流式回覆中展示的工具步驟：`auto`（預設，私聊顯示細節，群聊只顯示工作型別）、`off`、`summary` 或 `detail`（開啟 **限制查看工具詳情** 的 AI 代理仍不顯示工具引數） |
 | 自託管 Git | `MULTICA_VCS_INTEGRATION_ENABLED` | Forgejo/Gitea/GitLab 整合開關，compose 預設開啟 |
 | 自託管 Git | `MULTICA_VCS_SECRET_KEY` | base64 編碼的 32 位元組加密金鑰（`openssl rand -base64 32`）；未配置時該功能整體不可用 |

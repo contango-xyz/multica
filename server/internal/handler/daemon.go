@@ -3248,8 +3248,8 @@ func (h *Handler) buildClaimedTaskResponse(r *http.Request, task *db.AgentTaskQu
 	// comment input. Comment tasks replace this with the ids actually embedded
 	// in the capability-aware response built below.
 	deliveredCommentIDs = []pgtype.UUID{}
-	composioMCPEnabled := h.composioMCPAppsEnabled(r.Context())
-	if composioMCPEnabled {
+	connectedAppsEnabled := h.remoteAppsOnly() || h.composioMCPAppsEnabled(r.Context())
+	if connectedAppsEnabled {
 		resp.ConnectedApps = parseRuntimeConnectedAppsForClaim(task.RuntimeConnectedApps, task.ID)
 	}
 	agent, err := h.Queries.GetAgent(r.Context(), task.AgentID)
@@ -3395,7 +3395,7 @@ func (h *Handler) buildClaimedTaskResponse(r *http.Request, task *db.AgentTaskQu
 	// sealed overlay that cannot be opened is a key problem and is handled
 	// like the agent's own settings.
 	var overlay json.RawMessage
-	if composioMCPEnabled && len(task.RuntimeMcpOverlay) > 0 {
+	if connectedAppsEnabled && len(task.RuntimeMcpOverlay) > 0 {
 		opened, err := h.taskRuntimeMcpOverlay(*task, agent.WorkspaceID)
 		if err != nil && agentsecret.IsSealedJSON(task.RuntimeMcpOverlay) {
 			return resp, deliveredCommentIDs, issueSnapshot, agentSkillCount, builtinSkillCount, failSecretUnavailable(err)

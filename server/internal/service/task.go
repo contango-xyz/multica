@@ -93,6 +93,9 @@ type TaskService struct {
 	// exactly as before. Wired in router.go after composiointeg.NewService
 	// succeeds; the concrete type is *composio.Service.
 	Composio ComposioOverlayBuilder
+	// RemoteAppsOnly marks a Composio builder that serves only remote MCP
+	// apps, which the composio_mcp_apps flag does not gate.
+	RemoteAppsOnly bool
 	// QuickActions generates chat follow-up suggestions through the
 	// server-internal LLM layer. Optional: nil (or a disabled client) turns the
 	// whole feature off — no pending marker, no pills — which is the expected
@@ -402,6 +405,12 @@ type runtimeMCPOverlayData struct {
 	ConnectedApps json.RawMessage
 }
 
+// appsOverlayEnabled reports whether new tasks get the connected apps overlay.
+func (s *TaskService) appsOverlayEnabled(ctx context.Context) bool {
+	return s != nil && s.Composio != nil &&
+		(s.RemoteAppsOnly || featureflags.ComposioMCPAppsEnabled(ctx, s.FeatureFlags))
+}
+
 // buildRuntimeMCPOverlay computes the optional per-task Composio MCP overlay.
 // Enqueue paths call this BEFORE inserting the queued row so the daemon cannot
 // claim a task during the network round-trip to Composio and miss the overlay.
@@ -413,10 +422,7 @@ type runtimeMCPOverlayData struct {
 // without the apps its originator connected. Callers fail the enqueue (the
 // error is retryable, see agentsecret.Retryable).
 func (s *TaskService) buildRuntimeMCPOverlay(ctx context.Context, originatorUserID pgtype.UUID, agent db.Agent) (runtimeMCPOverlayData, error) {
-	if s == nil || s.Composio == nil {
-		return runtimeMCPOverlayData{}, nil
-	}
-	if !featureflags.ComposioMCPAppsEnabled(ctx, s.FeatureFlags) {
+	if !s.appsOverlayEnabled(ctx) {
 		return runtimeMCPOverlayData{}, nil
 	}
 	result, err := s.Composio.BuildTaskOverlay(ctx, originatorUserID, agent)
@@ -1318,7 +1324,7 @@ func (s *TaskService) createDeferredChannelIssueTaskWithQueries(ctx context.Cont
 // overwrite a comment merge that won the post-commit race and already
 // re-attributed the task (with its own matching overlay).
 func (s *TaskService) hydrateDeferredChannelIssueTaskOverlay(ctx context.Context, task db.AgentTaskQueue) error {
-	if s == nil || s.Queries == nil || s.Composio == nil || !featureflags.ComposioMCPAppsEnabled(ctx, s.FeatureFlags) {
+	if !s.appsOverlayEnabled(ctx) || s.Queries == nil {
 		return nil
 	}
 	agent, err := s.Queries.GetAgent(ctx, task.AgentID)

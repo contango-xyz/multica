@@ -257,6 +257,11 @@ services:
       # the operator needs to set here.
       MULTICA_TELEGRAM_SECRET_KEY: ${MULTICA_TELEGRAM_SECRET_KEY:-}
       MULTICA_WEIXIN_SECRET_KEY: ${MULTICA_WEIXIN_SECRET_KEY:-}
+
+      # Remote MCP apps on the Apps page. MULTICA_APPS_SECRET_KEY is the
+      # opt-in; MULTICA_REMOTE_APPS narrows or extends the built-in apps.
+      MULTICA_APPS_SECRET_KEY: ${MULTICA_APPS_SECRET_KEY:-}
+      MULTICA_REMOTE_APPS: ${MULTICA_REMOTE_APPS:-}
       # Tool steps shown in the streamed reply: auto (default; details in
       # private chats, kind of work in groups), off, summary or detail.
       MULTICA_TELEGRAM_TOOL_PROGRESS: ${MULTICA_TELEGRAM_TOOL_PROGRESS:-}

@@ -40,9 +40,12 @@ const (
 // Multica does not store the external identity, so switching to another
 // external account on reauthorization is indistinguishable and allowed.
 func (h *Handler) teamAppHasAccount(ctx context.Context, workspaceID pgtype.UUID, slug string) (bool, error) {
-	rows, err := h.Queries.ListWorkspaceComposioConnections(ctx, workspaceID)
-	if err != nil {
-		return false, err
+	var rows []db.WorkspaceComposioConnection
+	if !h.remoteAppsOnly() {
+		var err error
+		if rows, err = h.Queries.ListWorkspaceComposioConnections(ctx, workspaceID); err != nil {
+			return false, err
+		}
 	}
 	for _, row := range rows {
 		if row.ToolkitSlug == slug {
