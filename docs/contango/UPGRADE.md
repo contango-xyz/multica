@@ -118,7 +118,7 @@ What our tools use from multica (CLI commands + flags, REST paths, SQL tables + 
 names) is in the watch's inventory, generated from our tooling repositories; regenerate it after big tooling
 changes. The watch checks each entry at `$NEW`. By hand:
 
-- **CLI:** build `multica` at both tags with `go build -tags oss ./cmd/multica` (in `server/`) and diff the full
+- **CLI:** build `multica` at both tags with `go build ./cmd/multica` (in `server/`) and diff the full
   `--help` trees.
 - **Routes:** `git diff $BASE $NEW -- server/cmd/server/router.go`.
 - **Env:** `git grep -ho 'MULTICA_[A-Z0-9_]*' <tag> -- server apps packages | sort -u` at both tags, diff.
@@ -156,13 +156,14 @@ git -C <your multica checkout> worktree add -b contango/rebase-$NEW <worktree di
 cd <worktree dir>
 ```
 
-- **Order:** patch 0 (fork docs, image workflows, OSS build) first, then the patches in PATCHES.md order, grouped as
+- **Order:** patch 0 (fork docs, image workflows) first, then the patches in PATCHES.md order, grouped as
   in the port plan. Since v0.14.1 each patch is one commit, so usually: `git cherry-pick <patch commit>`, resolve,
   `git commit`. From older multi-commit history: `git cherry-pick -n <commits…>`, resolve, then one commit.
 - **Commit subject:** `<type>(<area>): <what> (contango patch N)`, trailer
   `Co-Authored-By: …`. Update the patch's PATCHES.md entry in the same commit: Commits line, "Upstream status" as of
   `$NEW`, what changed in the port. Dropped patches move to a "Dropped at $NEW" section.
-- **Keep patch 0:** never reintroduce `registerEE()`, always build with `-tags oss`.
+- **`ee` code:** built in as upstream does. Read `server/ee/LICENSE` and `packages/ee/LICENSE` again at `$NEW`; if they no
+  longer allow our use, build with `-tags oss` and drop the `registerEE()` calls.
 - **Locales:** every fork key in every locale upstream ships (`packages/views/locales/*`, `apps/mobile/locales/*`;
   v0.14.1: en, zh-Hans, zh-Hant, ja, ko, fr, es, ru, pt-BR), translated properly. The parity test must pass.
 - **Routes:** new or ported routes get upstream's guards; its route tests list every route (private projects,
@@ -188,7 +189,7 @@ sudo docker run -d --rm --name mrebase-pg --tmpfs /var/lib/postgresql/data -p 12
   -e POSTGRES_USER=multica -e POSTGRES_PASSWORD=multica <POSTGRES_IMAGE>
 sudo docker exec mrebase-pg createdb -U multica t1
 cd server && export DATABASE_URL='postgres://multica:multica@localhost:55432/t1?sslmode=disable'
-go build -tags oss ./... && go vet -tags oss ./... && go run ./cmd/migrate up && go test -tags oss ./...
+go build ./... && go vet ./... && go run ./cmd/migrate up && go test ./...
 cd .. && pnpm install --frozen-lockfile && pnpm typecheck && pnpm test
 pnpm --filter @multica/mobile typecheck
 ```
@@ -231,7 +232,7 @@ Merge first, then deploy from what is merged; never deploy from a branch.
 
 ## 8. Agent machines: CLI rollout
 
-Build the fork CLI from `contango/main` with goreleaser's flags and file names (`-tags oss`; linux-amd64,
+Build the fork CLI from `contango/main` with goreleaser's flags and file names (linux-amd64,
 linux-arm64, darwin-arm64), publish it as fork release `contango-cli-<sha7>` with `checksums.txt`, and roll it to
 every machine that runs agents together with the backend: fork-only commands are client-side too. In the tool pin
 file change only the Multica lines (it can carry other people's undeployed pins).

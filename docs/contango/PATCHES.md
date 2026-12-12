@@ -41,15 +41,17 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
 
 ## Patches
 
-### 0. OSS build (no commercial `ee` code)
+### 0. Fork docs and image workflows
 
-- **What:** upstream v0.13+ ships `server/ee` and `packages/ee` (project folders) under a placeholder commercial licence
-  that grants no rights. Our images build the server and tools with `-tags oss` (drops `server/cmd/server/ee.go`), and
-  web/desktop no longer call `registerEE()`. Dockerfile also retries `go mod download` (proxy dropped a zip, 2026-11-02).
-  (`Dockerfile.web`'s larger Node heap was ours until v0.15.0, which sets it upstream.)
-- **Touches:** `Dockerfile`, `apps/web/components/web-providers.tsx`, `apps/desktop/src/renderer/src/main.tsx`;
-  `.github/workflows/contango-{backend,web}-image.yml` (fork image builds).
-- **Drop when:** the `ee` licence grants self-hosted use, or we buy one.
+- **What:** this folder, the workflows that build our images, and a retry around `go mod download` in the Dockerfile
+  (the proxy dropped a zip, 2026-11-02).
+- **The `ee` code is in our builds since v0.15.0.** Before that we left it out (`-tags oss`, no `registerEE()`),
+  because its placeholder licence granted no rights. The v0.15.0 licence (`server/ee/LICENSE`, `packages/ee/LICENSE`)
+  allows use within one organization at no cost. It does not allow offering it to third parties as a hosted service,
+  and whoever distributes it must ship its licence file, which upstream's Dockerfiles and desktop build already do.
+  Read both files again at each upgrade.
+- **Touches:** `Dockerfile` (the retry); `.github/workflows/contango-{backend,web}-image.yml`.
+- **Drop when:** never; drop the retry if upstream adds one.
 
 ### 1. iOS push notifications (server + mobile)
 
@@ -1641,6 +1643,7 @@ notes):
   `POST /api/docs/reorder`, the visibility menu, inline rename and "create issue from selection". A mirrored top folder
   can still be sorted among its siblings.
 - Desktop pages are lazy routes now (9, 38).
+- **0:** the `ee` code (project folders) is back in our builds, since its licence now allows our use.
 
 Migrations: upstream also claimed 779, so `779_issue_dependency_to_blocker` joins `contangoMigrationStems`. New fork
 migrations start at 814.
@@ -1648,8 +1651,7 @@ migrations start at 814.
 Lockfile: upstream's plus our mobile push packages, locked under `minimumReleaseAge: 5760` with no exclusions.
 
 Checks: full Go suite against a scratch Postgres in the normal build, `go vet`, typecheck, lint, UI-token and
-reduced-motion checks, script tests: all pass. With `-tags oss`, `TestEveryRouteByProjectObjectIDHidesPrivateProjects`
-fails because it expects a route that lives in `ee`; it passes in the normal build. Full vitest: 13 of 10,684 views
+reduced-motion checks, script tests: all pass. Full vitest: 13 of 10,684 views
 tests failed on a loaded machine, nearly all 5 s timeouts; each passes when its file runs alone. A database migrated
 with the v0.14.1 fork and then with this branch has the same schema as a fresh one. sqlc regenerates with no diff.
 

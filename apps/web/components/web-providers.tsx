@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { configStore } from "@multica/core/config";
 import { CoreProvider } from "@multica/core/platform";
 import { installUserTimingCap } from "@multica/core/diagnostics";
-// contango: no commercial (ee) features in our builds; see docs/contango/PATCHES.md "OSS build".
+import { registerEE } from "@multica/ee";
 import { createBrowserCookieLocaleAdapter } from "@multica/core/i18n/browser";
 import type { SupportedLocale } from "@multica/core/i18n";
 import packageJson from "../package.json";
@@ -57,6 +57,7 @@ function deriveWsUrl(): string | undefined {
 const WEB_VERSION =
   process.env.NEXT_PUBLIC_APP_VERSION || packageJson.version || "dev";
 
+registerEE();
 
 export function WebProviders({
   children,
