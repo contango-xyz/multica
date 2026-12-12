@@ -15,8 +15,7 @@ import {
   summarizeActivityWindow,
   useWorkspaceActivityMap,
 } from "@multica/core/agents";
-import { useFeatureEnabled } from "@multica/core/config";
-import { COMPOSIO_MCP_APPS_FLAG } from "@multica/core/feature-flags";
+import { useConnectedAppsEnabled } from "@multica/core/config";
 import { useWorkspaceId } from "@multica/core/hooks";
 import { providerDisplayName } from "@multica/core/runtimes";
 import { ActorAvatar } from "../../common/actor-avatar";
@@ -85,7 +84,7 @@ export function AgentPropertiesPanel({
     changeRuntime,
   } = useExecutionControls({ agent, runtime, runtimes, currentUserId, update });
 
-  const appsEnabled = useFeatureEnabled(COMPOSIO_MCP_APPS_FLAG, false) && !qoderRuntime;
+  const appsEnabled = useConnectedAppsEnabled() && !qoderRuntime;
   const { byAgent: activityMap } = useWorkspaceActivityMap(wsId);
   const week = summarizeActivityWindow(activityMap.get(agent.id), 7);
 

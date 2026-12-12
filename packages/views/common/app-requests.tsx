@@ -11,8 +11,7 @@ import { Textarea } from "@multica/ui/components/ui/textarea";
 import { cn } from "@multica/ui/lib/utils";
 import { ApiError, api } from "@multica/core/api";
 import { useAuthStore } from "@multica/core/auth";
-import { useFeatureEnabled } from "@multica/core/config";
-import { COMPOSIO_MCP_APPS_FLAG } from "@multica/core/feature-flags";
+import { useConnectedAppsEnabled } from "@multica/core/config";
 import { useWorkspaceId } from "@multica/core/hooks";
 import { FEATURE_LOCKED_CODE, workspaceFeatureKeys } from "@multica/core/billing";
 import {
@@ -92,7 +91,7 @@ export function IssueAppRequests({
   highlightToken?: number;
 }) {
   const wsId = useWorkspaceId();
-  const enabled = useFeatureEnabled(COMPOSIO_MCP_APPS_FLAG, false);
+  const enabled = useConnectedAppsEnabled();
   const { data } = useQuery({ ...issueAppRequestsOptions(wsId, issueId), enabled });
   useConnectReturn();
   return <AppRequestList requests={data ?? []} highlightId={highlightId} highlightToken={highlightToken} />;
@@ -101,7 +100,7 @@ export function IssueAppRequests({
 /** Pending app confirmations of a chat, shown above its input. */
 export function ChatAppRequests({ sessionId }: { sessionId: string | null | undefined }) {
   const wsId = useWorkspaceId();
-  const enabled = useFeatureEnabled(COMPOSIO_MCP_APPS_FLAG, false) && !!sessionId;
+  const enabled = useConnectedAppsEnabled() && !!sessionId;
   const { data } = useQuery({ ...chatAppRequestsOptions(wsId, sessionId ?? ""), enabled });
   useConnectReturn();
   return <AppRequestList requests={data ?? []} />;
@@ -110,7 +109,7 @@ export function ChatAppRequests({ sessionId }: { sessionId: string | null | unde
 /** One request, looked up from its chat or the caller's pending list (Inbox). */
 export function InboxAppRequest({ requestId, chatSessionId }: { requestId: string; chatSessionId?: string | null }) {
   const wsId = useWorkspaceId();
-  const enabled = useFeatureEnabled(COMPOSIO_MCP_APPS_FLAG, false);
+  const enabled = useConnectedAppsEnabled();
   useConnectReturn();
   const { data } = useQuery({
     queryKey: [...chatAppRequestsOptions(wsId, chatSessionId ?? "").queryKey, "inbox", requestId],

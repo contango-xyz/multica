@@ -65,6 +65,13 @@ func (h *Handler) composioMCPAppsEnabled(ctx context.Context) bool {
 	return featureflags.ComposioMCPAppsEnabled(ctx, h.FeatureFlags)
 }
 
+// personalAccountsEnabled reports whether the endpoints for one of the
+// caller's personal accounts work. They serve Composio and remote app
+// accounts alike, so remote apps need them without Composio too.
+func (h *Handler) personalAccountsEnabled(ctx context.Context) bool {
+	return h.remoteAppsOnly() || (h.Composio != nil && h.composioMCPAppsEnabled(ctx))
+}
+
 // ComposioConnectInit starts hosted auth for a toolkit with an enabled project
 // auth config. An unsupported toolkit slug returns 400.
 func (h *Handler) ComposioConnectInit(w http.ResponseWriter, r *http.Request) {
@@ -171,7 +178,7 @@ type ComposioImpactAgent struct {
 // account's workspace (every workspace, for an account made before accounts
 // belonged to one) that act through it when the caller runs them.
 func (h *Handler) GetComposioConnectionImpact(w http.ResponseWriter, r *http.Request) {
-	if h.Composio == nil || !h.composioMCPAppsEnabled(r.Context()) {
+	if !h.personalAccountsEnabled(r.Context()) {
 		writeFeatureDisabled(w, "composio_not_configured", "composio integration not configured")
 		return
 	}
@@ -320,7 +327,7 @@ func (h *Handler) ListComposioToolkits(w http.ResponseWriter, r *http.Request) {
 // disconnects a connection the caller owns. Idempotent at the service layer;
 // a connection that does not belong to the caller is a 404.
 func (h *Handler) DeleteComposioConnection(w http.ResponseWriter, r *http.Request) {
-	if h.Composio == nil || !h.composioMCPAppsEnabled(r.Context()) {
+	if !h.personalAccountsEnabled(r.Context()) {
 		writeFeatureDisabled(w, "composio_not_configured", "composio integration not configured")
 		return
 	}
@@ -336,7 +343,10 @@ func (h *Handler) DeleteComposioConnection(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
-	err := h.Composio.Disconnect(r.Context(), userUUID, connUUID)
+	err := composio.ErrConnectionNotFound
+	if h.Composio != nil {
+		err = h.Composio.Disconnect(r.Context(), userUUID, connUUID)
+	}
 	if errors.Is(err, composio.ErrConnectionNotFound) && h.ConnectedApps != nil {
 		// Personal remote app accounts are listed with these and removed
 		// through the same endpoint.

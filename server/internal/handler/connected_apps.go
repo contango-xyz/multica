@@ -170,8 +170,20 @@ type AppRequestResponse struct {
 	CreatedAt string  `json:"created_at"`
 }
 
+// remoteAppsOnly reports that this deployment offers the remote MCP apps
+// without Composio. The composio_mcp_apps flag does not apply to it: an
+// operator turns it on with the apps secret key alone.
+func (h *Handler) remoteAppsOnly() bool {
+	return h.ConnectedApps != nil && h.ConnectedApps.RemoteOnly()
+}
+
+// appsEnabled reports whether connected apps work on this deployment.
+func (h *Handler) appsEnabled(ctx context.Context) bool {
+	return h.ConnectedApps != nil && (h.ConnectedApps.RemoteOnly() || h.composioMCPAppsEnabled(ctx))
+}
+
 func (h *Handler) appsReady(w http.ResponseWriter, r *http.Request) bool {
-	if h.Composio == nil || h.ConnectedApps == nil || !h.composioMCPAppsEnabled(r.Context()) {
+	if !h.appsEnabled(r.Context()) {
 		writeFeatureDisabled(w, "apps_not_configured", "connected apps are not configured")
 		return false
 	}
@@ -237,15 +249,22 @@ func (h *Handler) GetAppsOverview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	team, err := h.Queries.ListWorkspaceComposioConnections(ctx, workspaceID)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to list team accounts")
-		return
-	}
-	personal, err := h.Queries.ListUserComposioConnectionsAnyStatus(ctx, db.ListUserComposioConnectionsAnyStatusParams{UserID: member.UserID, WorkspaceID: workspaceID})
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to list personal accounts")
-		return
+	// Accounts left from an earlier Composio setup cannot be used or
+	// disconnected without it, so they are not listed.
+	var team []db.WorkspaceComposioConnection
+	var personal []db.UserComposioConnection
+	var err error
+	if !h.remoteAppsOnly() {
+		team, err = h.Queries.ListWorkspaceComposioConnections(ctx, workspaceID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to list team accounts")
+			return
+		}
+		personal, err = h.Queries.ListUserComposioConnectionsAnyStatus(ctx, db.ListUserComposioConnectionsAnyStatusParams{UserID: member.UserID, WorkspaceID: workspaceID})
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to list personal accounts")
+			return
+		}
 	}
 	remoteTeam, err := h.remoteConnections(r, connectedapps.ScopeTeam, workspaceID, workspaceID)
 	if err != nil {
@@ -366,11 +385,14 @@ func (h *Handler) ListAppCatalog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	viewAll := isAdmin && r.URL.Query().Get("view") == "all"
-	toolkits, err := h.Composio.ListToolkits(r.Context())
-	if err != nil {
-		slog.Warn("apps catalog failed", append(logger.RequestAttrs(r), "error", err)...)
-		writeError(w, http.StatusBadGateway, "failed to load apps")
-		return
+	var toolkits []composio.ToolkitView
+	if !h.remoteAppsOnly() {
+		var err error
+		if toolkits, err = h.Composio.ListToolkits(r.Context()); err != nil {
+			slog.Warn("apps catalog failed", append(logger.RequestAttrs(r), "error", err)...)
+			writeError(w, http.StatusBadGateway, "failed to load apps")
+			return
+		}
 	}
 	catalog := h.ConnectedApps.Catalog(r.Context(), workspaceID)
 	remoteApps := h.ConnectedApps.RemoteApps()
@@ -543,13 +565,16 @@ func (h *Handler) DisconnectTeamApp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slug := ""
-	row, err := h.Composio.DisconnectTeam(r.Context(), workspaceID, id)
+	err := composio.ErrConnectionNotFound
+	if !h.remoteAppsOnly() {
+		var row db.WorkspaceComposioConnection
+		row, err = h.Composio.DisconnectTeam(r.Context(), workspaceID, id)
+		slug = row.ToolkitSlug
+	}
 	if errors.Is(err, composio.ErrConnectionNotFound) {
 		var remoteRow db.RemoteAppConnection
 		remoteRow, err = h.ConnectedApps.DisconnectRemote(r.Context(), id, connectedapps.ScopeTeam, workspaceID)
 		slug = remoteRow.AppSlug
-	} else {
-		slug = row.ToolkitSlug
 	}
 	if errors.Is(err, composio.ErrConnectionNotFound) {
 		writeError(w, http.StatusNotFound, "connection not found")
@@ -987,6 +1012,10 @@ func (h *Handler) ListAppTools(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, remote := h.ConnectedApps.RemoteApp(slug); remote {
 		h.listRemoteAppTools(w, r, workspaceID, member.UserID, slug)
+		return
+	}
+	if h.remoteAppsOnly() {
+		writeError(w, http.StatusBadRequest, "app not supported")
 		return
 	}
 	tools, err := h.Composio.ListToolkitTools(r.Context(), slug)
@@ -1503,7 +1532,7 @@ func (h *Handler) RejectAppRequest(w http.ResponseWriter, r *http.Request) {
 // AppsGateway (POST /api/apps/mcp) is the MCP endpoint runs reach their apps
 // through. It authenticates with the run's bearer token, not a session.
 func (h *Handler) AppsGateway(w http.ResponseWriter, r *http.Request) {
-	if h.ConnectedApps == nil || !h.composioMCPAppsEnabled(r.Context()) {
+	if !h.appsEnabled(r.Context()) {
 		http.Error(w, "connected apps are not configured", http.StatusServiceUnavailable)
 		return
 	}

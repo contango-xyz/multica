@@ -9,6 +9,9 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
+	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -16,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	composiointeg "github.com/multica-ai/multica/server/internal/integrations/composio"
+	"github.com/multica-ai/multica/server/internal/runtimeapps"
 	"github.com/multica-ai/multica/server/internal/util"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 	"github.com/multica-ai/multica/server/pkg/remotemcp"
@@ -36,6 +40,58 @@ type RemoteApp struct {
 // remote apps are configured.
 var BuiltinRemoteApps = []RemoteApp{
 	{Slug: "mobbin", Name: "Mobbin", Endpoint: "https://api.mobbin.com/mcp", Category: "design"},
+	{Slug: "paper", Name: "Paper", Endpoint: "https://mcp.paper.design", Category: "design"},
+}
+
+// remoteAppSlug is what an operator may name an app: the slug is a URL segment
+// and the MCP server name runs see.
+var remoteAppSlug = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,62}$`)
+
+// ParseRemoteApps reads an operator's comma-separated list of remote apps. An
+// entry is the slug of a built-in app, or slug=https://host/mcp for another
+// app's MCP server. A blank list means BuiltinRemoteApps. Invalid entries are
+// left out and returned as errors.
+func ParseRemoteApps(raw string) ([]RemoteApp, []error) {
+	if strings.TrimSpace(raw) == "" {
+		return BuiltinRemoteApps, nil
+	}
+	builtin := make(map[string]RemoteApp, len(BuiltinRemoteApps))
+	for _, app := range BuiltinRemoteApps {
+		builtin[app.Slug] = app
+	}
+	apps, seen, errs := []RemoteApp{}, map[string]bool{}, []error(nil)
+	for _, entry := range strings.Split(raw, ",") {
+		if entry = strings.TrimSpace(entry); entry == "" {
+			continue
+		}
+		slug, endpoint, custom := strings.Cut(entry, "=")
+		slug, endpoint = NormalizeSlug(slug), strings.TrimSpace(endpoint)
+		app, known := builtin[slug]
+		if !known {
+			app = RemoteApp{Slug: slug, Name: runtimeapps.DisplayNameForToolkitSlug(slug)}
+		}
+		if custom {
+			app.Endpoint = endpoint
+		}
+		parsed, err := url.Parse(app.Endpoint)
+		switch {
+		case !remoteAppSlug.MatchString(slug) || slug == GatewayServerName:
+			err = fmt.Errorf("invalid app slug %q", slug)
+		case seen[slug]:
+			err = fmt.Errorf("app %q is listed twice", slug)
+		case !known && !custom:
+			err = fmt.Errorf("app %q is not built in; give its MCP server as %s=https://", slug, slug)
+		case err != nil || parsed.Scheme != "https" || parsed.Host == "":
+			err = fmt.Errorf("app %q needs an https MCP server URL", slug)
+		}
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		seen[slug] = true
+		apps = append(apps, app)
+	}
+	return apps, errs
 }
 
 // RemoteProvider tags a remote MCP app in a run's connected-app metadata. Its
@@ -118,7 +174,7 @@ func (remotemcpUpstream) CallTool(ctx context.Context, endpoint, accessToken, na
 }
 
 // remoteSupport is the Service state remote apps need. It is nil when the
-// deployment has no MCP apps secret key.
+// deployment has no MCP apps secret key or offers no remote app.
 type remoteSupport struct {
 	apps        map[string]RemoteApp
 	order       []string
@@ -154,6 +210,9 @@ func newRemoteSupport(cfg Config, publicBase string) *remoteSupport {
 	apps := cfg.RemoteApps
 	if apps == nil {
 		apps = BuiltinRemoteApps
+	}
+	if len(apps) == 0 {
+		return nil
 	}
 	upstream := cfg.RemoteUpstream
 	if upstream == nil {
@@ -394,13 +453,24 @@ func (s *Service) remoteOAuthClient(ctx context.Context, app RemoteApp) (db.Remo
 	row, err = s.q.InsertRemoteAppOAuthClient(ctx, db.InsertRemoteAppOAuthClientParams{
 		AppSlug: app.Slug, RedirectUri: s.remote.redirectURI,
 		AuthorizationEndpoint: metadata.AuthorizationEndpoint, TokenEndpoint: metadata.TokenEndpoint,
-		Scope: strings.Join(metadata.Scopes, " "), ClientID: registration.ClientID, ClientSecret: secret,
+		Scope: strings.Join(remoteScopes(metadata), " "), ClientID: registration.ClientID, ClientSecret: secret,
 		TokenEndpointAuthMethod: registration.TokenEndpointAuthMethod,
 	})
 	if isNoRows(err) {
 		return s.q.GetRemoteAppOAuthClient(ctx, key)
 	}
 	return row, err
+}
+
+// remoteScopes is what to ask an app's authorization server for: the scopes
+// the app's server lists. An app that lists none is still asked for a refresh
+// token when its authorization server has a scope for one; without it the
+// account would need connecting again whenever its access token expires.
+func remoteScopes(metadata remotemcp.OAuthMetadata) []string {
+	if len(metadata.Scopes) == 0 && slices.Contains(metadata.ServerScopes, "offline_access") {
+		return []string{"offline_access"}
+	}
+	return metadata.Scopes
 }
 
 func (s *Service) registration(client db.RemoteAppOauthClient) (remotemcp.OAuthClientRegistration, error) {

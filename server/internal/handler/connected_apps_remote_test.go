@@ -110,13 +110,14 @@ func newRemoteAppsFixture(t *testing.T, opts ...func(*connectedapps.Config)) *re
 	}
 	up := &remoteFakeUpstream{}
 	cfg := connectedapps.Config{
-		Queries:        f.h.Queries,
-		Composio:       f.h.Composio,
-		TokenSecret:    connectedapps.DeriveTokenSecret([]byte("apps-test-secret")),
-		PublicBaseURL:  remoteTestBase,
-		SecretBox:      box,
-		DB:             testPool,
-		RemoteUpstream: up,
+		Queries:         f.h.Queries,
+		Composio:        f.h.Composio,
+		TokenSecret:     connectedapps.DeriveTokenSecret([]byte("apps-test-secret")),
+		PublicBaseURL:   remoteTestBase,
+		FrontendBaseURL: "https://multica.ai",
+		SecretBox:       box,
+		DB:              testPool,
+		RemoteUpstream:  up,
 	}
 	for _, opt := range opts {
 		opt(&cfg)

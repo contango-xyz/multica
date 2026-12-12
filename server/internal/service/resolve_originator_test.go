@@ -86,6 +86,16 @@ func TestBuildRuntimeMCPOverlaySkipsBuilderWhenComposioFlagDisabled(t *testing.T
 	}
 }
 
+// The flag is Composio's: without Composio, remote MCP apps are mounted anyway.
+func TestBuildRuntimeMCPOverlayIgnoresComposioFlagForRemoteAppsOnly(t *testing.T) {
+	builder := &stubOverlayBuilder{resp: json.RawMessage(`{"mcpServers":{"paper":{"type":"http","url":"https://api.example/apps"}}}`)}
+	svc := &TaskService{Composio: builder, RemoteAppsOnly: true, FeatureFlags: composioMCPAppsTestFlags(false)}
+	got, err := svc.buildRuntimeMCPOverlay(context.Background(), pgtype.UUID{Bytes: [16]byte{15: 1}, Valid: true}, db.Agent{ID: pgtype.UUID{Bytes: [16]byte{15: 2}, Valid: true}})
+	if err != nil || builder.calls != 1 || len(got.Overlay) == 0 {
+		t.Fatalf("overlay = %+v, calls = %d, err = %v", got, builder.calls, err)
+	}
+}
+
 // seedOriginatorFanout builds the minimal fixture for an agent→agent
 // fanout chain:
 //

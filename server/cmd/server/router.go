@@ -1481,12 +1481,13 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 						// through the Multica gateway, which holds the Composio
 						// key and applies account rules and confirmations.
 						appsCfg := connectedapps.Config{
-							Queries:       queries,
-							TxStarter:     pool,
-							Composio:      svc,
-							TokenSecret:   connectedapps.DeriveTokenSecret(stateSecret),
-							PublicBaseURL: callbackBase,
-							Bus:           bus,
+							Queries:         queries,
+							TxStarter:       pool,
+							Composio:        svc,
+							TokenSecret:     connectedapps.DeriveTokenSecret(stateSecret),
+							PublicBaseURL:   callbackBase,
+							FrontendBaseURL: appURLFromEnv(),
+							Bus:             bus,
 						}
 						// Monthly app calls (MUL-10047) are metered only
 						// while Multica Cloud is connected.
@@ -1498,14 +1499,8 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 						// Remote MCP apps (MUL-9792) store OAuth tokens, so
 						// they need their own at-rest key; without it they
 						// stay off and Composio apps work as before.
-						if appsKey, kerr := secretbox.LoadKey("MULTICA_APPS_SECRET_KEY"); kerr == nil {
-							if box, berr := newSecretBox("MULTICA_APPS_SECRET_KEY", appsKey); berr == nil {
-								appsCfg.SecretBox, appsCfg.DB = box, pool
-							} else {
-								slog.Error("connected apps: secretbox.New failed; remote MCP apps disabled", "error", berr)
-							}
-						} else {
-							slog.Info("connected apps: remote MCP apps disabled (MULTICA_APPS_SECRET_KEY not set)")
+						if box := remoteAppsBox(); box != nil {
+							appsCfg.SecretBox, appsCfg.DB, appsCfg.RemoteApps = box, pool, remoteAppsFromEnv()
 						}
 						appsSvc, aerr := connectedapps.New(appsCfg)
 						if aerr != nil {
@@ -1533,6 +1528,45 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 		}
 	} else {
 		slog.Info("composio integration disabled (COMPOSIO_API_KEY not set)")
+	}
+
+	// Remote MCP apps do not go through Composio, so MULTICA_APPS_SECRET_KEY
+	// is enough for them. When Composio is on, the block above already serves
+	// them next to its own apps.
+	if h.ConnectedApps == nil && h.Composio == nil {
+		if box := remoteAppsBox(); box != nil {
+			stateSecret := composioStateSecret()
+			publicBase := composioCallbackBaseURL(signupConfig.PublicURL)
+			switch {
+			case len(stateSecret) == 0:
+				slog.Error("connected apps: no token secret (set JWT_SECRET); remote MCP apps disabled")
+			case publicBase == "":
+				slog.Error("connected apps: no public base url (set MULTICA_PUBLIC_URL); remote MCP apps disabled")
+			default:
+				appsSvc, err := connectedapps.New(connectedapps.Config{
+					Queries:         queries,
+					TxStarter:       pool,
+					TokenSecret:     connectedapps.DeriveTokenSecret(stateSecret),
+					PublicBaseURL:   publicBase,
+					FrontendBaseURL: appURLFromEnv(),
+					Bus:             bus,
+					SecretBox:       box,
+					DB:              pool,
+					RemoteApps:      remoteAppsFromEnv(),
+				})
+				if err != nil {
+					slog.Error("connected apps: init failed; remote MCP apps disabled", "error", err)
+				} else {
+					appsSvc.SetResumer(h)
+					appsSvc.SetTeamConnectGate(h.TeamAppConnectGate)
+					h.ConnectedApps = appsSvc
+					if h.TaskService != nil {
+						h.TaskService.Composio, h.TaskService.RemoteAppsOnly = appsSvc, true
+					}
+					slog.Info("connected apps: remote MCP apps enabled without Composio")
+				}
+			}
+		}
 	}
 
 	// VCS at-rest encryption: the box encrypts per-workspace access tokens and
@@ -3424,6 +3458,32 @@ func splitAndTrim(s string) []string {
 		}
 	}
 	return res
+}
+
+// remoteAppsBox opens the at-rest key for remote MCP app tokens, or returns
+// nil, which keeps remote apps off.
+func remoteAppsBox() connectedapps.Sealer {
+	key, err := secretbox.LoadKey("MULTICA_APPS_SECRET_KEY")
+	if err != nil {
+		logSecretboxGateDisabled("connected apps: remote MCP apps", "MULTICA_APPS_SECRET_KEY", err)
+		return nil
+	}
+	box, err := newSecretBox("MULTICA_APPS_SECRET_KEY", key)
+	if err != nil {
+		slog.Error("connected apps: secretbox.New failed; remote MCP apps disabled", "error", err)
+		return nil
+	}
+	return box
+}
+
+// remoteAppsFromEnv is the remote MCP apps MULTICA_REMOTE_APPS selects, the
+// built-in ones when it is unset.
+func remoteAppsFromEnv() []connectedapps.RemoteApp {
+	apps, errs := connectedapps.ParseRemoteApps(os.Getenv("MULTICA_REMOTE_APPS"))
+	for _, err := range errs {
+		slog.Error("connected apps: MULTICA_REMOTE_APPS entry ignored", "error", err)
+	}
+	return apps
 }
 
 // composioStateSecret resolves the HMAC key for the connect-state. Prefers an

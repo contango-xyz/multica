@@ -569,7 +569,7 @@ func (s *Service) CreateMCPSession(ctx context.Context, userID pgtype.UUID) (*MC
 // route and 404'd after the legacy rewrite. When FrontendBaseURL is unset it
 // returns a site-relative path.
 func (s *Service) CallbackRedirect(result CallbackResult, success bool) string {
-	return s.callbackRedirect(result, success, "")
+	return CallbackRedirectURL(s.frontendURL, result, success, "")
 }
 
 // CallbackFeatureLockedReason marks a failed connect the workspace's plan
@@ -580,10 +580,12 @@ const CallbackFeatureLockedReason = "feature_locked"
 
 // CallbackRedirectFailure is the failure redirect carrying a reason.
 func (s *Service) CallbackRedirectFailure(result CallbackResult, reason string) string {
-	return s.callbackRedirect(result, false, reason)
+	return CallbackRedirectURL(s.frontendURL, result, false, reason)
 }
 
-func (s *Service) callbackRedirect(result CallbackResult, success bool, reason string) string {
+// CallbackRedirectURL builds the redirect for a web app at frontendURL; see
+// CallbackRedirect. reason is only for a failure.
+func CallbackRedirectURL(frontendURL string, result CallbackResult, success bool, reason string) string {
 	if result.Desktop {
 		q := url.Values{}
 		if success {
@@ -601,7 +603,7 @@ func (s *Service) callbackRedirect(result CallbackResult, success bool, reason s
 		if result.ReturnTo != "" && SafeReturnPath(result.ReturnTo) {
 			q.Set("return_to", result.ReturnTo)
 		}
-		return s.frontendURL + "/apps/return?" + q.Encode()
+		return frontendURL + "/apps/return?" + q.Encode()
 	}
 	if result.ReturnTo != "" && SafeReturnPath(result.ReturnTo) {
 		path, rawQuery, _ := strings.Cut(result.ReturnTo, "?")
@@ -617,7 +619,7 @@ func (s *Service) callbackRedirect(result CallbackResult, success bool, reason s
 				q.Set("app_connect_error_reason", reason)
 			}
 		}
-		return s.frontendURL + path + "?" + q.Encode()
+		return frontendURL + path + "?" + q.Encode()
 	}
 	q := url.Values{}
 	q.Set("tab", "apps")
@@ -632,7 +634,7 @@ func (s *Service) callbackRedirect(result CallbackResult, success bool, reason s
 	if result.Team() {
 		q.Set("scope", "team")
 	}
-	return s.frontendURL + "/settings?" + q.Encode()
+	return frontendURL + "/settings?" + q.Encode()
 }
 
 // rowToConnection maps a DB row to the API-facing Connection view.

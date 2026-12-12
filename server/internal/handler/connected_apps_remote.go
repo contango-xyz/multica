@@ -18,10 +18,15 @@ import (
 // Multica connects to over OAuth. They sit in the same catalog, accounts and
 // agent apps as Composio apps; only connecting and executing differ.
 
+// RemoteAppsOnlyConfigKey is the client config key that tells Web and Desktop
+// the connected apps are only remote MCP apps: there is an Apps page without
+// composio_mcp_apps, and nothing to load from Composio.
+const RemoteAppsOnlyConfigKey = "connected_apps_remote_only"
+
 // AppsRemoteGateway (POST /api/apps/mcp/{app}) is the MCP server a run sees
 // for one remote app. It authenticates like AppsGateway.
 func (h *Handler) AppsRemoteGateway(w http.ResponseWriter, r *http.Request) {
-	if h.ConnectedApps == nil || !h.composioMCPAppsEnabled(r.Context()) {
+	if !h.appsEnabled(r.Context()) {
 		http.Error(w, "connected apps are not configured", http.StatusServiceUnavailable)
 		return
 	}
@@ -33,7 +38,7 @@ func (h *Handler) AppsRemoteGateway(w http.ResponseWriter, r *http.Request) {
 // names who started the handshake. Like the Composio callback, every failure
 // collapses to one generic redirect.
 func (h *Handler) AppsOAuthCallback(w http.ResponseWriter, r *http.Request) {
-	if h.Composio == nil || h.ConnectedApps == nil || !h.composioMCPAppsEnabled(r.Context()) {
+	if !h.appsEnabled(r.Context()) {
 		writeFeatureDisabled(w, "apps_not_configured", "connected apps are not configured")
 		return
 	}
@@ -46,14 +51,14 @@ func (h *Handler) AppsOAuthCallback(w http.ResponseWriter, r *http.Request) {
 		redirect.UserID = uuidToString(result.Owner)
 	}
 	if errors.Is(err, composio.ErrTeamConnectRefused) {
-		http.Redirect(w, r, h.Composio.CallbackRedirectFailure(redirect, composio.CallbackFeatureLockedReason), http.StatusFound)
+		http.Redirect(w, r, h.ConnectedApps.CallbackRedirect(redirect, false, composio.CallbackFeatureLockedReason), http.StatusFound)
 		return
 	}
 	if err != nil {
 		if !errors.Is(err, connectedapps.ErrRemoteState) {
 			slog.Warn("apps remote connect failed", append(logger.RequestAttrs(r), "app", result.Slug, "error", err)...)
 		}
-		http.Redirect(w, r, h.Composio.CallbackRedirect(redirect, false), http.StatusFound)
+		http.Redirect(w, r, h.ConnectedApps.CallbackRedirect(redirect, false, ""), http.StatusFound)
 		return
 	}
 	if result.Scope == connectedapps.ScopePersonal {
@@ -61,7 +66,7 @@ func (h *Handler) AppsOAuthCallback(w http.ResponseWriter, r *http.Request) {
 	} else {
 		h.ConnectedApps.ResolveTeamConnectRequests(r.Context(), result.Owner, result.Actor, result.Slug)
 	}
-	http.Redirect(w, r, h.Composio.CallbackRedirect(redirect, true), http.StatusFound)
+	http.Redirect(w, r, h.ConnectedApps.CallbackRedirect(redirect, true, ""), http.StatusFound)
 }
 
 // listRemoteAppTools is ListAppTools for a remote app. Its tools come from the

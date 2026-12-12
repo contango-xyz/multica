@@ -3,8 +3,7 @@
 import { useMemo, useState } from "react";
 import type { Agent, AgentRuntime, MemberWithUser } from "@multica/core/types";
 import { providerSupportsMcpConfig } from "@multica/core/agents";
-import { useFeatureEnabled } from "@multica/core/config";
-import { COMPOSIO_MCP_APPS_FLAG } from "@multica/core/feature-flags";
+import { useConnectedAppsEnabled } from "@multica/core/config";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -113,10 +112,7 @@ export function AgentAdvancedSettings({
   lifecycle,
 }: AgentAdvancedSettingsProps) {
   const { t } = useT("agents");
-  const composioMCPAppsEnabled = useFeatureEnabled(
-    COMPOSIO_MCP_APPS_FLAG,
-    false,
-  );
+  const composioMCPAppsEnabled = useConnectedAppsEnabled();
   const [dirty, setDirty] = useState(false);
   // `undefined` = no pending move; `null` = a pending close.
   const [pending, setPending] = useState<AdvancedSection | null | undefined>(
