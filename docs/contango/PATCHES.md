@@ -4,11 +4,11 @@ Every change our fork carries on top of upstream `multica-ai/multica`, one entry
 Read this before each rebase onto a new upstream tag: for every entry, check the upstream release
 notes for the same fix and drop the patch when its "Drop when" holds.
 
-**Base:** upstream `v0.14.1` (rebased 2026-12-04 from `v0.8.1`, one squashed commit per patch; see
+**Base:** upstream `v0.15.0` (rebased 2026-12-12 from `v0.14.1`, one commit per patch; see
 "Last rebase"). Branch `contango/main`. Upgrade runbook: [UPGRADE.md](UPGRADE.md).
 
 Commits are named by subject, not hash: hashes change on every rebase. Find one with
-`git log --oneline v0.14.1..contango/main --grep '(contango patch N)'`.
+`git log --oneline v0.15.0..contango/main --grep '(contango patch N)'`.
 
 ## Rules
 
@@ -46,9 +46,8 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
 - **What:** upstream v0.13+ ships `server/ee` and `packages/ee` (project folders) under a placeholder commercial licence
   that grants no rights. Our images build the server and tools with `-tags oss` (drops `server/cmd/server/ee.go`), and
   web/desktop no longer call `registerEE()`. Dockerfile also retries `go mod download` (proxy dropped a zip, 2026-11-02).
-  `Dockerfile.web`'s builder stage sets `NODE_OPTIONS=--max-old-space-size=4096`: `next build`'s typecheck ran out of
-  Node's default heap on a small build box (2026-12-04). Builder stage only; the runtime image has no `NODE_OPTIONS`.
-- **Touches:** `Dockerfile`, `Dockerfile.web`, `apps/web/components/web-providers.tsx`, `apps/desktop/src/renderer/src/main.tsx`;
+  (`Dockerfile.web`'s larger Node heap was ours until v0.15.0, which sets it upstream.)
+- **Touches:** `Dockerfile`, `apps/web/components/web-providers.tsx`, `apps/desktop/src/renderer/src/main.tsx`;
   `.github/workflows/contango-{backend,web}-image.yml` (fork image builds).
 - **Drop when:** the `ee` licence grants self-hosted use, or we buy one.
 
@@ -71,7 +70,7 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   (applied in production; permanent). Upstream also uses 564–566, so
   `server/internal/migrations/migrations_lint_test.go` exempts these stems (`contangoMigrationStems`,
   added in this commit) from `TestMigrationNumericPrefixesAreUnique`. Number new fork migrations after
-  upstream's highest (778 at v0.14.1, so ≥ 779) to avoid adding to that list.
+  upstream's highest (813 at v0.15.0, so ≥ 814) to avoid adding to that list.
 - **Also carries:** `docs/contango/push-rollout.md` (the backend image workflow moved to patch 0).
 - **Upstream status:** none as of v0.14.1 (no APNs or device push). Upstream's snoozed rows publish
   `inbox:snoozed`, not `inbox:new`, so a snoozed notification is not pushed.
@@ -159,6 +158,8 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   `github_review_event_test.go`. Needs those events enabled on the GitHub App.
 - **Upstream status:** as of v0.14.1 upstream still ignores review/comment events; its periodic sweep
   (4b3be67ea) adds refreshes of its own. Ported without changes.
+- **v0.15.0 port:** uses upstream's new `EnqueueIfConsumed`, so a review or comment refreshes only a PR that is linked
+  to an issue or watched by a chat wakeup, like upstream's CI events.
 - **Drop when:** upstream refreshes on review events.
 
 ### 7. Refuse a wakeup that waits for the run creating it
@@ -960,11 +961,11 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
 
 ### 35. The workspace sweeper leaves a folder a live process is using
 
-- **What:** before any GC mutation of a task directory (`applyGCAction`: clean, orphan, artifact cleanup, Codex home), the daemon checks whether a process other than itself has its working directory or an open file inside it (`dirInUse`; Linux scans `/proc/*/cwd` and `/proc/*/fd`, macOS asks `lsof -F pn` once, other platforms skip the check). A busy directory is logged (`gc: skipping task dir in use by a live process`) and counted as skipped; the next pass tries again. CTG-2260: an agent resumed inside another task's completed folder, the completed-task TTL expired, and the sweeper removed it under the running pass.
+- **What:** before anything is removed from a task directory, `reserveEnvRootForGC` checks whether a process other than itself has its working directory or an open file inside it (`dirInUse`; Linux scans `/proc/*/cwd` and `/proc/*/fd`, macOS asks `lsof -F pn` once, other platforms skip the check). A busy directory is logged (`gc: skipping task dir in use by a live process`) and counted as skipped; the next pass tries again. CTG-2260: an agent resumed inside another task's completed folder, the completed-task TTL expired, and the sweeper removed it under the running pass.
 - **Commit:** `fix(daemon): GC leaves a folder a live process is using (contango patch 35)`.
 - **Touches:** ours: `server/internal/daemon/gc_inuse{,_darwin,_linux,_other}.go`, tests `gc_inuse{,_linux}_test.go`.
-  Upstream files: `server/internal/daemon/gc.go` (`applyGCActionWithChatMeta`, repo cache eviction),
-  `server/internal/daemon/daemon.go` (`reserveStoreForDeletion`), `server/internal/daemon/execenv/task_temp.go`
+  Upstream files: `server/internal/daemon/gc.go` (repo cache eviction),
+  `server/internal/daemon/daemon.go` (`reserveEnvRootForGC`, `reserveStoreForDeletion`), `server/internal/daemon/execenv/task_temp.go`
   (`TaskTempDirInUse` hook in `PruneTaskTempDirs`).
 - **Upstream status:** none as of v0.14.1. Upstream's `reserveEnvRootForGC` / `isActiveEnvRoot` cover directories
   this daemon runs in, not a foreign process.
@@ -974,6 +975,8 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   `reserveStoreForDeletion`), idle bare repo caches (after `repoBarePathIsLive`), and per-task temp dirs (before
   `RemoveTaskTempDir`, via the `execenv.TaskTempDirInUse` hook the daemon sets). Our path helper is renamed
   `procPathWithin` (upstream added its own `pathWithin`). Daemon code: ships in the fork CLI, not the backend image.
+- **v0.15.0 port:** upstream added disk-quota eviction, an artifacts-only pass and a storage API, none of which go
+  through `applyGCAction`. The check moved into `reserveEnvRootForGC`, which all of them call.
 - **Drop when:** upstream's GC checks for live processes itself.
 
 ### 36. Thread replies wake the last agent; Reply to this comment
@@ -999,6 +1002,9 @@ A person's untagged reply from a thread's reply box wakes only the last agent to
   annotation-popup fix) and sends `targets_parent` when a target is set; the trigger preview keeps upstream's guest
   gate and pending-annotation parent and adds `targets_parent`. Each reply row has both upstream's focus-reply action
   and our "Reply to this comment". pt-BR and ru strings added.
+
+- **v0.15.0 port:** the reply box now carries a `ReplyTarget` (comment and pinned flag) through the draft, the pending
+  comment, retry and edit, so a failed send keeps its target. The API still receives `targets_parent: true`.
 
 Rebase check: `computeCommentAgentTriggers` member path, `comment_row.go` copies `TargetsParent`, and every caller passes `TargetsParent`.
 - **Drop when:** upstream routes untagged thread replies to the thread's agent and lets a reply target one comment.
@@ -1029,6 +1035,9 @@ Files: `server/internal/handler/comment.go`, `server/internal/service/issue.go`,
   now goes back to the leader as a recorded leader handoff: upstream's guard that a member reply naming no next
   owner returns to the leader is kept (test `TestStatusOnlyNoteKeepsDirectHandoffGuard`). Ordinary (`leader` mode)
   squads behave as before. `MULTICA_SCHEDULED_SQUAD_IDS` merged unchanged.
+- **v0.15.0 port:** upstream split the fallback into `routeAgentCommentFallback` and sends a comment whose mentions are
+  all blocked to the leader (`agentCommentFallbackTriggers`). Our guards apply only to comments with no mention: a
+  comment that tried to hand work on and failed still reaches the leader.
 - **Drop when:** upstream stops waking the leader for answers to people and for notes that hand nothing on.
 
 ### 38. Availability: working hours, time off and backups
@@ -1606,6 +1615,43 @@ Drop when: never on its own (ours).
 
 
 ## Last rebase
+
+**2026-12-12, v0.14.1 → v0.15.0** (branch `contango/rebase-v0.15.0`). One minor release. Method: a fresh branch
+from the `v0.15.0` tag, then `git cherry-pick` of each patch's one commit in order; fixes found later were folded into
+the patch they belong to. No patch dropped and no fork migration added.
+
+Behaviour that changed under a clean merge, so worth checking again next time (entries 6, 35, 36 and 37 have their own
+notes):
+
+- **22:** job status colours use upstream's renamed tokens (`bg-info`, `bg-warning`).
+- **23:** upstream writes a `property_changed` timeline line for every property edit. A passive property writes none,
+  on the single, delete and batch paths.
+- **25, 28:** upstream's list rows have a link stretched over the whole row, so the "Waiting on" line takes a
+  `className` and sits above it.
+- **26:** the wakeup condition query returns upstream's check counts next to our head baseline.
+- **27:** upstream writes timeline lines for wakeups. `recordWakeupActivity` skips a hidden (`wakeup now`) rule in one
+  place.
+- **29:** upstream dropped heartbeat freshness from run claims, so a seat counts as available when its runtime is
+  `online`. Upstream's new `RecoverUndeliveredDispatchedTasks` honours a run pinned to a seat.
+- **40:** those timeline lines name the agent, not the member it acts for, when an agent's run disables or deletes a
+  rule.
+- **41, 48:** upstream holds a run's comment until the work settles unless it names people (`hasHumanMention`). A
+  `@group` names people; an agent's `@all` does not.
+- **52:** upstream rebuilt the Docs tree (drag to sort, inline rename, private docs). The read-only rules cover its new
+  `POST /api/docs/reorder`, the visibility menu, inline rename and "create issue from selection". A mirrored top folder
+  can still be sorted among its siblings.
+- Desktop pages are lazy routes now (9, 38).
+
+Migrations: upstream also claimed 779, so `779_issue_dependency_to_blocker` joins `contangoMigrationStems`. New fork
+migrations start at 814.
+
+Lockfile: upstream's plus our mobile push packages, locked under `minimumReleaseAge: 5760` with no exclusions.
+
+Checks: full Go suite against a scratch Postgres in the normal build, `go vet`, typecheck, lint, UI-token and
+reduced-motion checks, script tests: all pass. With `-tags oss`, `TestEveryRouteByProjectObjectIDHidesPrivateProjects`
+fails because it expects a route that lives in `ee`; it passes in the normal build. Full vitest: 13 of 10,684 views
+tests failed on a loaded machine, nearly all 5 s timeouts; each passes when its file runs alone. A database migrated
+with the v0.14.1 fork and then with this branch has the same schema as a fresh one. sqlc regenerates with no diff.
 
 **2026-12-04, v0.8.1 → v0.14.1** (branch `contango/rebase-v0.14.1`). Motivation: six minor releases behind,
 and upstream had since shipped several of our features (issue blockers, inbox snooze/archive/auto-advance,
