@@ -177,6 +177,16 @@ func (h *Handler) remoteAppsOnly() bool {
 	return h.ConnectedApps != nil && h.ConnectedApps.RemoteOnly()
 }
 
+// appOffered reports whether this deployment can serve an app. Agent apps left
+// from an earlier Composio setup are stored but not offered without it.
+func (h *Handler) appOffered(slug string) bool {
+	if !h.remoteAppsOnly() {
+		return true
+	}
+	_, ok := h.ConnectedApps.RemoteApp(slug)
+	return ok
+}
+
 // appsEnabled reports whether connected apps work on this deployment.
 func (h *Handler) appsEnabled(ctx context.Context) bool {
 	return h.ConnectedApps != nil && (h.ConnectedApps.RemoteOnly() || h.composioMCPAppsEnabled(ctx))
@@ -339,7 +349,7 @@ func (h *Handler) GetAppsOverview(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	for _, row := range teamRequests {
-		if activeTeam[row.ToolkitSlug] {
+		if activeTeam[row.ToolkitSlug] || !h.appOffered(row.ToolkitSlug) {
 			continue
 		}
 		resp.TeamRequests = append(resp.TeamRequests, AppTeamRequestResponse{
@@ -355,7 +365,9 @@ func (h *Handler) GetAppsOverview(w http.ResponseWriter, r *http.Request) {
 		resp.Personal = append(resp.Personal, connection)
 	}
 	for _, row := range agentApps {
-		resp.AgentApps = append(resp.AgentApps, agentAppResponse(row))
+		if h.appOffered(row.ToolkitSlug) {
+			resp.AgentApps = append(resp.AgentApps, agentAppResponse(row))
+		}
 	}
 	writeJSON(w, http.StatusOK, resp)
 }
@@ -687,10 +699,13 @@ func (h *Handler) RequestTeamApp(w http.ResponseWriter, r *http.Request) {
 		}
 		agentID = agent.ID
 	}
-	team, err := h.Queries.ListWorkspaceComposioConnections(ctx, workspaceID)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to list team accounts")
-		return
+	var team []db.WorkspaceComposioConnection
+	if !h.remoteAppsOnly() {
+		var err error
+		if team, err = h.Queries.ListWorkspaceComposioConnections(ctx, workspaceID); err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to list team accounts")
+			return
+		}
 	}
 	for _, row := range team {
 		if row.Status == "active" && connectedapps.NormalizeSlug(row.ToolkitSlug) == slug {
@@ -1143,7 +1158,9 @@ func (h *Handler) ListAgentApps(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]AgentAppResponse, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, agentAppResponse(row))
+		if h.appOffered(row.ToolkitSlug) {
+			out = append(out, agentAppResponse(row))
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"apps": out})
 }
@@ -1219,6 +1236,14 @@ func (h *Handler) UpdateAgentApps(w http.ResponseWriter, r *http.Request) {
 		}
 		keep = append(keep, slug)
 		wants = append(wants, want{slug, app.AccountScope, app.Level})
+	}
+	// The caller never saw apps this deployment does not offer, so leaving
+	// them out of the list does not remove them.
+	for slug := range current {
+		if !seen[slug] && !h.appOffered(slug) {
+			seen[slug] = true
+			keep = append(keep, slug)
+		}
 	}
 	if !isAdmin {
 		for slug, row := range current {

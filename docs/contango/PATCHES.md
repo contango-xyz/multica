@@ -1509,7 +1509,7 @@ Drop when: upstream restricts `@all` to human authors.
   Composio setup (API key plus the `composio_mcp_apps` flag). They now start whenever `MULTICA_APPS_SECRET_KEY` is set.
   - Server: `connectedapps.New` accepts a missing Composio service when remote apps are available (`RemoteOnly()`).
     Then the catalog allows only remote apps, accounts and agent apps left from an earlier Composio setup are kept but
-    not listed or mounted, and the `composio_mcp_apps` flag does not apply. With Composio on, nothing changes.
+    not listed, mounted or counted, and the `composio_mcp_apps` flag does not apply. With Composio on, nothing changes.
     Composio configured but switched off by its flag also counts as "without Composio".
   - Web/Desktop: `/api/config` reports `connected_apps_remote_only`; the Apps surfaces then appear without the
     Composio flag, the Composio toolkits request is skipped, and logos show the app's initial instead of loading from
@@ -1517,6 +1517,8 @@ Drop when: upstream restricts `@all` to human authors.
   - Paper (`https://mcp.paper.design`) is built in next to Mobbin.
   - `MULTICA_REMOTE_APPS` (optional, comma-separated) picks built-in apps by slug or adds others as `slug=https://…`.
     Invalid entries are logged and left out; if none is valid, remote apps stay off.
+  - An account belongs to the address it was connected at: `remote_app_oauth_client.app_slug` holds `slug=address` for
+    an app that is not at its built-in address, so moving an app asks for a new sign-in instead of reusing its tokens.
   - OAuth: an app whose server lists no scopes is asked for `offline_access` when its authorization server has that
     scope, so the access token can be refreshed. Mobbin lists its own scopes and is unaffected.
 - **Commit:** `feat(apps): remote MCP apps without Composio, and Paper (contango patch 53)`.

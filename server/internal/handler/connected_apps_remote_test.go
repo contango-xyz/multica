@@ -98,7 +98,8 @@ func (f *remoteFakeUpstream) CallTool(_ context.Context, _, token, name string, 
 
 type remoteAppsFixture struct {
 	*appsFixture
-	up *remoteFakeUpstream
+	up  *remoteFakeUpstream
+	cfg connectedapps.Config
 }
 
 func newRemoteAppsFixture(t *testing.T, opts ...func(*connectedapps.Config)) *remoteAppsFixture {
@@ -134,7 +135,7 @@ func newRemoteAppsFixture(t *testing.T, opts ...func(*connectedapps.Config)) *re
 		testPool.Exec(ctx, `DELETE FROM remote_app_connection WHERE owner_id = ANY($1::uuid[])`, []string{testUserID, testWorkspaceID, f.member})
 		testPool.Exec(ctx, `DELETE FROM remote_app_oauth_client WHERE redirect_uri = $1`, remoteTestBase+connectedapps.RemoteCallbackPath)
 	})
-	return &remoteAppsFixture{appsFixture: f, up: up}
+	return &remoteAppsFixture{appsFixture: f, up: up, cfg: cfg}
 }
 
 // connect runs the personal connect handshake for userID and returns the

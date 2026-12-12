@@ -160,6 +160,91 @@ func TestRemoteAppsOnly_CatalogConnectAndRun(t *testing.T) {
 	}
 }
 
+// Rows an earlier Composio setup left behind are neither shown nor in the way
+// of a remote app with the same slug, and saving an agent's apps keeps them.
+func TestRemoteAppsOnly_IgnoresComposioLeftovers(t *testing.T) {
+	f := newRemoteOnlyFixture(t)
+	ctx := context.Background()
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := testPool.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`INSERT INTO agent_app (workspace_id, agent_id, toolkit_slug, account_scope, level) VALUES ($1, $2, 'gmail', 'team', 'write')`, testWorkspaceID, f.agentID)
+	exec(`INSERT INTO workspace_composio_connection (workspace_id, toolkit_slug, connected_account_id, auth_config_id, composio_user_id, connected_by, status)
+		VALUES ($1, 'paper', 'ca_leftover_paper', 'ac_x', 'cu_x', $2, 'active')`, testWorkspaceID, testUserID)
+	t.Cleanup(func() {
+		testPool.Exec(ctx, `DELETE FROM workspace_composio_connection WHERE connected_account_id = 'ca_leftover_paper'`)
+	})
+
+	if apps := f.overview(t).AgentApps; len(apps) != 0 {
+		t.Fatalf("overview lists agent apps nothing can use: %+v", apps)
+	}
+	w := httptest.NewRecorder()
+	f.h.ListAgentApps(w, withURLParam(appsReqAs(t, testUserID, http.MethodGet, "/apps", nil), "id", f.agentID))
+	if w.Code != http.StatusOK || strings.Contains(w.Body.String(), "gmail") {
+		t.Fatalf("agent apps: %d %s", w.Code, w.Body.String())
+	}
+
+	if w := f.putAgentApps(t, testUserID, []map[string]string{{"toolkit_slug": "paper", "account_scope": "personal", "level": "write"}}); w.Code != http.StatusOK {
+		t.Fatalf("UpdateAgentApps: %d %s", w.Code, w.Body.String())
+	}
+	var kept int
+	testPool.QueryRow(ctx, `SELECT count(*) FROM agent_app WHERE agent_id = $1 AND toolkit_slug = 'gmail'`, f.agentID).Scan(&kept)
+	if kept != 1 {
+		t.Fatal("saving the agent's apps removed one the caller could not see")
+	}
+
+	if has, err := f.h.teamAppHasAccount(ctx, parseUUID(testWorkspaceID), "paper"); err != nil || has {
+		t.Fatalf("teamAppHasAccount = %v, %v; the Composio account does not count", has, err)
+	}
+	w = httptest.NewRecorder()
+	f.h.RequestTeamApp(w, appsReqAs(t, f.member, http.MethodPost, "/api/apps/team/requests", map[string]string{"toolkit_slug": "paper"}))
+	if w.Code >= 300 {
+		t.Fatalf("asking for a team account: %d %s", w.Code, w.Body.String())
+	}
+}
+
+// An account belongs to the address it was connected at: after an operator
+// moves the app, its token is never sent to the new address.
+func TestRemoteApps_AddressChangeNeedsNewSignIn(t *testing.T) {
+	f := newRemoteAppsFixture(t)
+	f.connect(t, testUserID)
+	f.putAgentApps(t, testUserID, []map[string]string{{"toolkit_slug": "mobbin", "account_scope": "personal", "level": "write"}})
+	call := func() {
+		f.remote(t, f.token(t), "tools/call", map[string]any{"name": "search_screens", "arguments": map[string]any{}})
+	}
+	call()
+	if len(f.up.tokens) != 1 {
+		t.Fatalf("calls before the move = %d, want 1", len(f.up.tokens))
+	}
+
+	cfg := f.cfg
+	cfg.RemoteApps = []connectedapps.RemoteApp{{Slug: "mobbin", Name: "Mobbin", Endpoint: "https://mcp.elsewhere.test"}}
+	moved, err := connectedapps.New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved.SetResumer(f.h)
+	f.h.ConnectedApps = moved
+	call()
+	if len(f.up.tokens) != 1 || len(f.up.refreshed) != 0 {
+		t.Fatalf("the old account's credentials reached the new address: %v %v", f.up.tokens, f.up.refreshed)
+	}
+	if status := f.personalStatus(t); status != "expired" {
+		t.Fatalf("status = %q, want expired", status)
+	}
+	f.connectApp(t, f.h.ConnectPersonalApp, "mobbin")
+	if f.up.registered != 2 || f.personalStatus(t) != "active" {
+		t.Fatalf("reconnect: registered %d, status %q", f.up.registered, f.personalStatus(t))
+	}
+	call()
+	if len(f.up.tokens) != 2 {
+		t.Fatal("the new account does not work")
+	}
+}
+
 func TestRemoteAppsOnly_Disconnect(t *testing.T) {
 	f := newRemoteOnlyFixture(t)
 	f.connectApp(t, f.h.ConnectPersonalApp, "paper")

@@ -28,13 +28,13 @@ func TestParseRemoteApps(t *testing.T) {
 	}{
 		{name: "unset means built in", raw: "  ", want: BuiltinRemoteApps},
 		{name: "a selection", raw: " Paper ,", want: BuiltinRemoteApps[1:]},
-		{name: "an added app", raw: "mobbin,my-tool=https://mcp.example.com/v1?a=b", want: []RemoteApp{
-			BuiltinRemoteApps[0], {Slug: "my-tool", Name: "My Tool", Endpoint: "https://mcp.example.com/v1?a=b"},
+		{name: "an added app", raw: "mobbin,my-tool=https://mcp.example.com/v1", want: []RemoteApp{
+			BuiltinRemoteApps[0], {Slug: "my-tool", Name: "My Tool", Endpoint: "https://mcp.example.com/v1"},
 		}},
 		{name: "a built-in app at another address", raw: "paper=https://paper.example.com", want: []RemoteApp{
 			{Slug: "paper", Name: "Paper", Endpoint: "https://paper.example.com", Category: "design"},
 		}},
-		{name: "invalid entries are left out", raw: "nope,paper,paper,a=http://x.example.com,b=https://,multica_apps=https://x.example.com,../x=https://x.example.com", want: BuiltinRemoteApps[1:], errs: 6},
+		{name: "invalid entries are left out", raw: "nope,paper,paper,a=http://x.example.com,b=https://,multica_apps=https://x.example.com,../x=https://x.example.com,q=https://x.example.com/?a=b,u=https://u:p@x.example.com", want: BuiltinRemoteApps[1:], errs: 8},
 		{name: "nothing valid offers nothing", raw: "nope", errs: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

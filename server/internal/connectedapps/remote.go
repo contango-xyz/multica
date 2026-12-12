@@ -43,6 +43,19 @@ var BuiltinRemoteApps = []RemoteApp{
 	{Slug: "paper", Name: "Paper", Endpoint: "https://mcp.paper.design", Category: "design"},
 }
 
+// clientKey is the app_slug an app's OAuth client is stored under: the slug,
+// plus the address when it is not the built-in one. Moving an app to another
+// address therefore registers a new client, and accounts made with the old
+// client are never used at the new address.
+func (a RemoteApp) clientKey() string {
+	for _, builtin := range BuiltinRemoteApps {
+		if builtin.Slug == a.Slug && builtin.Endpoint == a.Endpoint {
+			return a.Slug
+		}
+	}
+	return a.Slug + "=" + a.Endpoint
+}
+
 // remoteAppSlug is what an operator may name an app: the slug is a URL segment
 // and the MCP server name runs see.
 var remoteAppSlug = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,62}$`)
@@ -83,6 +96,9 @@ func ParseRemoteApps(raw string) ([]RemoteApp, []error) {
 			err = fmt.Errorf("app %q is not built in; give its MCP server as %s=https://", slug, slug)
 		case err != nil || parsed.Scheme != "https" || parsed.Host == "":
 			err = fmt.Errorf("app %q needs an https MCP server URL", slug)
+		case parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "":
+			// The MCP client refuses these, so the app could never connect.
+			err = fmt.Errorf("app %q: the MCP server URL cannot contain credentials, a query or a fragment", slug)
 		}
 		if err != nil {
 			errs = append(errs, err)
@@ -364,6 +380,9 @@ func (s *Service) CompleteRemoteConnect(ctx context.Context, rawState, code, oau
 	if err != nil {
 		return result, fmt.Errorf("connectedapps: load oauth client: %w", err)
 	}
+	if client.AppSlug != app.clientKey() {
+		return result, fmt.Errorf("connectedapps: the app's address changed during sign-in")
+	}
 	registration, err := s.registration(client)
 	if err != nil {
 		return result, err
@@ -430,7 +449,7 @@ func (s *Service) DisconnectRemote(ctx context.Context, id pgtype.UUID, scope st
 // remoteOAuthClient returns this deployment's client for app, registering one
 // the first time.
 func (s *Service) remoteOAuthClient(ctx context.Context, app RemoteApp) (db.RemoteAppOauthClient, error) {
-	key := db.GetRemoteAppOAuthClientParams{AppSlug: app.Slug, RedirectUri: s.remote.redirectURI}
+	key := db.GetRemoteAppOAuthClientParams{AppSlug: app.clientKey(), RedirectUri: s.remote.redirectURI}
 	row, err := s.q.GetRemoteAppOAuthClient(ctx, key)
 	if err == nil {
 		return row, nil
@@ -451,7 +470,7 @@ func (s *Service) remoteOAuthClient(ctx context.Context, app RemoteApp) (db.Remo
 		return row, err
 	}
 	row, err = s.q.InsertRemoteAppOAuthClient(ctx, db.InsertRemoteAppOAuthClientParams{
-		AppSlug: app.Slug, RedirectUri: s.remote.redirectURI,
+		AppSlug: app.clientKey(), RedirectUri: s.remote.redirectURI,
 		AuthorizationEndpoint: metadata.AuthorizationEndpoint, TokenEndpoint: metadata.TokenEndpoint,
 		Scope: strings.Join(remoteScopes(metadata), " "), ClientID: registration.ClientID, ClientSecret: secret,
 		TokenEndpointAuthMethod: registration.TokenEndpointAuthMethod,
@@ -493,7 +512,17 @@ func (s *Service) remoteAccessToken(ctx context.Context, id pgtype.UUID, stale s
 	if err != nil || row.Status != "active" {
 		return "", ErrAccountMissing
 	}
-	if stale == "" && s.tokenFresh(row) {
+	app, ok := s.RemoteApp(row.AppSlug)
+	if !ok {
+		return "", ErrAccountMissing
+	}
+	client, err := s.q.GetRemoteAppOAuthClientByID(ctx, row.OauthClientID)
+	if err != nil && !isNoRows(err) {
+		return "", err
+	}
+	// Without a client for the app's current address, refreshRemote expires
+	// the account instead of sending its token there.
+	if err == nil && client.AppSlug == app.clientKey() && stale == "" && s.tokenFresh(row) {
 		if token, err := s.open(row.AccessToken); err == nil && token != "" {
 			return token, nil
 		}
@@ -516,9 +545,6 @@ func (s *Service) refreshRemote(ctx context.Context, id pgtype.UUID, stale strin
 	if err != nil || row.Status != "active" {
 		return "", ErrAccountMissing
 	}
-	if current, err := s.open(row.AccessToken); err == nil && current != "" && current != stale && s.tokenFresh(row) {
-		return current, tx.Commit(ctx)
-	}
 	expire := func(reason string) (string, error) {
 		slog.InfoContext(ctx, "connectedapps: remote account sign-in expired",
 			"connection_id", util.UUIDToString(row.ID), "app", row.AppSlug, "scope", row.Scope, "reason", reason)
@@ -531,17 +557,26 @@ func (s *Service) refreshRemote(ctx context.Context, id pgtype.UUID, stale strin
 		s.dropRemoteTools(row.ID)
 		return "", ErrAccountMissing
 	}
-	refresh, err := s.open(row.RefreshToken)
-	if err != nil || refresh == "" {
-		return expire("no_refresh_token")
-	}
-	client, err := qtx.GetRemoteAppOAuthClientByID(ctx, row.OauthClientID)
-	if err != nil {
-		return expire("client_missing")
-	}
 	app, ok := s.RemoteApp(row.AppSlug)
 	if !ok {
 		return "", ErrAccountMissing
+	}
+	client, err := qtx.GetRemoteAppOAuthClientByID(ctx, row.OauthClientID)
+	if isNoRows(err) {
+		return expire("client_missing")
+	}
+	if err != nil {
+		return "", err
+	}
+	if client.AppSlug != app.clientKey() {
+		return expire("address_changed")
+	}
+	if current, err := s.open(row.AccessToken); err == nil && current != "" && current != stale && s.tokenFresh(row) {
+		return current, tx.Commit(ctx)
+	}
+	refresh, err := s.open(row.RefreshToken)
+	if err != nil || refresh == "" {
+		return expire("no_refresh_token")
 	}
 	registration, err := s.registration(client)
 	if err != nil {
