@@ -4,11 +4,11 @@ Every change our fork carries on top of upstream `multica-ai/multica`, one entry
 Read this before each rebase onto a new upstream tag: for every entry, check the upstream release
 notes for the same fix and drop the patch when its "Drop when" holds.
 
-**Base:** upstream `v0.15.0` (rebased 2026-12-12 from `v0.14.1`, one commit per patch; see
+**Base:** upstream `v0.17.1` (rebased 2026-12-23 from `v0.15.0`, one commit per patch; see
 "Last rebase"). Branch `contango/main`. Upgrade runbook: [UPGRADE.md](UPGRADE.md).
 
 Commits are named by subject, not hash: hashes change on every rebase. Find one with
-`git log --oneline v0.15.0..contango/main --grep '(contango patch N)'`.
+`git log --oneline v0.17.1..contango/main --grep '(contango patch N)'`.
 
 ## Rules
 
@@ -52,6 +52,7 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   Read both files again at each upgrade.
 - **Touches:** `Dockerfile` (the retry); `.github/workflows/contango-{backend,web}-image.yml`.
 - **Drop when:** never; drop the retry if upstream adds one.
+- **v0.17.1 port:** Ported as one commit from the patch-0 commits and the drop notes of 8, 20, 42 and 44. `server/ee/LICENSE` and `packages/ee/LICENSE` are unchanged from v0.15.0, so the `ee` code stays in our builds. The `ee` build now also brings `secretscan` (comment secret scanning, default notify mode; owner: keep it).
 
 ### 1. iOS push notifications (server + mobile)
 
@@ -82,6 +83,7 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   (MUL-10578) now also deletes the account's push devices (`DeletePushDevicesByUser`).
 - **Drop when:** upstream ships mobile push. Then migrate our `push_device` rows or drop the table
   in a new migration.
+- **v0.17.1 port:** settings screen import next to upstream's handoff-fold and steer/queue toggles. Push text for upstream's `agent_question` ("<actor> asked you" / "Waiting for your answer") and `issue_snoozed` ("Snooze reminder") added with 39's mapping (owner decision, v0.17.0). A push carries a comment's text before any secret-scan redaction.
 
 ### 2. Saved issue views on mobile
 
@@ -148,6 +150,7 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   upstream's direct handoff mode (MUL-9986) a member's fallback handoff is recorded and round-limited
   like a posted comment's (`TestFallbackCommentDirectHandoffIsRecorded`).
 - **Drop when:** upstream's fallback comment goes through the mention trigger path.
+- **v0.17.1 port:** clean merge, but `enqueueCommentAgentTriggers` now takes a `commentDeliverySource` (upstream's comment delivery obligations): the fallback passes the run's agent as actor and the originator, so its mentions also get an obligation.
 
 ### 6. PR review and comment webhooks refresh the PR snapshot
 
@@ -163,6 +166,7 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
 - **v0.15.0 port:** uses upstream's new `EnqueueIfConsumed`, so a review or comment refreshes only a PR that is linked
   to an issue or watched by a chat wakeup, like upstream's CI events.
 - **Drop when:** upstream refreshes on review events.
+- **v0.17.1 port:** upstream 233e259972 writes the PR row only when the refreshed snapshot changed, and a comment changes nothing it stores, so the review/comment event now bumps the rows at its address itself (`TouchGitHubPRRowsByAddress`, in `github_review.sql`) before enqueueing the refresh (owner decision, v0.17.0). Test `TestReviewEventBumpsPRRow`.
 
 ### 7. Refuse a wakeup that waits for the run creating it
 
@@ -289,6 +293,7 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   (voice input); a test keeps the template a superset of `entitlements.mac.plist`. The build script's
   tests run under vitest (they used `node:test`, which vitest counted as no tests).
 - **Drop when:** upstream ships desktop push and a first-party macOS distribution.
+- **v0.17.1 port:** `desktop-layout.tsx` imports onto upstream's `UpdatePrompt*` split; `node-gyp` sits next to upstream's new `pinyin-pro` in the catalog; lockfile regenerated (see Last rebase).
 
 ### 12. Download page offers the fork's desktop build (opt-in)
 
@@ -317,6 +322,7 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   store, falling back to upstream's constant. The homepage hero uses the same release, so it offers our
   DMG to Mac visitors in fork mode.
 - **Drop when:** upstream offers a configurable download source.
+- **v0.17.1 port:** `account-menu.tsx`: upstream now imports `useConfigStore` itself; our `downloadUrl` line sits beside upstream's theme gating.
 
 ### 13. Daemon owner allowlist
 
@@ -400,6 +406,7 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
     layout), the wider remembered Smart list pane (the list is the Work panel's).
 - **Drop when:** upstream ships an external-notification API with per-entry actions; until then
   permanent (the index may have run in production).
+- **v0.17.1 port:** `inbox_archive_test.go` keeps both new tests. `archive_related` still archives every non-signal entry on the issue, an open `agent_question` included (upstream's own archive keeps questions); rare while 30's hold-back keeps agents off question cards.
 
 ### 15. GitHub pull request reviews are stored
 
@@ -431,6 +438,7 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
 - **v0.14.1 port:** clean apart from the concurrent-index cleanup map; `608_github_pull_request_review`
   joins `contangoMigrationStems` in this commit.
 - **Drop when:** upstream mirrors reviews.
+- **v0.17.1 port:** clean merge that did not compile: `applySnapshot` returns an `applyOutcome` since 233e259972. `UpsertReviews` moved above the unchanged early return, so a refresh whose checks and mergeability match the stored snapshot still records a new review; the DB test covers it.
 
 ### 16. Issue origin from a comment via the CLI (`--from-comment`, `set-source`)
 
@@ -481,6 +489,7 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   member or agent "Unknown" / "Unknown Agent" (upstream file `server/internal/service/source_context.go`).
   The detail view shows a system author as unchanged rather than unavailable, and the source-link
   endpoints log the error detail on failure.
+- **v0.17.1 port:** `--from-comment` sits next to upstream's `--no-start` and reworded `--stage` help; `CreateIssueRequest` carries `suppress_run` and `source_comment_id`; the detail page keeps upstream's inline inbox meta above our parent line.
 
 ### 17. Working hours notification preference
 
@@ -645,6 +654,7 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   `autopilot.assignee_id`, so job autopilots stay listed. Strings in all 9 locales (ru, pt-BR new).
 - **Drop when:** upstream has autopilots that fire without an agent; until then permanent (the
   migrations will have run in production).
+- **v0.17.1 port:** `CreateAutopilot` is upstream's `INSERT ... SELECT` with the workspace fence and `target_chat_session_id`, plus `job_name`. Mode checks accept `chat_turn` and `job`; `shouldSkipDispatch` checks job, then upstream's chat_turn target. `InsertAutopilotJobRun` takes upstream's FOR KEY SHARE on the trigger (no FK since 906). **Migration `960_contango_autopilot_job_mode`** (owner decision 2): upstream's 960 rebuilds `autopilot_execution_mode_check` without `'job'` and 961 validates it, which fails on our job autopilots; our file sorts between them and re-adds the check with `'job'` NOT VALID, so 961 validates the fork's set. Its stem shares upstream's 960 on purpose (lint exemption). Its down is a no-op; upstream's 960 down then drops `'job'` again, so a database rolled back below 960 needs 617's check re-added (or the pre-upgrade dump).
 
 ### 23. Passive issue properties
 
@@ -756,6 +766,7 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   (`TestEveryRouteByProjectObjectIDHidesPrivateProjects`) covers it (outsiders get 404); a task token acts with
   upstream's lowest-role-behind-the-run identity, as for `wakeups` create.
 - **Drop when:** upstream has a first-class "run now" action.
+- **v0.17.1 port:** upstream's new `ListWorkspaceWaitingSummaryRows` (sidebar waiting badge) gains `AND NOT w.hidden` in its self arm. `IssueHasActiveWork` still counts a hidden rule waiting to dispatch: it is a run about to start.
 
 ### 28. Links to the issue a wakeup is waiting on
 
@@ -834,6 +845,7 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   method; the override check passes both. `cloud_pat` is no longer a machine credential upstream (only
   `task_token`), so that test case went. Upstream also uses migration number 620; stem exempted in the lint.
 - **Drop when:** upstream has per-run runtime and model overrides.
+- **v0.17.1 port:** `CreateRetryTask` keeps upstream's comment/chat FOR KEY SHARE fences and context rebuild (`wakeup_checkin`/`wakeup_joined` stripped; `run_override` survives) with our pinned-seat runtime in `lock_task_owner_rows`.
 
 ### 30. Asks as real objects (stage 1)
 
@@ -883,6 +895,7 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   `/api/issues/{id}/asks` routes load the issue through `loadIssueForUser`. Upstream also uses 621–623; stems
   exempted in the migration lint.
 - **Drop when:** upstream has first-class asks; migrate the rows then.
+- **v0.17.1 port:** the asks delete moved into upstream's `DeleteIssueDependents` (an index lookup, checked by `TestDeleteIssueDependents_UsesAnIndexForEveryTable`). `deleteComment` withdraws an ask after upstream's guards and before its delivery-obligation delete. Asks are created through `CreateComment`, so secret scanning covers them. **Hold-back (owner decision 1):** while `MULTICA_ASKS` is on, the claim leaves out `agent_questions_enabled`, so the daemon's brief does not teach `multica issue question ask` (`TestClaim_AgentQuestionsEnabled`); `MULTICA_ASKS=0` gives upstream's behaviour. Porting asks onto questions is the next step.
 
 ### 31. Drag to resize the inbox signal brief
 
@@ -960,6 +973,7 @@ Commits are named by subject, not hash: hashes change on every rebase. Find one 
   and the new server serialize on it during a deploy. The archived-page error keeps upstream's `writeInboxReadError`
   (503 when the read replica is busy) and logs first. New test `TestParallelMixedInboxWritesOnOneIssueAllSucceed`.
 - **Drop when:** upstream orders or serializes issue-level inbox writes.
+- **v0.17.1 port:** upstream rewrote snooze/unsnooze (MUL-11141) with their own transaction and a per-issue lock (`LockInboxIssueSnooze`), plus `SnoozeInboxIssue` / `UnsnoozeInboxIssue`; those take the recipient's write lock first (`lockInboxWriter`).
 
 ### 35. The workspace sweeper leaves a folder a live process is using
 
@@ -1010,6 +1024,7 @@ A person's untagged reply from a thread's reply box wakes only the last agent to
 
 Rebase check: `computeCommentAgentTriggers` member path, `comment_row.go` copies `TargetsParent`, and every caller passes `TargetsParent`.
 - **Drop when:** upstream routes untagged thread replies to the thread's agent and lets a reply target one comment.
+- **v0.17.1 port:** comment enqueueing is upstream's single `EnqueueAcceptedComment` (delivery obligations); `thread_last_agent` is one more accepted source. Upstream's open-question rule runs before our reply routing. When the thread's last agent wrote the root, upstream's `thread_parent` route takes the reply (upstream's obligation test pins that source); ours only adds the case where another agent spoke last. `comment_row.go` (hand-written) carries `TargetsParent` again; upstream's `UpdateCommentRow` has no `targets_parent`, so an edited reply routes as untargeted (edits are author-only now).
 
 ### 37. Fewer empty squad-leader wakes
 
@@ -1041,6 +1056,7 @@ Files: `server/internal/handler/comment.go`, `server/internal/service/issue.go`,
   all blocked to the leader (`agentCommentFallbackTriggers`). Our guards apply only to comments with no mention: a
   comment that tried to hand work on and failed still reaches the leader.
 - **Drop when:** upstream stops waking the leader for answers to people and for notes that hand nothing on.
+- **v0.17.1 port:** `shouldEnqueueSquadLeaderOnAssign` keeps upstream's triage/terminal/parked gate (parked covers our old backlog check), then our scheduled-squad Todo check.
 
 ### 38. Availability: working hours, time off and backups
 
@@ -1083,6 +1099,7 @@ notification preference (patch 24); this adds:
   `GET /api/availability` sees the members and itself, never other guests (upstream's member-list rule, without the
   shared-project exception); test `TestAvailabilityHidesOtherGuestsFromAGuest`. pt-BR and ru strings added.
 - **Drop when:** upstream has people availability.
+- **v0.17.1 port:** the Team panel resolves the Availability route icon on render, not at import (upstream's update-notification test mocks `@multica/core/paths` and now imports the layout barrel).
 
 ### 39. Notification levels per category
 
@@ -1133,6 +1150,7 @@ Rebase check: `push.Store` has `NotificationPrefs`/`IssueLabels`; `registerListe
   realtime/use-realtime-sync{,.test}.ts,types/*,package.json}`, `packages/views/settings/components/notifications-tab.tsx`,
   `packages/views/locales/*/settings.json`.
 - **Drop when:** upstream has per-category push levels or quiet hours.
+- **v0.17.1 port:** `agent_question` joins "Questions and decisions for you" (High); `issue_snoozed` has its own category "Snoozed cards coming back" (Normal, translated) (owner decision, v0.17.0).
 
 ### 40. Squad agents may manage a wakeup on their own card
 
@@ -1180,7 +1198,8 @@ Drop when: upstream restricts `@all` to human authors.
 - **v0.14.1 port:** `notifyMentionedMembers` was restructured upstream (`reach()` with a `via` map, `mention_via`
   details, rows through `inbox.Deliver`); the drop sits after the mention scan and before the `@all` expansion, so
   direct `@member` mentions keep `mention_via: member`. The function gained an argument; the test calls follow it.
-  Doc comments (`doc_mentioned`) never expand `@all`, so nothing to add there.
+  (Upstream later expanded `@all` in doc comments too; see the v0.17.1 note.)
+- **v0.17.1 port:** upstream's turn settlement (d5a62bcbe2) let an agent's `@all` cross the human boundary for everyone; an agent's `@all` now settles like any report (`allMention` false for agent comments, `hasHumanMention` without `@all`). Upstream 59f13c148e expands `@all` in doc comments for any author; `NotifyDocComment` drops it for a non-member author (`TestContangoDocCommentAgentAllNotifiesNobody`). Owner decisions 4 and 6.
 
 ### 43. Smart inbox tabs (flagged)
 
@@ -1221,6 +1240,7 @@ Drop when: upstream restricts `@all` to human authors.
   the caller can't see, and skips guests; the Squad query key is outside `inboxKeys.all` so upstream's list
   cancels never touch it. pt-BR and ru strings added (ru plurals).
 - **Drop when:** never on its own (ours); fold into patch 14 when the tabs replace the sections for everyone.
+- **v0.17.1 port:** an agent question (`agent_question`) sits on Decisions, a snoozed card coming back (`issue_snoozed`) is a Today notice (owner decision, v0.17.0).
 
 ### 45. Inbox tabs on iOS
 
@@ -1355,6 +1375,7 @@ Drop when: upstream restricts `@all` to human authors.
   - Picker unions with upstream's new `project`/`doc` mention items (web) and the guest-aware candidate lists
     (iOS). pt-BR and ru strings added. Migrations 628–630 keep their names; stems added to the lint exemptions.
 - **Drop when:** upstream ships mentionable groups of people.
+- **v0.17.1 port:** the @ picker lost its tabs upstream (559e572160): groups are in the flat list after people and before `@all`, and the group tag uses upstream's plain label. The mention regex is upstream's (with `squad`) plus `group`. Turn settlement (d5a62bcbe2) took only `@member` as directed: `notifyMentionedMembersReach` returns who a `@group` reached and settlement treats them as directly addressed, so the comment goes to them live and bystanders stay quiet (owner decision 4, `TestContangoTurnSettlementMentions`).
 
 ### 49. Every inbox entry the badge counts is on a tab (card-less reminders, finished merge asks)
 
@@ -1390,6 +1411,7 @@ Drop when: upstream restricts `@all` to human authors.
   mention case uses patch 48's new `mention_via: "group"` details. Today's notices are also a headed list
   ("Reminders") at the top of the Work panel's Today rows. pt-BR and ru strings added.
 - **Drop when:** fold into patch 43 (web) and 45 (iOS).
+- **v0.17.1 port:** the every-kind fixture has `agent_question` and `issue_snoozed`.
 
 ### 50. Find an issue by id on the Issues screen, the ⌘K palette and iOS search
 
@@ -1425,6 +1447,7 @@ Drop when: upstream restricts `@all` to human authors.
   out of the full-text groups. Navigation goes through `issueRouteRef` (upstream's branded issue route segment).
   Ellipses are ASCII (`...`), per upstream's copy-hygiene test. pt-BR and ru strings added.
 - **Drop when:** upstream ships go-to-by-id in issue search.
+- **v0.17.1 port:** upstream's palette test for bare numbers and identifiers (MUL-11684) expected Enter before results to do nothing; our pinned "Go to issue" row opens the id's page, so that test now checks it never opens a setting and opens the id. The pinned group stays first above upstream's new settings group.
 
 ### 51. Inbox signal bodies render as Markdown (issue chips); MVP holds on the Squad tab
 
@@ -1485,7 +1508,7 @@ Drop when: upstream restricts `@all` to human authors.
     (no parent) that mentions nobody (no member, group, agent, squad or @all) starts a run for that agent, through
     the same `canInvokeAgent`/archived/runtime checks. Replies and mentions keep upstream routing. A default agent
     not in the doc's workspace is ignored (logged once).
-  - Web: read-only docs show a banner ("Read-only mirror. Comment on a passage to propose a change; changes land
+  - Web: read-only docs show a banner ("Read-only mirror. Comment on the doc or a passage to propose a change; changes land
     through the source repository."), a static title, and the editor with `readOnly` (new mount-time
     `ContentEditor` prop: Tiptap `editable: false`; the bubble menu offers only the selection action, so
     select-and-Comment still works; no slash menu, block handles or uploads); no draft saving; Move/Delete hidden.
@@ -1504,6 +1527,7 @@ Drop when: upstream restricts `@all` to human authors.
 - **Drop when:** upstream adds doc/folder permissions (read-only or per-role write): map the configured folders
   onto them, keep only the default-agent routing if upstream lacks it, and drop `ContentEditor.readOnly` if
   upstream ships its own read-only editor mode.
+- **v0.17.1 port:** onto upstream's doc-level comments, long-draft notice (hidden on read-only docs), comment shortcut and guest-hiding mentions. The banner now says "Comment on the doc or a passage" in all nine locales.
 
 ### 53. Remote MCP apps without Composio, and Paper
 
@@ -1530,6 +1554,7 @@ Drop when: upstream restricts `@all` to human authors.
   `.env.example`, environment-variables docs in every locale. No migration.
 - **Upstream status:** none as of v0.15.0. Generic, worth proposing upstream.
 - **Drop when:** upstream starts remote MCP apps without Composio and ships Paper (or a configurable list).
+- **v0.17.1 port:** the claim keeps upstream's quick-create skip; upstream's new run_only autopilot mounting goes through the same overlay gate. Without Composio, the native Feishu / Lark CLI app (MUL-11014) is not built either, so it stays off in our remote-only setup (owner: keep Lark off; also block `/api/apps/lark/proxy` at the edge).
 
 ## Dropped at v0.14.1
 
@@ -1643,6 +1668,58 @@ Drop when: never on its own (ours).
 
 
 ## Last rebase
+
+**2026-12-23, v0.15.0 → v0.17.1** (branch `contango/rebase-v0.17.1`). Owner approved the upgrade on 2026-12-23. Four
+upstream releases (v0.15.1, v0.16.0, v0.16.1, v0.17.0) and v0.17.1, 445 commits; v0.17.1 was published 2026-12-21, so
+the earliest cutover under the 4-day rule is 2026-12-25. Method as before: a fresh branch from the tag, `git
+cherry-pick -n` of each patch's commit in order, conflicts resolved, the same subject; fixes found by the build and
+tests were folded into the patch they belong to. No patch dropped. Entries with a "v0.17.1 port" note changed in
+substance; the others merged cleanly or with import/locale unions.
+
+Owner decisions (v0.17.0 and v0.17.1 owner summaries), each its own commit so it can be reverted alone:
+
+1. Agents kept off question cards while `MULTICA_ASKS` is on: `feat(asks): keep agents off question cards while our
+   asks are on (contango patch 30)`. Porting asks onto questions is a later step.
+2. Migration `960_contango_autopilot_job_mode`: `fix(autopilots): keep 'job' in the execution mode check across
+   upstream 960/961 (contango patch 22)`.
+3. Secret scanning stays in its default notify mode: no change.
+4. Turn settlement: `fix(notifications): an agent's @all stays silent in turn settlement (contango patch 41)` and
+   `fix(notifications): a @group reaches the people on duty as a directed mention in turn settlement (contango patch 48)`.
+5. Author-only comment edits accepted (upstream a3c51c6937): no fork code edits others' comments. Tooling: `pr-watch.py`
+   tells a merger to `comment update` its merge ask, which can be another merger's (see the port report).
+6. `feat(inbox): agent questions are decisions, snooze reminders a Today notice (contango patch 39)` (39, 43, 49, 1),
+   `fix(docs): an agent's @all in a doc discussion notifies nobody (contango patch 41)`, `fix(server): review and
+   PR-comment webhooks bump the PR row (contango patch 6)`; Lark stays off (53's port).
+
+Behaviour that changed under a clean or near-clean merge (details in each entry): 5 (delivery obligations), 15
+(`applyOutcome`), 22 (chat_turn next to job), 27 (new waiting-summary query), 30 (issue delete in code), 34 (snooze
+transactions), 36 (single accepted-comment enqueue; `thread_parent` kept when the root's agent spoke last), 37
+(parked gate), 50 (upstream's palette test vs our pinned id row), 52 (doc-level comments), 53 (Lark). Found only by
+the build or the tests: 5, 15, 22 (scheduler test arguments), 30, 36, 38, 48, 50.
+
+Branches outside `contango/main`: `contango/fallback-mentions` and `origin/contango/pr-review-events` predate the
+v0.14.1 rebase; every commit on them is already in patches 1-6 on `contango/main` (fallback mentions 5, push text 1,
+squad-leader wake 4, review webhooks 6). Not ported separately.
+
+Migrations: upstream now owns up to 963 (gaps 863-867, 874-884 left alone). New fork migration
+`960_contango_autopilot_job_mode` (stem shared with upstream's 960 on purpose; in `contangoMigrationStems`). **Next fork
+number: 964.**
+
+Lockfile: upstream's plus our mobile push packages and `node-gyp`, regenerated with `pnpm install --lockfile-only` under
+`minimumReleaseAge: 5760` with no exclusions (the newest package new to us, `read-excel-file@9.3.28`, is from
+2026-12-14); `pnpm install --frozen-lockfile` passes.
+
+Checks (2026-12-23, on this machine): full Go suite against a scratch pgvector Postgres 17 (`scripts/test-go.sh`
+groups, without `-race`): 31,680 passed, 166 skipped, 1 failed (`TestLocalStorageUploadsAreWorldReadable`, only under
+this machine's umask 0077; passes with 022; the fork does not touch storage). `go vet ./...`, sqlc regenerates with no
+diff. Typecheck of every workspace but docs (mobile included); lint: warnings only. Vitest: core 4,399, ui 559, web 536,
+desktop 1,347, collab 52, ee 31, eslint-config 159, mobile 597, all passing; views 11,610 passed and 8 failed in the
+full run, all 5 s timeouts on a loaded 6-core machine (or a follower of one in the same file), and each passes when
+its file or test runs alone. Migration path: a database at the old `contango/main` schema (`dd95e29814`, through
+`813`) with job autopilots, asks, groups and push devices, migrated with this branch: 129 migrations, no error, the
+check validated with `'job'`, job rows writable, and the schema equal to a fresh database's. Without our 960 file the
+same database stops at 961 (`check constraint ... is violated by some row`). Undoing 961 and our 960 and applying
+them again keeps `'job'`; a full down (to upstream's forward-only 494) and up again gives the same schema.
 
 **2026-12-12, v0.14.1 → v0.15.0** (branch `contango/rebase-v0.15.0`). One minor release. Method: a fresh branch
 from the `v0.15.0` tag, then `git cherry-pick` of each patch's one commit in order; fixes found later were folded into
