@@ -32,6 +32,7 @@ import { useT } from "../../i18n";
 import { useTimeAgo } from "./inbox-list-item";
 import { getInboxDisplayTitle } from "./inbox-display";
 import { useSmartInboxOn } from "./use-smart-inbox";
+import { SignalReplyButton } from "./signal-reply-button";
 
 export const SMART_SECTION_IDS: SmartSectionId[] = [
   "merge",
@@ -139,8 +140,9 @@ export function SmartInboxToggle({ className }: { className?: string }) {
 }
 
 /**
- * The smart part of a signal: the ask, why it's here and its link actions,
- * shown compactly above the issue thread. `showTitleAndBody` is off where the
+ * The smart part of a signal: the ask, why it's here, its one-tap answers
+ * (patch 18; the first one is the primary button) and its link actions, shown
+ * compactly above the issue thread. `showTitleAndBody` is off where the
  * surrounding detail already shows them (a signal without a card).
  */
 export function SignalBrief({
@@ -156,6 +158,8 @@ export function SignalBrief({
   const signal = signalDetails(item);
   if (!signal) return null;
   const body = showTitleAndBody ? item.body : null;
+  // A reply can only post on the signal's own card.
+  const replies = item.issue_id ? signal.replies : [];
   return (
     <div data-testid="signal-brief" className="space-y-2">
       <header className="space-y-1">
@@ -164,12 +168,21 @@ export function SignalBrief({
         {reason && <p className="text-caption text-muted-foreground">{reason}</p>}
       </header>
       {body && <p className="whitespace-pre-wrap break-words text-body">{body}</p>}
-      {signal.actions.length > 0 && (
+      {(signal.actions.length > 0 || replies.length > 0) && (
         <div className="flex flex-row flex-wrap gap-2">
+          {replies.map((reply, i) => (
+            <SignalReplyButton
+              key={`reply-${reply.index}`}
+              item={item}
+              reply={reply}
+              variant={i === 0 ? "default" : "outline"}
+              size="sm"
+            />
+          ))}
           {signal.actions.map((action, i) => (
             <Button
               key={`${action.url}-${i}`}
-              variant={i === 0 ? "default" : "outline"}
+              variant={i === 0 && replies.length === 0 ? "default" : "outline"}
               size="sm"
               render={<a href={action.url} target="_blank" rel="noopener noreferrer" />}
               nativeButton={false}
