@@ -1375,7 +1375,10 @@ func registerNotificationListeners(bus *events.Bus, pool *pgxpool.Pool) {
 		newCommentDetails := commentDetails
 		var bypassHandoff map[string]bool
 		if authorType == "agent" {
-			allMention := hasAllMention(mentions)
+			// Contango patch 41: an agent's @all notifies nobody
+			// (notifyMentionedMembers drops it), so it does not cross the
+			// human boundary either; the comment settles like any report.
+			allMention := false
 			targeted := targetedMemberIDs(mentions, e.ActorID)
 			agentHandoff := hasAgentMention(mentions)
 			directedQuestion := isQuestion && questionRecipient != ""
