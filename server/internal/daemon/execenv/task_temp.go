@@ -247,6 +247,11 @@ func PruneTaskTempDirs(base string, legacyTTL time.Duration, now time.Time, logg
 			}
 		}
 
+		// contango patch 35: a live process with its cwd or an open file in
+		// the directory keeps it, whatever the lock says.
+		if TaskTempDirInUse != nil && TaskTempDirInUse(dir) {
+			continue
+		}
 		_, size := dirStat(dir)
 		if err := RemoveTaskTempDir(dir); err != nil {
 			// Not worth escalating: the marker is still there, so the next
@@ -274,6 +279,11 @@ func PruneTaskTempDirs(base string, legacyTTL time.Duration, now time.Time, logg
 	}
 	return removed, bytesFreed
 }
+
+// TaskTempDirInUse reports a live process other than this daemon using dir
+// (contango patch 35). The daemon sets it to its process probe; nil skips the
+// check.
+var TaskTempDirInUse func(dir string) bool
 
 // taskTempSweepBeforeRecheck is a test seam, nil in production. The sweep's
 // correctness depends on what can happen BETWEEN its decision and its removal,
