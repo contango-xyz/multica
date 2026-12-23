@@ -38,6 +38,14 @@ func NotifyDocComment(ctx context.Context, q *db.Queries, bus *events.Bus, doc d
 			mentionAll = true
 		}
 	}
+	// Contango patch 41: only a member may broadcast. An agent's @all in a doc
+	// discussion notifies nobody, as on issues; its direct @member mentions
+	// still do.
+	if mentionAll && actorType != "member" {
+		slog.Warn("dropping @all mention from non-member doc comment author",
+			"actor_type", actorType, "actor_id", actorID, "doc_id", util.UUIDToString(doc.ID))
+		mentionAll = false
+	}
 	if mentionAll {
 		if members, err := q.ListMembers(ctx, doc.WorkspaceID); err == nil {
 			for _, member := range members {
