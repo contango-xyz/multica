@@ -37,6 +37,8 @@ var contangoMigrationStems = map[string]bool{
 	"618_autopilot_run_job_active_index": true,
 	// Patch 27 (wakeup now): upstream also uses 619.
 	"619_issue_wakeup_hidden": true,
+	// Patch 29 (per-run overrides): upstream also uses 620.
+	"620_issue_wakeup_run_override": true,
 	// Patch 22 again: 960 must share upstream's 960 stem so it runs between
 	// 960_autopilot_chat_turn (which drops 'job' from the mode check) and
 	// 961_autopilot_chat_turn_validate (which validates it).
