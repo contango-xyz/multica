@@ -33,6 +33,7 @@ import { useTimeAgo } from "./inbox-list-item";
 import { getInboxDisplayTitle } from "./inbox-display";
 import { useInboxTabsOn, useSmartInboxOn } from "./use-smart-inbox";
 import { SignalReplyButton } from "./signal-reply-button";
+import { SignalBody } from "./signal-body";
 import { BriefFields, isPostMergeSignal, MergeFacts, mergeReviewUrl } from "./smart-tabs";
 
 export const SMART_SECTION_IDS: SmartSectionId[] = [
@@ -196,7 +197,7 @@ export function SignalBrief({
       {signal.brief ? (
         <BriefFields brief={signal.brief} />
       ) : (
-        body && <p className="whitespace-pre-wrap break-words text-body">{body}</p>
+        body && <SignalBody body={body} className="text-body" />
       )}
       {signal.merge && !postMerge && <MergeFacts merge={signal.merge} />}
       {(signal.actions.length > 0 || replies.length > 0 || reviewUrl) && (
