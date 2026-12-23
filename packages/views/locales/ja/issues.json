@@ -2250,6 +2250,13 @@
     "issue_moved": "イシューを移動しました",
     "issue_updated": "イシューを更新しました"
   },
+  "dependencies": {
+    "page_title": "依存関係",
+    "hide_closed": "完了とキャンセルを非表示",
+    "only_critical": "クリティカルパスのみ",
+    "empty": "未完了の課題間に依存関係はまだありません。",
+    "critical_other": "{{count}} 件が待機中"
+  },
   "parked_status": {
     "picker_hint": "自動開始なし",
     "heading_tooltip": "保留ステータス：割り当てられたエージェントはアクティブなステータスへ移動するまで待機します。",

@@ -2351,6 +2351,14 @@
     "issue_moved": "Issue moved",
     "issue_updated": "Issue updated"
   },
+  "dependencies": {
+    "page_title": "Dependencies",
+    "hide_closed": "Hide done and cancelled",
+    "only_critical": "Only critical path",
+    "empty": "No dependencies between open issues yet.",
+    "critical_one": "{{count}} card waits on this",
+    "critical_other": "{{count}} cards wait on this"
+  },
   "parked_status": {
     "picker_hint": "No auto-run",
     "heading_tooltip": "Parked status: assigned agents stay paused here until moved to an active status.",

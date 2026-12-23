@@ -2250,6 +2250,13 @@
     "issue_moved": "任务已移动",
     "issue_updated": "任务已更新"
   },
+  "dependencies": {
+    "page_title": "依赖关系",
+    "hide_closed": "隐藏已完成和已取消",
+    "only_critical": "仅关键路径",
+    "empty": "未完成的事项之间还没有依赖关系。",
+    "critical_other": "{{count}} 个事项在等待"
+  },
   "parked_status": {
     "picker_hint": "不自动执行",
     "heading_tooltip": "暂存状态：指派的智能体在此保持待命，移至活跃状态后开始。",

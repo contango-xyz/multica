@@ -2250,6 +2250,13 @@
     "issue_moved": "任務已移動",
     "issue_updated": "任務已更新"
   },
+  "dependencies": {
+    "page_title": "依賴關係",
+    "hide_closed": "隱藏已完成和已取消",
+    "only_critical": "僅關鍵路徑",
+    "empty": "未完成的事項之間還沒有依賴關係。",
+    "critical_other": "{{count}} 個事項在等待"
+  },
   "parked_status": {
     "picker_hint": "不自動執行",
     "heading_tooltip": "暫存狀態：指派的智能體在此保持待命，移至活躍狀態後開始。",

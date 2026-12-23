@@ -2351,6 +2351,14 @@
     "issue_moved": "Tâche déplacée",
     "issue_updated": "Tâche mise à jour"
   },
+  "dependencies": {
+    "page_title": "Dépendances",
+    "hide_closed": "Masquer terminés et annulés",
+    "only_critical": "Chemin critique uniquement",
+    "empty": "Aucune dépendance entre les tickets ouverts pour l’instant.",
+    "critical_one": "{{count}} ticket en attente",
+    "critical_other": "{{count}} tickets en attente"
+  },
   "parked_status": {
     "picker_hint": "Sans auto-démarrage",
     "heading_tooltip": "Statut en attente : les agents assignés restent en pause jusqu’à passer en statut actif.",

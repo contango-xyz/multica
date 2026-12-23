@@ -132,6 +132,8 @@ export const issueKeys = {
   /** Resolve a bare issue identifier (e.g. "MUL-123") to an issue. */
   identifier: (wsId: string, identifier: string) =>
     [...issueKeys.all(wsId), "identifier", identifier] as const,
+  /** The workspace dependency graph (contango patch 9/10). */
+  dependencyGraph: (wsId: string) => [...issueKeys.all(wsId), "dependency-graph"] as const,
   /** Prefix for every per-issue duplicate-relation query in a workspace. */
   duplicatesAll: (wsId: string) =>
     [...issueKeys.all(wsId), "duplicates"] as const,
@@ -544,6 +546,15 @@ export function childIssueProgressOptions(wsId: string) {
       }
       return map;
     },
+  });
+}
+
+/** The workspace's issue dependency graph (contango patch 9/10). */
+export function dependencyGraphOptions(wsId: string) {
+  return queryOptions({
+    queryKey: issueKeys.dependencyGraph(wsId),
+    queryFn: () => api.getDependencyGraph(),
+    refetchOnMount: "always",
   });
 }
 
