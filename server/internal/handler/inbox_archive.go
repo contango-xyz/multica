@@ -5,7 +5,9 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strconv"
@@ -14,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/multica-ai/multica/server/internal/dbreader"
+	"github.com/multica-ai/multica/server/internal/logger"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 )
 
@@ -240,6 +243,9 @@ func (h *Handler) ListArchivedInboxPage(w http.ResponseWriter, r *http.Request) 
 		return q.ListArchivedInboxPage(ctx, p)
 	})
 	if err != nil {
+		if !errors.Is(err, context.Canceled) {
+			slog.Warn("inbox: archived page failed", append(logger.RequestAttrs(r), "error", err)...) // contango patch 34
+		}
 		writeInboxReadError(w, err, "failed to load archived inbox page")
 		return
 	}

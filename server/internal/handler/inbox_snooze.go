@@ -144,9 +144,14 @@ func (h *Handler) SnoozeInboxItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rows, err := h.Queries.SnoozeInboxGroup(r.Context(), db.SnoozeInboxGroupParams{
-		ID:           prev.ID,
-		SnoozedUntil: pgtype.Timestamptz{Time: until, Valid: true},
+	var rows []db.InboxItem
+	err := h.withInboxWriteLock(r.Context(), uuidToString(prev.RecipientID), func(q *db.Queries) error {
+		var err error
+		rows, err = q.SnoozeInboxGroup(r.Context(), db.SnoozeInboxGroupParams{
+			ID:           prev.ID,
+			SnoozedUntil: pgtype.Timestamptz{Time: until, Valid: true},
+		})
+		return err
 	})
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to snooze")
@@ -233,6 +238,12 @@ func (h *Handler) SnoozeInboxIssue(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(r.Context())
 	qtx := h.Queries.WithTx(tx)
 
+	// contango patch 34: the recipient's inbox write lock comes first, so these
+	// writes queue with the person's other inbox writes.
+	if err := lockInboxWriter(r.Context(), tx, userID); err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to lock inbox")
+		return
+	}
 	if err := qtx.LockInboxIssueSnooze(r.Context(), db.LockInboxIssueSnoozeParams{
 		WorkspaceID: workspaceID,
 		RecipientID: userID,
@@ -439,6 +450,12 @@ func (h *Handler) UnsnoozeInboxItem(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(r.Context())
 	qtx := h.Queries.WithTx(tx)
 
+	// contango patch 34: the recipient's inbox write lock comes first, so these
+	// writes queue with the person's other inbox writes.
+	if err := lockInboxWriter(r.Context(), tx, recipientIDStr); err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to lock inbox")
+		return
+	}
 	if err := qtx.LockInboxIssueSnooze(r.Context(), db.LockInboxIssueSnoozeParams{
 		WorkspaceID: wsIDStr,
 		RecipientID: recipientIDStr,
@@ -531,6 +548,12 @@ func (h *Handler) UnsnoozeInboxIssue(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(r.Context())
 	qtx := h.Queries.WithTx(tx)
 
+	// contango patch 34: the recipient's inbox write lock comes first, so these
+	// writes queue with the person's other inbox writes.
+	if err := lockInboxWriter(r.Context(), tx, userID); err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to lock inbox")
+		return
+	}
 	if err := qtx.LockInboxIssueSnooze(r.Context(), db.LockInboxIssueSnoozeParams{
 		WorkspaceID: workspaceID,
 		RecipientID: userID,
