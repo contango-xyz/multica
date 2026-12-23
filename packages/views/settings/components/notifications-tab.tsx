@@ -41,6 +41,7 @@ import { useT } from "../../i18n";
 import { ARCHIVED_VIEW_PARAM } from "../../inbox/components/inbox-view";
 import { AppLink } from "../../navigation";
 import { BrowserNotificationSetting } from "./browser-notification-setting";
+import { WorkHoursSetting } from "./work-hours-setting";
 import {
   SettingsCard,
   SettingsRow,
@@ -366,6 +367,11 @@ export function NotificationsTab() {
         {/* Web-only: the browser permission banners require. Renders nothing on
             desktop (OS-native delivery) or where the Notification API is absent. */}
         <BrowserNotificationSetting />
+      </SettingsSection>
+
+      {/* contango: reminders about waiting asks arrive only inside these hours */}
+      <SettingsSection title={t(($) => $.notifications.work_hours.label)} anchor="work-hours">
+        <WorkHoursSetting />
       </SettingsSection>
     </SettingsTab>
   );
