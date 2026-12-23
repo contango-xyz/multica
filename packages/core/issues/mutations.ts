@@ -43,6 +43,7 @@ import { refreshSubscribedIssues } from "./subscribed";
 import { getCurrentWsId } from "../platform/workspace-storage";
 import { useRecentContextStore } from "../chat/recent-context-store";
 import { useRecentIssuesStore } from "./stores";
+import type { ReplyTarget } from "./stores/comment-draft-store";
 import { usePendingCommentsStore } from "./stores/pending-comments-store";
 import { createSafeId } from "../utils";
 import { hasRecordedCleanTask, useStarPromptStore } from "../star-prompt";
@@ -1037,6 +1038,8 @@ export interface CreateCommentVariables {
   content: string;
   type?: string;
   parentId?: string;
+  /** The comment the author aimed this reply at, when it is not for the whole thread. */
+  replyTarget?: ReplyTarget;
   attachmentIds?: string[];
   /** Optional preview attachments rendered on the optimistic pending bubble. */
   attachments?: Attachment[];
@@ -1077,21 +1080,25 @@ export function useCreateComment(issueId: string) {
       content,
       type,
       parentId,
+      replyTarget,
       attachmentIds,
       suppressAgentIds,
       steerTaskIds,
       idempotencyKey,
     }: CreateCommentVariables) =>
-      api.createComment(
-        issueId,
-        content,
-        type,
-        parentId,
-        attachmentIds,
-        suppressAgentIds,
-        steerTaskIds,
-        idempotencyKey,
-      ),
+      // contango patch 36: "Reply to this comment" routes to the parent's author.
+      replyTarget
+        ? api.createComment(issueId, content, type, parentId, attachmentIds, suppressAgentIds, steerTaskIds, idempotencyKey, true)
+        : api.createComment(
+            issueId,
+            content,
+            type,
+            parentId,
+            attachmentIds,
+            suppressAgentIds,
+            steerTaskIds,
+            idempotencyKey,
+          ),
     onMutate: (vars) => {
       // Pin a stable Idempotency-Key on the vars object before mutationFn runs
       // so retries of the same composed message reuse it (GH #12953). Mutating
@@ -1124,6 +1131,7 @@ export function useCreateComment(issueId: string) {
         attachments: vars.attachments,
         suppressAgentIds: vars.suppressAgentIds,
         steerTaskIds: vars.steerTaskIds,
+        replyTarget: vars.replyTarget,
         createdAt: nextPendingCommentTimestamp(timeline),
         idempotencyKey: vars.idempotencyKey,
       });

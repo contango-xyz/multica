@@ -63,7 +63,7 @@ import {
   selectStandaloneAttachments,
   standaloneAttachmentGroup,
 } from "@multica/core/attachments/image-sequence";
-import { useCommentBodyFoldStore, useCommentCollapseStore, useCommentComposerStore, useCommentDraftStore } from "@multica/core/issues/stores";
+import { useCommentBodyFoldStore, useCommentCollapseStore, useCommentComposerStore, useCommentDraftStore, type ReplyTarget } from "@multica/core/issues/stores";
 import { isImeComposing } from "@multica/core/utils";
 import { useT } from "../../i18n";
 import { commentWriteErrorMessage } from "../comment-write-error";
@@ -179,6 +179,8 @@ interface CommentCardProps {
    * component nor `CommentRow` has to rerun the rule per row.
    */
   canModerate?: boolean;
+  /** Aims this thread's reply box at one comment; absent when that adds nothing. */
+  onReplyTo?: (entry: TimelineEntry) => void;
   onReply: (
     parentId: string,
     content: string,
@@ -186,6 +188,7 @@ interface CommentCardProps {
     suppressAgentIds?: string[],
     steerTaskIds?: string[],
     attachments?: Attachment[],
+    replyTarget?: ReplyTarget,
   ) => Promise<string | boolean>;
   onReplyAccepted?: (commentId: string) => void;
   onRetryPendingComment?: (clientId: string) => void;
@@ -931,7 +934,9 @@ function CommentRow({
   onDiscardPendingComment,
   hasDraftAnnotations = false,
   exemptFromAutoFold = false,
+  onReplyTo,
 }: {
+  onReplyTo?: (entry: TimelineEntry) => void;
   runHeader?: ReactNode;
   runMetadata?: ReactNode;
   replyTo?: ReactNode;
@@ -1114,6 +1119,17 @@ function CommentRow({
                 >
                   <ChevronUp className="h-3.5 w-3.5" aria-hidden />
                   <span>{t(($) => $.comment.fold.collapse_short)}</span>
+                </Button>
+              }
+            />
+          )}
+          {!edit.editing && onReplyTo && entry.comment_type === "comment" && (
+            <DeferredTooltip
+              content={t(($) => $.comment.reply_to_action)}
+              trigger={
+                <Button variant="ghost" size="icon-sm" className={commentActionClassName}
+                  aria-label={t(($) => $.comment.reply_to_action)} onClick={() => onReplyTo(entry)}>
+                  <CornerUpLeft className="h-3.5 w-3.5" aria-hidden />
                 </Button>
               }
             />
@@ -1591,7 +1607,7 @@ function CommentCardImpl({
       replyTo={row.replyTo && <ReplyToQuote entry={row.replyTo} onJump={onJumpToComment} />}
       commentProps={row.reply ? {
         issueId, entry: row.reply, replies: [], currentUserId, canModerate, onReply, onEdit, onDelete,
-        onToggleReaction, onCreateSubIssue, onResolveToggle, onPinToggle, onCopyLink, highlightedCommentId, enteringRunIds,
+        onToggleReaction, onCreateSubIssue, onResolveToggle, onPinToggle, onCopyLink, highlightedCommentId, enteringRunIds, onReplyTo,
       } : undefined} />
   ) : renderReply(row, managedAnchor);
 
@@ -1632,6 +1648,7 @@ function CommentCardImpl({
             onDiscardPendingComment={onDiscardPendingComment}
             hasDraftAnnotations={threadAnnotations.some((a) => a.sourceCommentId === reply.id)}
             exemptFromAutoFold={isExemptFromAutoFold(reply)}
+            onReplyTo={onReplyTo}
           />
         </div>
       )}
@@ -1639,6 +1656,15 @@ function CommentCardImpl({
   );
 
   const replyCount = visibleReplies.length;
+  const setReplyTarget = useCommentDraftStore((s) => s.setReplyTarget);
+  // Only useful once others have spoken, and only where the reply box is showing.
+  const onReplyTo = replyCount > 0 && !(deriveThreadResolution(entry, allNestedReplies).kind === "reply" && !expandedResolvedIds?.has(entry.id))
+    ? (target: TimelineEntry) => setReplyTarget(`reply:${issueId}:${entry.id}`, {
+        commentId: target.id,
+        actorName: target.actor_name || getActorName(target.actor_type, target.actor_id),
+        pinned: true,
+      })
+    : undefined;
   const repliedToIds = new Set(allNestedReplies.map((reply) => reply.parent_id));
   const deleted = isDeletedComment(entry);
   const contentPreview = (entry.content ?? "").replace(/\n/g, " ").slice(0, 80);
@@ -1951,6 +1977,17 @@ function CommentCardImpl({
                       }
                     />
                   )}
+                  {!edit.editing && onReplyTo && entry.comment_type === "comment" && (
+            <DeferredTooltip
+              content={t(($) => $.comment.reply_to_action)}
+              trigger={
+                <Button variant="ghost" size="icon-sm" className={commentActionClassName}
+                  aria-label={t(($) => $.comment.reply_to_action)} onClick={() => onReplyTo(entry)}>
+                  <CornerUpLeft className="h-3.5 w-3.5" aria-hidden />
+                </Button>
+              }
+            />
+          )}
                   {!edit.editing && <QuickEmojiPicker
                     onSelect={(emoji) => onToggleReaction(entry.id, emoji)}
                     ariaLabel={t(($) => $.comment.add_reaction)}
@@ -2205,6 +2242,7 @@ function CommentCardImpl({
                   parentId={replyTargetId}
                   targetMissing={replyTargetMissing}
                   annotationComposer={annotation.composer}
+                  targetsParent={!!replyTarget}
                   placeholder={t(($) => $.reply.placeholder)}
                   size="sm"
                   avatarType="member"
@@ -2214,8 +2252,10 @@ function CommentCardImpl({
                   steerByDefault={steerThreadRunByDefault}
                   onSubmit={(content, attachmentIds, suppressAgentIds, steerTaskIds, attachments) => {
                     // The popup can save the first annotation and submit in the same event.
-                    const targetId = useCommentDraftStore.getState().drafts[threadDraftKey]?.replyTarget?.commentId ?? entry.id;
+                    const target = useCommentDraftStore.getState().drafts[threadDraftKey]?.replyTarget;
+                    const targetId = target?.commentId ?? entry.id;
                     if (isReplyTargetMissing(targetId)) return Promise.resolve(false);
+                    if (target) return onReply(targetId, content, attachmentIds, suppressAgentIds, steerTaskIds, attachments, target);
                     return attachments?.length
                       ? onReply(targetId, content, attachmentIds, suppressAgentIds, steerTaskIds, attachments)
                       : onReply(targetId, content, attachmentIds, suppressAgentIds, steerTaskIds);

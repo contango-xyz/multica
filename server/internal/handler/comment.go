@@ -1602,6 +1602,8 @@ type CreateCommentRequest struct {
 	// has ended, or cannot take additional input, is never swapped for another
 	// one: its agent keeps the normal trigger.
 	SteerTaskIDs []string `json:"steer_task_ids"`
+	// TargetsParent records that the author picked this exact parent comment.
+	TargetsParent bool `json:"targets_parent"`
 	// Steer adds the comment to the current running turn of every recipient
 	// that has no turn in SteerTaskIDs, with the same fallback.
 	Steer bool `json:"steer"`
@@ -1614,6 +1616,7 @@ type CommentTriggerPreviewRequest struct {
 	Content          string  `json:"content"`
 	ParentID         *string `json:"parent_id"`
 	EditingCommentID *string `json:"editing_comment_id"`
+	TargetsParent    bool    `json:"targets_parent"`
 }
 
 type CommentTriggerPreviewResponse struct {
@@ -1640,6 +1643,7 @@ const (
 	commentTriggerSourceMentionAgent       commentAgentTriggerSource = "mention_agent"
 	commentTriggerSourceMentionSquadLeader commentAgentTriggerSource = "mention_squad_leader"
 	commentTriggerSourceThreadParent       commentAgentTriggerSource = "thread_parent"
+	commentTriggerSourceThreadLastAgent    commentAgentTriggerSource = "thread_last_agent"
 	commentTriggerSourceConversation       commentAgentTriggerSource = "conversation_continuation"
 )
 
@@ -1676,6 +1680,9 @@ type commentTriggerComputeOptions struct {
 	// discussesOpenQuestion (MUL-7067).
 	QuestionAnswer bool
 	FreshReply     bool
+	// TargetsParent is the comment's stored "reply to this exact comment" choice
+	// (contango patch 36).
+	TargetsParent bool
 }
 
 // discussesOpenQuestion reports whether a reply being written directly under
@@ -1724,6 +1731,8 @@ func commentAgentTriggerReason(trigger commentAgentTrigger) string {
 		return "A mentioned squad will trigger its leader."
 	case commentTriggerSourceThreadParent:
 		return "This reply will trigger the parent comment's author."
+	case commentTriggerSourceThreadLastAgent:
+		return "This reply will trigger the last agent to speak in this thread."
 	case commentTriggerSourceConversation:
 		return "This follow-up will continue the recent agent conversation."
 	default:
@@ -1759,7 +1768,7 @@ func (h *Handler) PreviewCommentTriggers(w http.ResponseWriter, r *http.Request)
 	}
 
 	var editingComment *db.Comment
-	var opts commentTriggerComputeOptions
+	opts := commentTriggerComputeOptions{TargetsParent: req.TargetsParent}
 	if req.EditingCommentID != nil {
 		editingID, ok := parseUUIDOrBadRequest(w, *req.EditingCommentID, "editing_comment_id")
 		if !ok {
@@ -1774,6 +1783,7 @@ func (h *Handler) PreviewCommentTriggers(w http.ResponseWriter, r *http.Request)
 			return
 		}
 		editingComment = &comment
+		opts.TargetsParent = comment.TargetsParent
 		opts.ExcludeTriggerCommentID = editingID
 	}
 
@@ -2125,6 +2135,7 @@ func (h *Handler) CreateComment(w http.ResponseWriter, r *http.Request) {
 		// replay skips the agents it names.
 		SuppressedAgentIds: suppressAgentIDs,
 		Question:           scanned.Question,
+		TargetsParent:      req.TargetsParent && parentID.Valid,
 	}
 	var created db.CreateCommentRow
 	var err error
@@ -2341,6 +2352,7 @@ func (h *Handler) triggerTasksForComment(ctx context.Context, issue db.Issue, co
 		handoffPlan:             handoffPlan,
 		QuestionAnswer:          comment.QuestionAnswer != nil,
 		FreshReply:              true,
+		TargetsParent:           comment.TargetsParent,
 	})
 	triggers = filterSuppressedCommentAgentTriggers(triggers, suppressAgentIDs)
 	h.noteBlockedRuntimeTargets(ctx, issue, targets)
@@ -2982,7 +2994,7 @@ func (h *Handler) enqueueSingleCommentTrigger(ctx context.Context, issue db.Issu
 	switch trigger.Source {
 	case commentTriggerSourceIssueAssignee:
 		origin = service.OriginDerived
-	case commentTriggerSourceMentionSquadLeader, commentTriggerSourceMentionAgent, commentTriggerSourceThreadParent, commentTriggerSourceConversation:
+	case commentTriggerSourceMentionSquadLeader, commentTriggerSourceMentionAgent, commentTriggerSourceThreadParent, commentTriggerSourceConversation, commentTriggerSourceThreadLastAgent:
 	default:
 		return errors.New("unsupported comment trigger source")
 	}
@@ -3059,7 +3071,8 @@ func (h *Handler) computeCommentAgentTriggers(ctx context.Context, issue db.Issu
 		// gave a person woke the orchestrator for nothing (CTG-839). A worker's
 		// reply under a human's comment that did not name it (the leader delegated
 		// it) still wakes the leader: that is the worker→leader loop.
-		if actorType == "agent" && agentAnswersMemberWhoNamedIt(parentComment, actorID) {
+		if actorType == "agent" && (agentAnswersMemberWhoNamedIt(parentComment, actorID) ||
+			h.agentAnswersMemberInThread(ctx, issue, parentComment, actorID, opts.AuthoringTaskID)) {
 			return nil, nil
 		}
 		return h.routeAgentCommentFallback(ctx, issue, parentComment, mentions, actorType, actorID, memberHandoff, opts), nil
@@ -3068,6 +3081,17 @@ func (h *Handler) computeCommentAgentTriggers(ctx context.Context, issue db.Issu
 	if discussesOpenQuestion(parentComment, opts) {
 		return nil, nil
 	}
+
+	if parentComment != nil && !parentComment.DeletedAt.Valid {
+		// "Reply to this comment" on a person's comment is addressed to that person.
+		if opts.TargetsParent && parentComment.AuthorType == "member" {
+			return nil, nil
+		}
+		if triggers, ok := h.routeUntaggedThreadReply(ctx, issue, parentComment, actorID, opts); ok {
+			return triggers, nil
+		}
+	}
+
 	// A deleted parent no longer speaks for its agent author (#8296).
 	if parentComment != nil && parentComment.AuthorType == "agent" && !parentComment.DeletedAt.Valid {
 		trigger, ok := h.routeReplyToParentAuthor(ctx, issue, parentComment, actorType, actorID, opts)
@@ -3222,6 +3246,93 @@ func hasMemberMention(mentions []util.Mention) bool {
 		}
 	}
 	return false
+}
+
+// routeUntaggedThreadReply is Contango's rule for a person's untagged reply from
+// the thread's reply box: it wakes the last agent to speak in that thread and
+// nobody else. Handled is false when the rule does not apply, leaving the
+// routes below untouched: a reply aimed at one comment (the explicit flag, or
+// any non-root parent, which the reply box never sends), automation, a thread
+// where no agent has spoken yet (a run still in flight keeps the follow-up
+// through the conversation owners), and a thread with no eligible agent left.
+func (h *Handler) routeUntaggedThreadReply(ctx context.Context, issue db.Issue, parent *db.Comment, memberID string, opts commentTriggerComputeOptions) ([]commentAgentTrigger, bool) {
+	if opts.TargetsParent || parent.ParentID.Valid {
+		return nil, false
+	}
+	if member, err := util.ParseUUID(memberID); err != nil || isBotMember(member) {
+		return nil, false
+	}
+	spoken, err := h.Queries.ListThreadAgentComments(ctx, db.ListThreadAgentCommentsParams{
+		RootID:          parent.ID,
+		IssueID:         issue.ID,
+		BeforeCommentID: opts.ExcludeTriggerCommentID,
+	})
+	if err != nil || len(spoken) == 0 {
+		return nil, false
+	}
+	// A person-rooted thread remembers which squad role each agent answered in.
+	ownerSquad := map[string]pgtype.UUID{}
+	if parent.AuthorType == "member" {
+		if owners, err := h.Queries.ListConversationRootOwners(ctx, db.ListConversationRootOwnersParams{
+			IssueID: issue.ID, TriggerCommentID: parent.ID,
+		}); err == nil {
+			for _, owner := range owners {
+				ownerSquad[uuidToString(owner.AgentID)] = owner.SquadID
+			}
+		}
+	}
+	tried := map[string]bool{}
+	for _, comment := range spoken {
+		agentID := uuidToString(comment.AuthorID)
+		if tried[agentID] {
+			continue
+		}
+		tried[agentID] = true
+		// When the thread's last agent is the agent that wrote the root,
+		// upstream's reply-to-parent route already picks it (thread_parent);
+		// this route only adds the case where another agent spoke last.
+		if parent.AuthorType == "agent" && comment.AuthorID == parent.AuthorID {
+			return nil, false
+		}
+		trigger, ok := h.routeConversationContinuationToAgent(ctx, issue, comment.AuthorID, ownerSquad[agentID], memberID, opts)
+		if !ok {
+			continue
+		}
+		if verdict, err := service.AgentReadiness(ctx, h.runtimeLookup(obsmetrics.RuntimeLookupSourceComment), trigger.Agent); err == nil && verdict.Blocked() {
+			continue
+		}
+		if squad, ok := h.squadLeaderRoleOfAuthoringTask(ctx, issue, comment, trigger.Agent); ok {
+			trigger.Squad = squad
+		}
+		trigger.Source = commentTriggerSourceThreadLastAgent
+		return []commentAgentTrigger{trigger}, true
+	}
+	return nil, false
+}
+
+// agentAnswersMemberInThread reports whether this comment is an agent's answer
+// to the person whose thread reply started its run (Contango). The turn is that
+// person's, so it does not fall back to the squad leader, whose comment would
+// also make it the thread's last agent. A run started by another agent or by
+// automation is a worker result and keeps the leader loop.
+func (h *Handler) agentAnswersMemberInThread(ctx context.Context, issue db.Issue, parent *db.Comment, agentID string, taskID pgtype.UUID) bool {
+	if parent == nil || !taskID.Valid {
+		return false
+	}
+	task, err := h.Queries.GetAgentTask(ctx, taskID)
+	if err != nil || !task.TriggerCommentID.Valid || uuidToString(task.AgentID) != agentID {
+		return false
+	}
+	trigger, err := h.Queries.GetComment(ctx, task.TriggerCommentID)
+	if err != nil || trigger.AuthorType != "member" || trigger.DeletedAt.Valid || !trigger.ParentID.Valid || isBotMember(trigger.AuthorID) {
+		return false
+	}
+	replyRoot, err := h.Queries.GetThreadRoot(ctx, db.GetThreadRootParams{CommentID: parent.ID, WorkspaceID: issue.WorkspaceID})
+	if err != nil {
+		return false
+	}
+	triggerRoot, err := h.Queries.GetThreadRoot(ctx, db.GetThreadRootParams{CommentID: trigger.ID, WorkspaceID: issue.WorkspaceID})
+	return err == nil && replyRoot.ID == triggerRoot.ID
 }
 
 func (h *Handler) routeReplyToParentAuthor(ctx context.Context, issue db.Issue, parent *db.Comment, authorType, authorID string, opts commentTriggerComputeOptions) (commentAgentTrigger, bool) {
@@ -4793,6 +4904,7 @@ func (h *Handler) retriggerCancelledTaskSurvivors(ctx context.Context, issue db.
 			AuthoringTaskID:         comment.SourceTaskID,
 			OriginatorUserID:        originatorUserID,
 			QuestionAnswer:          comment.QuestionAnswer != nil,
+			TargetsParent:           comment.TargetsParent,
 		})
 		targets := targetsByComment[uuidToString(comment.ID)]
 		scoped := make([]commentAgentTrigger, 0, len(targets))

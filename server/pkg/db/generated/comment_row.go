@@ -33,6 +33,7 @@ func (r CreateCommentRow) Comment() Comment {
 		QuestionAnswer:          r.QuestionAnswer,
 		QuestionAnsweredAt:      r.QuestionAnsweredAt,
 		QuestionAnswerCommentID: r.QuestionAnswerCommentID,
+		TargetsParent:           r.TargetsParent,
 	}
 }
 

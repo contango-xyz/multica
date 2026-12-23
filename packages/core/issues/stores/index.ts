@@ -36,7 +36,7 @@ export {
   selectExpandedHandoffs,
 } from "./handoff-expand-store";
 export { useCommentComposerStore, type CommentImageLayout, type RunningAgentReply } from "./comment-composer-store";
-export { useCommentDraftStore, type CommentDraftKey, type PendingAnnotationDraft } from "./comment-draft-store";
+export { useCommentDraftStore, type CommentDraftKey, type PendingAnnotationDraft, type ReplyTarget } from "./comment-draft-store";
 export {
   usePendingCommentsStore,
   EMPTY_PENDING_COMMENTS,

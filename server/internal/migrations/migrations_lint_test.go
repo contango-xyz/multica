@@ -43,6 +43,8 @@ var contangoMigrationStems = map[string]bool{
 	"621_issue_ask":                      true,
 	"622_issue_ask_comment_unique_index": true,
 	"623_issue_ask_issue_created_index":  true,
+	// Patch 36 (thread replies): upstream also uses 624.
+	"624_comment_targets_parent": true,
 	// Patch 22 again: 960 must share upstream's 960 stem so it runs between
 	// 960_autopilot_chat_turn (which drops 'job' from the mode check) and
 	// 961_autopilot_chat_turn_validate (which validates it).

@@ -45,6 +45,13 @@ export interface PendingAnnotationDraft {
   existing: boolean;
 }
 
+export interface ReplyTarget {
+  commentId: string;
+  actorName: string;
+  /** Picked with "Reply to this comment", so it holds without annotations. */
+  pinned?: boolean;
+}
+
 interface CommentDraft {
   content: string;
   /** Uploads (placeholders + completed) for this composer session. */
@@ -52,7 +59,7 @@ interface CommentDraft {
   annotations?: ReplyAnnotation[];
   /** Unconfirmed selection-annotation note kept across virtualization unmount / tab switches. */
   pendingAnnotation?: PendingAnnotationDraft;
-  replyTarget?: { commentId: string; actorName: string };
+  replyTarget?: ReplyTarget;
   updatedAt: number;
 }
 
@@ -64,6 +71,8 @@ interface CommentDraftStore {
   /** Every upload for this draft (placeholders included) — for status chips. */
   getUploads: (key: CommentDraftKey) => DraftUpload[];
   setDraft: (key: CommentDraftKey, content: string) => void;
+  /** Aim a thread's reply box at one comment; null goes back to the whole thread. */
+  setReplyTarget: (key: CommentDraftKey, target: ReplyTarget | null) => void;
   /**
    * Append a markdown fragment to the draft body (upload write-back,
    * MUL-5181): an upload that finished after its composer unmounted has no
@@ -165,12 +174,13 @@ function writeDraft(
   content: string,
   uploads: DraftUpload[],
   annotations = drafts[key]?.annotations ?? EMPTY_REPLY_ANNOTATIONS,
-  replyTarget = key.startsWith("reply:") && annotations.length ? drafts[key]?.replyTarget : undefined,
+  replyTarget: ReplyTarget | null | undefined = key.startsWith("reply:") && (annotations.length || drafts[key]?.replyTarget?.pinned) ? drafts[key]?.replyTarget : undefined,
   pendingArg?: PendingAnnotationDraft | null,
 ): Record<string, CommentDraft> {
+  const target = replyTarget ?? undefined;
   const pendingAnnotation =
     pendingArg === undefined ? drafts[key]?.pendingAnnotation : (pendingArg ?? undefined);
-  if (!isMeaningful(content, uploads, annotations, pendingAnnotation)) {
+  if (!isMeaningful(content, uploads, annotations, pendingAnnotation) && !target?.pinned) {
     if (!(key in drafts)) return drafts;
     const next = { ...drafts };
     delete next[key];
@@ -184,7 +194,7 @@ function writeDraft(
   if (
     existing &&
     existing.content === content &&
-    existing.replyTarget === replyTarget &&
+    existing.replyTarget === target &&
     (existing.annotations ?? EMPTY_REPLY_ANNOTATIONS) === annotations &&
     existing.attachments === uploads &&
     samePendingAnnotation(existing.pendingAnnotation, pendingAnnotation)
@@ -193,7 +203,7 @@ function writeDraft(
   }
   return {
     ...drafts,
-    [key]: { content, attachments: uploads, annotations, pendingAnnotation, replyTarget, updatedAt: Date.now() },
+    [key]: { content, attachments: uploads, annotations, pendingAnnotation, replyTarget: target, updatedAt: Date.now() },
   };
 }
 
@@ -211,10 +221,11 @@ function pruneStaleDrafts(drafts: Record<string, CommentDraft>): Record<string, 
     const uploads = normalizeStoredUploads(v.attachments);
     const annotations = normalizeReplyAnnotations(v.annotations);
     const pendingAnnotation = normalizePendingAnnotation(v.pendingAnnotation);
-    if (v.updatedAt >= cutoff && isMeaningful(v.content, uploads, annotations, pendingAnnotation)) {
+    const pinned = k.startsWith("reply:") && v.replyTarget?.pinned && typeof v.replyTarget.commentId === "string" && typeof v.replyTarget.actorName === "string" ? v.replyTarget : undefined;
+    if (v.updatedAt >= cutoff && (isMeaningful(v.content, uploads, annotations, pendingAnnotation) || pinned)) {
       const first = annotations[0];
-      const replyTarget = k.startsWith("reply:") && first ? (v.replyTarget && typeof v.replyTarget.commentId === "string" && typeof v.replyTarget.actorName === "string"
-        ? v.replyTarget : { commentId: first.sourceCommentId, actorName: first.sourceActorName }) : undefined;
+      const replyTarget = pinned ?? (k.startsWith("reply:") && first ? (v.replyTarget && typeof v.replyTarget.commentId === "string" && typeof v.replyTarget.actorName === "string"
+        ? v.replyTarget : { commentId: first.sourceCommentId, actorName: first.sourceActorName }) : undefined);
       out[k] = { ...v, attachments: uploads, annotations, pendingAnnotation, replyTarget };
     }
   }
@@ -228,6 +239,13 @@ export const useCommentDraftStore = create<CommentDraftStore>()(
       getDraft: (key) => get().drafts[key]?.content,
       getAttachments: (key) => deriveUploaded(uploadsOf(get().drafts, key)),
       getUploads: (key) => uploadsOf(get().drafts, key),
+      setReplyTarget: (key, target) => set((s) => {
+        if (!key.startsWith("reply:")) return s;
+        const annotations = s.drafts[key]?.annotations ?? EMPTY_REPLY_ANNOTATIONS;
+        const first = annotations[0];
+        const next = target ?? (first ? { commentId: first.sourceCommentId, actorName: first.sourceActorName } : null);
+        return { drafts: writeDraft(s.drafts, key, s.drafts[key]?.content ?? "", uploadsOf(s.drafts, key), annotations, next) };
+      }),
       setDraft: (key, content) =>
         set((s) => ({
           drafts: writeDraft(s.drafts, key, content, uploadsOf(s.drafts, key)),
