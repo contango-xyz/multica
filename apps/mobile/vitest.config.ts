@@ -35,6 +35,7 @@ export default defineConfig({
       "components/issue/standby-banner.test.ts",
       "components/inbox/inbox-screen.test.ts",
       "components/issue/timeline-list.test.ts",
+      "components/inbox/inbox-tabs-archive.test.ts",
     ],
     passWithNoTests: true,
   },
