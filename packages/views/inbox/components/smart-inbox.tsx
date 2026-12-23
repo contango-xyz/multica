@@ -211,8 +211,9 @@ export function SignalBriefs({
   showTitleAndBody: boolean;
 }) {
   if (signals.length === 0) return null;
+  // Height, scrolling and the drag handle belong to ResizableSignalBrief.
   return (
-    <div className="max-h-[40%] shrink-0 space-y-3 overflow-y-auto border-b px-6 py-3">
+    <div className="space-y-3">
       {signals.map((signal) => (
         <SignalBrief
           key={signal.id}
