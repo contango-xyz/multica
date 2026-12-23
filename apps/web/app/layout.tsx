@@ -15,6 +15,7 @@ import {
 } from "@/config/runtime-urls";
 import { resolveGoogleAnalyticsId } from "@/config/google-analytics";
 import { GoogleAnalytics } from "@/components/google-analytics";
+import { normalizeFeedBase } from "@/features/landing/utils/desktop-feed";
 import "./globals.css";
 
 // Inter is the Latin UI face. next/font produces a hashed family (`__Inter_xxx`)
@@ -186,6 +187,11 @@ export default async function RootLayout({
             apiBaseUrl={apiBaseUrl}
             wsUrl={wsUrl}
             devToolbarApiUrl={devToolbarApiUrl}
+            desktopDownloadUrl={
+              normalizeFeedBase(process.env.MULTICA_DESKTOP_FEED_URL)
+                ? "/download"
+                : undefined
+            }
           >
             {children}
           </WebProviders>

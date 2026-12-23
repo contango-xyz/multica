@@ -71,7 +71,8 @@ export function DownloadHero({
               <span>{release.version}</span>
               {size ? <Dot>{formatSize(size)}</Dot> : null}
               {release.publishedAt ? <Dot>{d.released.replace("{date}", formatDate(release.publishedAt, locale))}</Dot> : null}
-              <Dot>
+              {/* contango patch 12: no upstream release links for the fork build. */}
+              {!release.forkOnly && <Dot>
                 <SiteTextLink
                   href={release.htmlUrl ?? ALL_RELEASES_URL}
                   external
@@ -79,14 +80,14 @@ export function DownloadHero({
                 >
                   {d.whatsNew}
                 </SiteTextLink>
-              </Dot>
+              </Dot>}
             </>
           ) : (
             <span>{d.versionUnavailable}</span>
           )}
         </p>
       </div>
-      <AllPlatforms assets={release.assets} current={primary?.key} onStart={onStart} />
+      {!release.forkOnly && <AllPlatforms assets={release.assets} current={primary?.key} onStart={onStart} />}
     </Container>
   );
 }

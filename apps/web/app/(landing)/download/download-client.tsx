@@ -26,7 +26,12 @@ export function DownloadClient({
 }) {
   const router = useRouter();
   const { locale } = useLocale();
-  const detected = useDetectedPlatform(platform);
+  const visitor = useDetectedPlatform(platform);
+  // contango patch 12: fork mode offers one build; present it as the macOS
+  // (Apple Silicon) download whatever the visitor's OS.
+  const detected: DetectResult = release.forkOnly
+    ? { os: "mac", arch: "arm64", archConfident: true }
+    : visitor;
   const [started, setStarted] = useState(startedFromUrl);
   const startedHref = started ? release.assets[started] : undefined;
 
@@ -52,7 +57,7 @@ export function DownloadClient({
       ) : (
         <>
           <DownloadHero detected={detected} release={release} onStart={setStarted} />
-          <CliSection />
+          {!release.forkOnly && <CliSection />}
         </>
       )}
     </SitePage>

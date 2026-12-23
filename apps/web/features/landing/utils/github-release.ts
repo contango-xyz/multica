@@ -1,3 +1,4 @@
+import { fetchDesktopFeedRelease, normalizeFeedBase } from "./desktop-feed";
 import {
   hasCompleteAssetSet,
   parseReleaseAssets,
@@ -34,6 +35,8 @@ export interface LatestRelease {
   htmlUrl: string | null;
   assets: DownloadAssets;
   sizes: DownloadSizes;
+  /** contango patch 12: fork feed in use; the page shows only that build, no upstream links. */
+  forkOnly?: boolean;
 }
 
 // Five candidates tolerates four consecutive incomplete releases before
@@ -60,6 +63,14 @@ interface GitHubReleasePayload {
 }
 
 export async function fetchLatestRelease(): Promise<LatestRelease> {
+  // contango patch 12 (runtime env): offer our own desktop build from its
+  // update feed; any failure falls through to the upstream behaviour below.
+  const feedBase = normalizeFeedBase(process.env.MULTICA_DESKTOP_FEED_URL);
+  if (feedBase) {
+    const fork = await fetchDesktopFeedRelease(feedBase, process.env.MULTICA_DESKTOP_FEED_DIR);
+    if (fork) return fork;
+  }
+
   const headers: Record<string, string> = {
     Accept: "application/vnd.github+json",
     "X-GitHub-Api-Version": "2022-11-28",

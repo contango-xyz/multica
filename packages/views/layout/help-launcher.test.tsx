@@ -172,6 +172,7 @@ beforeEach(() => {
   } as unknown as ApiClient);
   useGithubStarLocalStore.getState().reset();
   setDesktopGithubBridge(undefined);
+  configStore.getState().setDesktopDownloadUrl();
 });
 
 afterEach(() => {
@@ -201,6 +202,15 @@ describe("HelpLauncher", () => {
     render(<HelpLauncher />);
     const link = screen.getByRole("link", { name: /Desktop app/ });
     expect(link).toHaveAttribute("href", "https://multica.ai/download");
+  });
+
+  it("links to the configured download page when the host provides one", () => {
+    configStore.getState().setDesktopDownloadUrl("/download");
+    render(<HelpLauncher />);
+    expect(screen.getByRole("link", { name: /Desktop app/ })).toHaveAttribute(
+      "href",
+      "/download",
+    );
   });
 
   it.each([
