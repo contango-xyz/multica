@@ -426,6 +426,12 @@
     "remove_file": "移除 {{name}}"
   },
   "jump_new_other": "{{count}} 条新消息",
+  "id_jump": {
+    "group": "跳转到任务",
+    "looking_up": "正在查找 {{identifier}}...",
+    "missing": "此工作区中不存在 {{identifier}}",
+    "failed": "无法查找 {{identifier}}"
+  },
   "parked": {
     "banner_agent": "{{name}} 暂未启动 · {{status}} 不会自动执行",
     "banner_move_and_start": "移至待办并启动",

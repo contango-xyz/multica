@@ -2579,6 +2579,16 @@
     "critical_many": "Ждут {{count}} карточек",
     "critical_other": "Ждут {{count}} карточки"
   },
+  "id_jump": {
+    "placeholder": "Перейти к ID...",
+    "go_to": "Перейти к {{identifier}}",
+    "open": "Открыть",
+    "looking_up": "Ищем {{identifier}}...",
+    "missing": "{{identifier}} нет в этом рабочем пространстве",
+    "failed": "Не удалось найти {{identifier}}",
+    "hint": "Введите ID задачи, например {{example}}",
+    "group": "Перейти к задаче"
+  },
   "parked_status": {
     "picker_hint": "Без автозапуска",
     "heading_tooltip": "Отложенный статус: назначенные агенты ждут здесь до перехода в активный статус.",

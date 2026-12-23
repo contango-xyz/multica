@@ -2267,6 +2267,16 @@
     "empty": "未完了の課題間に依存関係はまだありません。",
     "critical_other": "{{count}} 件が待機中"
   },
+  "id_jump": {
+    "placeholder": "ID へ移動...",
+    "go_to": "{{identifier}} へ移動",
+    "open": "開く",
+    "looking_up": "{{identifier}} を検索中...",
+    "missing": "{{identifier}} はこのワークスペースに存在しません",
+    "failed": "{{identifier}} を検索できませんでした",
+    "hint": "{{example}} のようなタスク ID を入力",
+    "group": "タスクへ移動"
+  },
   "parked_status": {
     "picker_hint": "自動開始なし",
     "heading_tooltip": "保留ステータス：割り当てられたエージェントはアクティブなステータスへ移動するまで待機します。",

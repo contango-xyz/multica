@@ -2369,6 +2369,16 @@
     "critical_one": "{{count}} tarjeta espera por esta",
     "critical_other": "{{count}} tarjetas esperan por esta"
   },
+  "id_jump": {
+    "placeholder": "Ir a ID...",
+    "go_to": "Ir a {{identifier}}",
+    "open": "Abrir",
+    "looking_up": "Buscando {{identifier}}...",
+    "missing": "{{identifier}} no existe en este espacio de trabajo",
+    "failed": "No se pudo buscar {{identifier}}",
+    "hint": "Escribe un ID de tarea, como {{example}}",
+    "group": "Ir a la tarea"
+  },
   "parked_status": {
     "picker_hint": "Sin inicio auto",
     "heading_tooltip": "Estado en pausa: los agentes asignados esperan aquí hasta mover la tarea a un estado activo.",

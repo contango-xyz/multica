@@ -24,7 +24,7 @@ import { issueViewEverywhereOptions } from "@multica/core/issue-views/queries";
 import { projectListOptions } from "@multica/core/projects/queries";
 import { docDetailOptions, docTreeOptions } from "@multica/core/docs";
 import { I18nProvider } from "@multica/core/i18n/react";
-import { issueDetailOptions, issueTasksOptions, issueTimelineOptions } from "@multica/core/issues/queries";
+import { issueDetailOptions, issueIdentifierOptions, issueTasksOptions, issueTimelineOptions } from "@multica/core/issues/queries";
 import { autopilotListOptions } from "@multica/core/autopilots/queries";
 import { createChatStore, registerChatStore, useChatStore } from "@multica/core/chat";
 import { chatSessionsOptions } from "@multica/core/chat/queries";
@@ -214,7 +214,7 @@ vi.mock("@multica/core/paths", async (importOriginal) => {
   return {
     ...actual,
     useWorkspacePaths: () => actual.paths.workspace("ws-test"),
-    useCurrentWorkspace: () => ({ id: "ws-test", slug: "ws-test", name: "Test Workspace" }),
+    useCurrentWorkspace: () => ({ id: "ws-test", slug: "ws-test", name: "Test Workspace", issue_prefix: "MUL" }),
   };
 });
 
@@ -848,6 +848,36 @@ describe("SearchCommand", () => {
 
       await waitFor(() => expect(renderedValues()).toEqual(["issue-settings"]), { timeout: 2000 });
       expect(api("searchProjects")).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("find by id (contango patch 50)", () => {
+    it("pins the exact issue first for an id typed any way, once, and Enter opens it", async () => {
+      const user = userEvent.setup();
+      const done = makeIssue({ id: "issue-7", number: 7, identifier: "MUL-7", title: "Shipped thing", status: "done" });
+      seed(issueIdentifierOptions("ws-test", "MUL-7"), done);
+      api("searchIssues").mockResolvedValue({
+        issues: [makeIssue({ id: "issue-70", number: 70, identifier: "MUL-70", title: "Mentions mul 7" }), done],
+        total: 2,
+      });
+      renderSearch();
+      await user.type(input(), "mul 7");
+
+      await waitFor(() => expect(renderedValues()).toContain("issue-70"), { timeout: 2000 });
+      expect(renderedValues()[0]).toBe("goto:MUL-7");
+      expect(renderedHeadings()[0]).toBe("Go to issue");
+      expect(renderedValues()).not.toContain("issue-7");
+      fireEvent.keyDown(input(), { key: "Enter" });
+      expect(mockPush).toHaveBeenCalledWith("/ws-test/issues/MUL-7");
+    });
+
+    it("says an id doesn't exist", async () => {
+      const user = userEvent.setup();
+      seed(issueIdentifierOptions("ws-test", "MUL-404"), null);
+      renderSearch();
+      await user.type(input(), "#404");
+
+      expect(await screen.findByText("MUL-404 doesn't exist in this workspace")).toBeInTheDocument();
     });
   });
 
@@ -2528,63 +2558,41 @@ describe("SearchCommand", () => {
       expect(selectedValue()).toBe("command:theme");
     });
 
-    it("does not mis-navigate on immediate Enter for bare numbers or full identifiers before server results arrive, then lands on the issue once loaded", async () => {
+    it("does not open a setting on immediate Enter for bare numbers or full identifiers before server results arrive (contango patch 50: it opens the id)", async () => {
       const user = userEvent.setup();
-      let resolveSearch!: (value: { issues: unknown[]; total: number }) => void;
-      api("searchIssues").mockImplementation(
-        () =>
-          new Promise((resolve) => {
-            resolveSearch = resolve;
-          }),
-      );
+      // The server search never settles here: every Enter comes before its results.
+      api("searchIssues").mockImplementation(() => new Promise(() => {}));
       renderSearch();
 
       // Typing "12" or "123" and pressing Enter before the debounced server
-      // search settles keeps the palette open instead of jumping to Auto-link PRs.
+      // search settles never jumps to Auto-link PRs. Contango patch 50: the
+      // pinned "Go to issue" row opens the typed id's page instead, even while
+      // its lookup loads.
+      const enterOpensIssue = async (path: string) => {
+        fireEvent.keyDown(input(), { key: "Enter" });
+        expect(mockPush).toHaveBeenLastCalledWith(path);
+        expect(mockOpenModal).not.toHaveBeenCalled();
+        mockPush.mockClear();
+        act(() => useSearchStore.getState().setOpen(true));
+      };
       await user.type(input(), "12");
       expect(renderedValues().some((v) => v.startsWith("setting:"))).toBe(false);
-      fireEvent.keyDown(input(), { key: "Enter" });
-      expect(mockPush).not.toHaveBeenCalled();
-      expect(mockOpenModal).not.toHaveBeenCalled();
-      expect(useSearchStore.getState().open).toBe(true);
+      await enterOpensIssue("/ws-test/issues/MUL-12");
 
-      await user.type(input(), "3");
+      await user.clear(input());
+      await user.type(input(), "123");
       expect(renderedValues().some((v) => v.startsWith("setting:"))).toBe(false);
-      fireEvent.keyDown(input(), { key: "Enter" });
-      expect(mockPush).not.toHaveBeenCalled();
-      expect(useSearchStore.getState().open).toBe(true);
+      await enterOpensIssue("/ws-test/issues/MUL-123");
 
       await user.clear(input());
       await user.type(input(), "MUL-123");
       expect(renderedValues().some((v) => v.startsWith("setting:"))).toBe(false);
-      fireEvent.keyDown(input(), { key: "Enter" });
-      expect(mockPush).not.toHaveBeenCalled();
-      expect(useSearchStore.getState().open).toBe(true);
+      await enterOpensIssue("/ws-test/issues/MUL-123");
 
-      // Once the server returns MUL-123, Enter lands directly on the issue.
-      await waitFor(() => expect(resolveSearch).toBeDefined(), { timeout: 2000 });
-      act(() => {
-        resolveSearch({
-          issues: [
-            {
-              ...makeIssue({
-                id: "issue-123",
-                number: 123,
-                identifier: "MUL-123",
-                title: "Fix login redirect",
-              }),
-              match_source: "title",
-            },
-          ],
-          total: 1,
-        });
-      });
-      await waitFor(() => expect(selectedValue()).toBe("issue-123"));
-      fireEvent.keyDown(input(), { key: "Enter" });
-      expect(mockPush).toHaveBeenCalledWith("/ws-test/issues/MUL-123");
+      // Once the server returns MUL-123, the pinned row still opens it: the
+      // patch-50 tests above cover the loaded lookup.
 
       // Normal settings queries still respond immediately before server results land.
-      act(() => useSearchStore.getState().setOpen(true));
       mockPush.mockClear();
       api("searchIssues").mockImplementation(() => new Promise(() => {}));
       await user.clear(input());
