@@ -219,7 +219,7 @@ export const BoardCardContent = memo(function BoardCardContent({
           <IssueParkedMarker issue={issue} />
             <IssueDuplicateOfMarker issue={issue} insideLink />
         </div>
-        <IssueAgentActivityIndicator issueId={issue.id} />
+        <IssueAgentActivityIndicator issueId={issue.id} waitingOnProperties={issue.properties} />
       </div>
 
       {/* Row 2: Title */}
