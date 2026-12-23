@@ -16,6 +16,7 @@ import {
 } from "@/data/queries/billing";
 import { useWorkspaceStore } from "@/data/workspace-store";
 import { useT } from "@/lib/i18n";
+import { SignalDetail } from "@/components/inbox/signal-detail";
 import {
   getInboxNoticeBody,
   isInboxNotice,
@@ -138,6 +139,8 @@ export default function InboxNoticeDetail() {
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator />
         </View>
+      ) : item?.type === "signal" ? (
+        <SignalDetail item={item} />
       ) : !item || !isInboxNotice(item.type) ? (
         <View className="px-4 py-8">
           <Text className="text-sm text-muted-foreground text-center">

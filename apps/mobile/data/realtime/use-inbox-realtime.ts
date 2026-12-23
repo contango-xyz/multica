@@ -63,6 +63,8 @@ export function useInboxRealtime() {
         ws.on("inbox:deleted", invalidate),
         ws.on("inbox:batch-read", invalidate),
         ws.on("inbox:batch-archived", invalidate),
+        // A smart-inbox signal changed or arrived without a push (contango).
+        ws.on("inbox:updated", invalidate),
 
         // Cross-cutting: issue events that need to patch inbox state.
         ws.on("issue:updated", (payload) => {

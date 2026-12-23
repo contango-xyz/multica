@@ -9,7 +9,13 @@
 // mention, anchors on that mention's comment, and is unread while any folded
 // entry is. Every other card is the row Classic shows for it.
 
-import { groupInboxRows, inboxGroupRow, sortInboxNewestFirst, withCommentAnchor } from "./group";
+import {
+  groupInboxRows,
+  inboxGroupRow,
+  sortInboxNewestFirst,
+  withCommentAnchor,
+  type InboxAnchorOptions,
+} from "./group";
 import { signalDetails } from "./smart";
 import type { InboxItem } from "../types";
 
@@ -47,8 +53,11 @@ function foldInto(signal: InboxItem, group: readonly InboxItem[]): InboxItem {
   };
 }
 
-/** One row per card from the active (unarchived, unsnoozed) notifications. */
-export function buildSmartRows(active: readonly InboxItem[]): SmartRows {
+/**
+ * One row per card from the active (unarchived, unsnoozed) notifications.
+ * `options` as for Classic's grouping (mobile renders no app requests).
+ */
+export function buildSmartRows(active: readonly InboxItem[], options?: InboxAnchorOptions): SmartRows {
   const entries = new Map<string, InboxItem[]>();
   const items: InboxItem[] = [];
   for (const group of groupInboxRows(active.filter((item) => !item.archived))) {
@@ -56,7 +65,7 @@ export function buildSmartRows(active: readonly InboxItem[]): SmartRows {
     const row = host ? foldInto(host, group) : inboxGroupRow(group);
     if (!row) continue;
     entries.set(row.id, group);
-    items.push(host ? row : withCommentAnchor(row, group));
+    items.push(host ? row : withCommentAnchor(row, group, options));
   }
   return { items: sortInboxNewestFirst(items), entries };
 }
