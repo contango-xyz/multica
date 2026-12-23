@@ -12,7 +12,9 @@ import { ActorAvatar } from "../../common/actor-avatar";
 import { DeferredTooltip } from "../../common/deferred-tooltip";
 import { Archive, ArchiveRestore } from "@multica/ui/icons";
 import type { InboxItem } from "@multica/core/types";
+import type { AgeTint } from "@multica/core/inbox/smart";
 import type { InboxView } from "./inbox-view";
+import { useSignalSender } from "./inbox-actor";
 import { InboxDetailLabel, useTypeLabels } from "./inbox-detail-label";
 import {
   getInboxDisplayTitle,
@@ -50,11 +52,23 @@ export function InboxListItem({
   isSelected,
   onClick,
   onAction,
+  inSmartSection = false,
+  priority,
+  ageTint = "none",
+  waitingSince,
 }: {
   item: InboxItem;
   view: InboxView;
   isSelected: boolean;
   onClick: () => void;
+  /** Listed under a smart-inbox section header, which already names the group. */
+  inSmartSection?: boolean;
+  /** Smart inbox: a coloured badge for urgent / high entries. */
+  priority?: "urgent" | "high";
+  /** Smart inbox: the time turns amber, then red, the longer the entry waits. */
+  ageTint?: AgeTint;
+  /** Smart inbox: show the age of the wait (a signal's rank.since) instead of the row's time. */
+  waitingSince?: string;
   // Archive in the main list, unarchive in the archived one — the row action is
   // always the reversal of the current view, so the two lists share this row.
   onAction: () => void;
@@ -91,6 +105,7 @@ export function InboxListItem({
     ? t(($) => $.list.unarchive_tooltip)
     : t(($) => $.list.archive_tooltip);
   const actorType = item.actor_type ?? item.recipient_type;
+  const signalSender = useSignalSender(item);
   // The glyph is per CATEGORY, so it alone cannot tell "In Review" from a
   // custom "Human Review" — moving between two statuses of the same category
   // left this row pixel-identical and read as "the inbox never updated"
@@ -140,15 +155,26 @@ export function InboxListItem({
           : "hover:bg-accent/50 data-[popup-open]:bg-accent/50"
       }`}
     >
-      <ActorAvatar
-        actorType={actorType}
-        actorId={item.actor_id ?? item.recipient_id}
-        size="lg"
-        enableHoverCard
-      />
+      {signalSender !== null ? (
+        <ActorAvatar
+          actorType="system"
+          actorId=""
+          name={signalSender}
+          size="lg"
+          enableHoverCard={false}
+          profileLink={false}
+        />
+      ) : (
+        <ActorAvatar
+          actorType={actorType}
+          actorId={item.actor_id ?? item.recipient_id}
+          size="lg"
+          enableHoverCard
+        />
+      )}
       <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1.5">
+        <div className={`flex justify-between gap-2 ${inSmartSection ? "items-start" : "items-center"}`}>
+          <div className={`flex min-w-0 gap-1.5 ${inSmartSection ? "items-start" : "items-center"}`}>
             <AnimatePresence initial={false}>
               {showUnread && (
                 <motion.span
@@ -167,12 +193,23 @@ export function InboxListItem({
               )}
             </AnimatePresence>
             <span
-              className={`truncate text-body transition-colors ${showUnread ? "font-medium" : "text-muted-foreground"}`}
+              className={`${inSmartSection ? "line-clamp-2 break-words" : "truncate"} text-body transition-colors ${showUnread ? "font-medium" : "text-muted-foreground"}`}
             >
               {displayTitle}
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-1">
+            {priority && (
+              <span
+                className={`shrink-0 rounded-sm px-1 text-micro font-medium ${
+                  priority === "urgent"
+                    ? "bg-destructive/15 text-destructive"
+                    : "bg-priority-high/15 text-priority-high"
+                }`}
+              >
+                {t(($) => $.smart.priority[priority])}
+              </span>
+            )}
             {/* Pointer-only affordance: revealed on hover, and on keyboard
                 focus anywhere in the row so it is reachable by Tab. Touch has
                 neither, so it stays hidden on a pointer that cannot hover and
@@ -198,7 +235,7 @@ export function InboxListItem({
         </div>
         <div className="mt-0.5 flex items-center justify-between gap-2">
           <p className={`min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-caption ${showUnread ? "text-muted-foreground" : "text-muted-foreground"}`}>
-            <InboxDetailLabel item={item} />
+            <InboxDetailLabel item={item} signalGroup={!inSmartSection} />
           </p>
           <div className="flex shrink-0 items-center gap-1.5">
             {/* Badge only, no hover card (MUL-5189). "An agent is on this"
@@ -231,8 +268,17 @@ export function InboxListItem({
                 />
               </span>
             )}
-            <span className={`text-caption ${showUnread ? "text-muted-foreground" : "text-muted-foreground"}`}>
-              {timeAgo(item.created_at)}
+            <span
+              data-age-tint={ageTint}
+              className={`text-caption ${
+                ageTint === "red"
+                  ? "font-medium text-destructive"
+                  : ageTint === "amber"
+                    ? "font-medium text-warning"
+                    : "text-muted-foreground"
+              }`}
+            >
+              {timeAgo(waitingSince ?? item.created_at)}
             </span>
           </div>
         </div>

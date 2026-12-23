@@ -55,7 +55,11 @@ export type InboxItemType =
   | "agent_question"
   | "app_action_reminder"
   | "app_connect_requested"
-  | "app_action_result";
+  | "app_action_result"
+  // Smart-inbox signal raised by the ops feeder (contango patch 14). Details
+  // carry { key, group, summary, actions, rank }, not only strings; read them
+  // through signalDetails (inbox/smart.ts).
+  | "signal";
 
 /**
  * One workspace's unread inbox count in the cross-workspace summary

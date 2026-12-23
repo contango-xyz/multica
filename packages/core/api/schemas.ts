@@ -3616,6 +3616,8 @@ export const UserSchema = z.object({
   star_prompt_starred_at: z.string().nullable().optional().catch(undefined),
   created_at: z.string().default(""),
   updated_at: z.string().default(""),
+  // contango smart inbox; absent on servers without the patch.
+  smart_inbox: z.boolean().optional().catch(undefined),
 }).loose();
 
 export const EMPTY_USER: User = {

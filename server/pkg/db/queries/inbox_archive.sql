@@ -61,7 +61,9 @@ WITH active_issue AS MATERIALIZED (
       AND (cardinality(sqlc.arg(actors)::text[]) = 0
            OR COALESCE(actor = ANY(sqlc.arg(actors)::text[]), false) <> ('actor' = ANY(sqlc.arg(negated)::text[])))
       AND (sqlc.narg(received_after)::timestamptz IS NULL OR created_at >= sqlc.narg(received_after)::timestamptz)
-    ORDER BY group_id, created_at DESC, id DESC
+    -- A group is represented by its newest row a person or agent caused; a
+    -- contango smart-inbox signal only when the group has nothing else.
+    ORDER BY group_id, (type = 'signal'), created_at DESC, id DESC
 ), projected AS (
     SELECT newest.id, newest.issue_id, newest.created_at, newest.read,
            iss.id AS issue_ref, iss.status AS issue_status, iss.priority AS issue_priority,
@@ -149,6 +151,7 @@ WITH active_issue AS MATERIALIZED (
       AND active.issue_id IS NOT NULL
 ), base AS MATERIALIZED (
     SELECT i.id, i.issue_id, COALESCE(i.issue_id, i.id) AS group_id, i.created_at, i.read,
+           i.type = 'signal' AS is_signal,
            CASE
                WHEN i.type = 'mentioned' THEN 'mention'
                WHEN i.type IN ('new_comment', 'reaction_added') THEN 'comment'
@@ -221,7 +224,8 @@ WITH active_issue AS MATERIALIZED (
     SELECT DISTINCT ON (group_id) group_id, read
     FROM notification_match
     WHERE type_match AND actor_match AND received_match
-    ORDER BY group_id, created_at DESC, id DESC
+    -- Same representative as ListArchivedInboxPage: signals last (contango).
+    ORDER BY group_id, is_signal, created_at DESC, id DESC
 ), matched AS (
     SELECT issue_match.*, (NOT sqlc.arg(unread_only)::boolean OR NOT reps.read) AS read_match, reps.read
     FROM reps JOIN issue_match USING (group_id)

@@ -6,7 +6,7 @@ import {
   type DueDateFilter,
 } from "../issues/stores/filter-tree";
 import type { InboxItem, InboxItemType, IssuePriority, IssueStatus } from "../types";
-import { groupInboxRows, sortInboxNewestFirst, withCommentAnchor } from "./group";
+import { groupInboxRows, inboxGroupRow, sortInboxNewestFirst, withCommentAnchor } from "./group";
 import { isInboxItemSnoozed } from "./snooze";
 
 /**
@@ -571,7 +571,7 @@ export function filterInboxItems(
   for (const group of groupInboxRows(items)) {
     // Snoozed since the list loaded; the server leaves the rest out.
     if (group[0] && isInboxItemSnoozed(group[0], now.getTime())) continue;
-    const row = group.find((item) => passes(tests.notification, item));
+    const row = inboxGroupRow(group.filter((item) => passes(tests.notification, item)));
     if (!row || !passes(tests.issue, row)) continue;
     const key = row.issue_id ?? row.id;
     const matchesUnread =
@@ -641,7 +641,7 @@ export function inboxFacetCounts(
     if (!head || !agentMatches(head, filters.agent, activeIssueIds)) continue;
     const issueOk = passes(tests.issue, head);
 
-    const row = group.find((item) => passes(tests.notification, item));
+    const row = inboxGroupRow(group.filter((item) => passes(tests.notification, item)));
     if (row) {
       for (const [dimension, target] of issueFacets) {
         if (!readMatches(row) || !passes(tests.issue, row, dimension)) continue;
