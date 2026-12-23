@@ -200,3 +200,22 @@ describe("InboxDetailLabel smart-inbox signals", () => {
     expect(container.textContent).toBe(en.smart.sections.alert);
   });
 });
+
+describe("InboxDetailLabel role group mentions (contango patch 48)", () => {
+  it("names the group a mention came through", () => {
+    const { container } = render(
+      <InboxDetailLabel
+        item={item({
+          type: "mentioned",
+          details: { mention_via: "group", mention_group_id: "g1", mention_group_handle: "devops" },
+        })}
+      />,
+    );
+    expect(container.textContent).toBe("Mentioned via @devops");
+  });
+
+  it("keeps the plain label for a direct mention", () => {
+    const { container } = render(<InboxDetailLabel item={item({ type: "mentioned", details: { comment_id: "c1" } })} />);
+    expect(container.textContent).toBe("Mentioned");
+  });
+});

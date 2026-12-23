@@ -186,9 +186,9 @@ function createComponents(
           </span>
         )
       }
-      // Mention links: mention://member/id, mention://agent/id, mention://squad/id, mention://issue/id, mention://project/id, mention://doc/id, mention://all/all
+      // Mention links: mention://member/id, mention://agent/id, mention://squad/id, mention://group/id, mention://issue/id, mention://project/id, mention://doc/id, mention://all/all
       if (href?.startsWith('mention://')) {
-        const mentionMatch = href.match(/^mention:\/\/(member|agent|squad|issue|project|doc|all)\/(.+)$/)
+        const mentionMatch = href.match(/^mention:\/\/(member|agent|squad|group|issue|project|doc|all)\/(.+)$/)
         if (mentionMatch?.[1] && mentionMatch[2]) {
           const type = mentionMatch[1]
           const id = mentionMatch[2]

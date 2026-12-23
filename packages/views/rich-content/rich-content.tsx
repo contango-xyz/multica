@@ -61,6 +61,7 @@ import { IssueMentionCard } from "../issues/components/issue-mention-card";
 import { useResolveIssueIdentifier } from "../issues/hooks";
 import { ProjectMentionCard } from "../projects/components/project-mention-card";
 import { DocMentionCard } from "../docs/components/doc-mention-card";
+import { GroupMentionChip } from "../common/group-mention-chip";
 import { useLinkHover, LinkHoverCard } from "../editor/link-hover-card";
 import {
   openLink,
@@ -282,7 +283,7 @@ function RichLink({ href, children, node }: { href?: string; children?: ReactNod
   const isAttachmentLink = href ? !!attachmentLink.resolve(href) : false;
 
   if (isMentionHref(href)) {
-    const match = href.match(/^mention:\/\/(member|agent|squad|issue|project|doc|all)\/(.+)$/);
+    const match = href.match(/^mention:\/\/(member|agent|squad|group|issue|project|doc|all)\/(.+)$/);
     if (match?.[1] === "issue" && match[2]) {
       // A bare identifier (from the autolink preprocessor) is carried as the id
       // segment; a real mention carries a UUID. Dispatch on the id shape.
@@ -302,6 +303,9 @@ function RichLink({ href, children, node }: { href?: string; children?: ReactNod
     }
     if (match?.[1] === "doc" && match[2]) {
       return <DocMentionLink docId={match[2]} label={childrenToLabel(children)} />;
+    }
+    if (match?.[1] === "group") {
+      return <GroupMentionChip>{children}</GroupMentionChip>;
     }
     // Member / agent / all mentions
     return <span className="mention">{children}</span>;

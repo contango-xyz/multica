@@ -145,6 +145,8 @@
     "group_recent": "最近見た項目",
     "group_search": "検索結果",
     "group_cancelled": "キャンセル済み",
+    "group_badge": "グループ",
+    "group_people_count_other": "{{count}}人",
     "tab_all": "すべて",
     "tab_people": "メンバー",
     "tab_objects": "タスク・ドキュメント",

@@ -145,6 +145,8 @@
     "group_recent": "最近瀏覽",
     "group_search": "搜尋結果",
     "group_cancelled": "已取消",
+    "group_badge": "群組",
+    "group_people_count_other": "{{count}} 人",
     "tab_all": "全部",
     "tab_people": "協作者",
     "tab_objects": "任務/文件",
