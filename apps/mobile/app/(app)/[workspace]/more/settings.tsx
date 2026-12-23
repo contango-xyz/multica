@@ -22,6 +22,7 @@ import type { Workspace } from "@multica/core/types";
 import { Text } from "@/components/ui/text";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { useInboxTabsStore } from "@/data/inbox-tabs-store";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -86,6 +87,13 @@ export default function SettingsPage() {
     hydrateHandoffPref();
     hydrateRunningAgentReply();
   }, [hydrateHandoffPref, hydrateRunningAgentReply]);
+  // Inbox tabs (contango patch 45): only for users the server put on both
+  // smart-inbox flags; off shows the Smart sections view.
+  const tabsAvailable = user?.smart_inbox === true && user?.inbox_tabs === true;
+  const tabsMode = useInboxTabsStore((s) => s.mode);
+  const setTabsMode = useInboxTabsStore((s) => s.setMode);
+  const hydrateTabsMode = useInboxTabsStore((s) => s.hydrate);
+  useEffect(() => hydrateTabsMode(), [hydrateTabsMode]);
   const mutedFg = THEME[colorScheme].mutedForeground;
   const avatarUrl = resolveAttachmentUrl(user?.avatar_url);
   const localeLabels = {
@@ -188,6 +196,26 @@ export default function SettingsPage() {
           })
         )}
       </SectionGroup>
+
+      {tabsAvailable ? (
+        <SectionGroup title={t("inbox.title")}>
+          <Pressable
+            onPress={() => setTabsMode(tabsMode === "tabs" ? "sections" : "tabs")}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: tabsMode === "tabs" }}
+            className="flex-row items-center gap-3 px-4 py-3.5 active:bg-secondary"
+          >
+            <View className="flex-1">
+              <Text className="text-base font-medium text-foreground">{t("inbox.tabs")}</Text>
+              <Text className="mt-0.5 text-sm text-muted-foreground">{t("inbox.tabs_off_hint")}</Text>
+            </View>
+            <Switch
+              checked={tabsMode === "tabs"}
+              onCheckedChange={(on) => setTabsMode(on ? "tabs" : "sections")}
+            />
+          </Pressable>
+        </SectionGroup>
+      ) : null}
 
       <SectionGroup title={t("appearance.title")}>
         {/* Two converging entry points by design, NOT a double-fire:
