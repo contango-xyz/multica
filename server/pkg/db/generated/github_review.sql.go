@@ -47,6 +47,35 @@ func (q *Queries) ListGitHubPRReviews(ctx context.Context, pullRequestID pgtype.
 	return items, nil
 }
 
+const touchGitHubPRRowsByAddress = `-- name: TouchGitHubPRRowsByAddress :execrows
+UPDATE github_pull_request SET updated_at = now()
+WHERE installation_id = $1 AND repo_owner = $2 AND repo_name = $3 AND pr_number = $4
+`
+
+type TouchGitHubPRRowsByAddressParams struct {
+	InstallationID int64  `json:"installation_id"`
+	RepoOwner      string `json:"repo_owner"`
+	RepoName       string `json:"repo_name"`
+	PrNumber       int32  `json:"pr_number"`
+}
+
+// Contango patch 6: a review or PR-comment webhook moves the PR rows'
+// updated_at, which our PR watcher polls. Upstream's snapshot refresh no longer
+// writes the row when nothing it stores changed (233e259972), and it stores no
+// comments, so the event itself bumps it.
+func (q *Queries) TouchGitHubPRRowsByAddress(ctx context.Context, arg TouchGitHubPRRowsByAddressParams) (int64, error) {
+	result, err := q.db.Exec(ctx, touchGitHubPRRowsByAddress,
+		arg.InstallationID,
+		arg.RepoOwner,
+		arg.RepoName,
+		arg.PrNumber,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const upsertGitHubPRReview = `-- name: UpsertGitHubPRReview :exec
 
 INSERT INTO github_pull_request_review (

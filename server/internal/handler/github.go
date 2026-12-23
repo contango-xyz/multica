@@ -2477,10 +2477,18 @@ func prAddressFromReviewEvent(body []byte) (installationID int64, owner, repo st
 }
 
 func (h *Handler) triggerPRRefreshFromReviewEvent(ctx context.Context, body []byte) {
-	if !h.PRRefresh.Enabled() {
+	inst, owner, repo, number, ok := prAddressFromReviewEvent(body)
+	if !ok {
 		return
 	}
-	if inst, owner, repo, number, ok := prAddressFromReviewEvent(body); ok {
+	// The refresh below writes the row only when the snapshot changed, and a
+	// comment changes nothing it stores, so the event bumps updated_at itself.
+	if _, err := h.Queries.TouchGitHubPRRowsByAddress(ctx, db.TouchGitHubPRRowsByAddressParams{
+		InstallationID: inst, RepoOwner: owner, RepoName: repo, PrNumber: number,
+	}); err != nil {
+		slog.Warn("github webhook: bump PR rows for review/comment event failed", "error", err)
+	}
+	if h.PRRefresh.Enabled() {
 		h.PRRefresh.EnqueueIfConsumed(ctx, inst, owner, repo, number)
 	}
 }

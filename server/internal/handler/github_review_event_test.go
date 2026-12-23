@@ -1,6 +1,13 @@
 package handler
 
-import "testing"
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/multica-ai/multica/server/internal/testutil"
+)
 
 func TestPRAddressFromReviewEvent(t *testing.T) {
 	const repo = `"installation":{"id":42},"repository":{"name":"relay","owner":{"login":"contango-xyz"}}`
@@ -29,5 +36,43 @@ func TestPRAddressFromReviewEvent(t *testing.T) {
 				t.Fatalf("got %d %s/%s", inst, owner, name)
 			}
 		})
+	}
+}
+
+// Contango patch 6: a review or PR-comment event moves the PR row's updated_at
+// even when the snapshot refresh has nothing to write (upstream 233e259972).
+func TestReviewEventBumpsPRRow(t *testing.T) {
+	if testHandler == nil || testPool == nil {
+		t.Skip("database not available")
+	}
+	old := time.Now().UTC().Add(-2 * time.Hour).Truncate(time.Second)
+	repo := "bump-" + uuid.NewString()[:8]
+	prID := dbfx.Insert(t, "github_pull_request", testutil.Cols{
+		"workspace_id": testWorkspaceID, "installation_id": 4242,
+		"repo_owner": "contango-xyz", "repo_name": repo, "pr_number": 7,
+		"title": "pr", "state": "open", "html_url": "https://github.test/pr",
+		"pr_created_at": old, "pr_updated_at": old, "updated_at": old,
+	})
+	other := dbfx.Insert(t, "github_pull_request", testutil.Cols{
+		"workspace_id": testWorkspaceID, "installation_id": 4242,
+		"repo_owner": "contango-xyz", "repo_name": repo, "pr_number": 8,
+		"title": "other", "state": "open", "html_url": "https://github.test/pr2",
+		"pr_created_at": old, "pr_updated_at": old, "updated_at": old,
+	})
+	body := `{"installation":{"id":4242},"repository":{"name":"` + repo + `","owner":{"login":"contango-xyz"}},` +
+		`"issue":{"number":7,"pull_request":{"url":"u"}},"comment":{"id":2}}`
+	testHandler.triggerPRRefreshFromReviewEvent(context.Background(), []byte(body))
+	moved := func(id string) bool {
+		var at time.Time
+		if err := testPool.QueryRow(context.Background(), `SELECT updated_at FROM github_pull_request WHERE id = $1`, id).Scan(&at); err != nil {
+			t.Fatal(err)
+		}
+		return at.After(old.Add(time.Minute))
+	}
+	if !moved(prID) {
+		t.Fatal("the commented PR's row kept its updated_at")
+	}
+	if moved(other) {
+		t.Fatal("another PR's row moved")
 	}
 }

@@ -22,3 +22,11 @@ ON CONFLICT (pull_request_id, github_review_id) DO UPDATE SET
 SELECT * FROM github_pull_request_review
 WHERE pull_request_id = $1
 ORDER BY submitted_at NULLS LAST, github_review_id;
+
+-- name: TouchGitHubPRRowsByAddress :execrows
+-- Contango patch 6: a review or PR-comment webhook moves the PR rows'
+-- updated_at, which our PR watcher polls. Upstream's snapshot refresh no longer
+-- writes the row when nothing it stores changed (233e259972), and it stores no
+-- comments, so the event itself bumps it.
+UPDATE github_pull_request SET updated_at = now()
+WHERE installation_id = $1 AND repo_owner = $2 AND repo_name = $3 AND pr_number = $4;
