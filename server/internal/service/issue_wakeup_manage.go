@@ -131,7 +131,8 @@ func (s *IssueWakeupService) Delete(ctx context.Context, issueID, id, member pgt
 	if err = q.DeleteIssueWakeup(ctx, db.DeleteIssueWakeupParams{ID: id, IssueID: issueID}); err != nil {
 		return err
 	}
-	deletedAct, err := recordWakeupActivity(ctx, q, w, wakeupActivityDeleted, "member", member, nil)
+	actorType, actorID := s.manageActor(member)
+	deletedAct, err := recordWakeupActivity(ctx, q, w, wakeupActivityDeleted, actorType, actorID, nil)
 	if err != nil {
 		return err
 	}
