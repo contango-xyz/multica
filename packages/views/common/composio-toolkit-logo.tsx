@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useFeatureEnabled } from "@multica/core/config";
+import { CONNECTED_APPS_REMOTE_ONLY_FLAG } from "@multica/core/feature-flags";
 import { cn } from "@multica/ui/lib/utils";
 import { LarkMark } from "../settings/components/lark-mark";
 
@@ -39,8 +41,10 @@ export function ComposioToolkitLogo({
   const normalizedSlug = slug.trim().toLowerCase();
   const label = name || slug;
   const initial = label.charAt(0).toUpperCase();
-  const dynamicLightLogo = composioToolkitLogoUrl(slug);
-  const dynamicDarkLogo = composioToolkitLogoUrl(slug, "dark");
+  // A server without Composio sends nothing to Composio, logo requests included.
+  const remoteOnly = useFeatureEnabled(CONNECTED_APPS_REMOTE_ONLY_FLAG, false);
+  const dynamicLightLogo = remoteOnly ? null : composioToolkitLogoUrl(slug);
+  const dynamicDarkLogo = remoteOnly ? null : composioToolkitLogoUrl(slug, "dark");
   const lightSources = uniqueNonEmpty([fallbackLogo, dynamicLightLogo]);
   const darkSources = uniqueNonEmpty([dynamicDarkLogo, fallbackLogo, dynamicLightLogo]);
   const [failedLightSources, setFailedLightSources] = useState(0);

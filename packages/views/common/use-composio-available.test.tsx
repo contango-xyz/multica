@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
 import { ApiError } from "@multica/core/api";
 import { configStore } from "@multica/core/config";
-import { COMPOSIO_MCP_APPS_FLAG } from "@multica/core/feature-flags";
+import { COMPOSIO_MCP_APPS_FLAG, CONNECTED_APPS_REMOTE_ONLY_FLAG } from "@multica/core/feature-flags";
 
 const state = vi.hoisted(() => ({
   error: null as Error | null,
@@ -37,6 +37,13 @@ describe("useComposioAvailable", () => {
   it("hides the page and skips the request when the flag is off", () => {
     configStore.getState().setFeatureFlags({ [COMPOSIO_MCP_APPS_FLAG]: false });
     expect(renderHook(() => useComposioAvailable()).result.current).toBe(false);
+    expect(state.calls.every((call) => call.enabled === false)).toBe(true);
+  });
+
+  it("offers apps without asking for Composio's catalog when the server has only remote apps", () => {
+    state.error = new ApiError("unavailable", 403, "Forbidden", { code: "composio_not_configured" });
+    configStore.getState().setFeatureFlags({ [CONNECTED_APPS_REMOTE_ONLY_FLAG]: true });
+    expect(renderHook(() => useComposioAvailable()).result.current).toBe(true);
     expect(state.calls.every((call) => call.enabled === false)).toBe(true);
   });
 

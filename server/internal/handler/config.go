@@ -163,6 +163,7 @@ func (h *Handler) GetConfig(w http.ResponseWriter, r *http.Request) {
 	config.FeatureFlags = featureflags.EvaluateFrontendPublicFlags(r.Context(), h.FeatureFlags)
 	config.FeatureFlags[WorkspaceGuestsConfigKey] = h.guestsReleased(r.Context())
 	config.FeatureFlags[SkillMemberAccessConfigKey] = h.skillAccessReleased(r.Context())
+	config.FeatureFlags[RemoteAppsOnlyConfigKey] = h.remoteAppsOnly()
 	// Only surface the build version on self-hosted deployments. The managed
 	// cloud is continuously deployed and its users can't choose the build, so
 	// the Help popover's version row would just be noise there (MUL-4108).

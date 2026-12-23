@@ -455,6 +455,9 @@ func (s *Service) executeApproved(ctx context.Context, req db.AppActionRequest) 
 		return fail("the account is no longer connected")
 	}
 	call.acct = acct
+	if s.RemoteOnly() {
+		return fail("the tool could not be loaded")
+	}
 	tool, err := s.composio.GetTool(ctx, req.ToolkitSlug, req.ToolSlug)
 	if err != nil {
 		return fail("the tool could not be loaded")

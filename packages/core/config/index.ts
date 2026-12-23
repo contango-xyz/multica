@@ -1,6 +1,7 @@
 import { createStore } from "zustand/vanilla";
 import { useStore } from "zustand";
 import type { DaemonConfigStatus, DaemonSetupTarget } from "../runtimes/commands";
+import { COMPOSIO_MCP_APPS_FLAG, CONNECTED_APPS_REMOTE_ONLY_FLAG } from "../feature-flags/keys";
 
 export type AppConfigLoadStatus = "idle" | "loading" | "ready" | "error";
 
@@ -173,4 +174,11 @@ export function useFeatureEnabled(key: string, defaultValue = false): boolean {
   return useConfigStore((state) =>
     featureFlagEnabled(state.featureFlags, key, defaultValue),
   );
+}
+
+/** Whether this server has connected apps, from Composio or remote MCP apps. */
+export function useConnectedAppsEnabled(): boolean {
+  const composio = useFeatureEnabled(COMPOSIO_MCP_APPS_FLAG);
+  const remoteOnly = useFeatureEnabled(CONNECTED_APPS_REMOTE_ONLY_FLAG);
+  return composio || remoteOnly;
 }

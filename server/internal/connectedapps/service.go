@@ -95,13 +95,18 @@ type Config struct {
 	// TxStarter writes an app an approval adds to an agent together with
 	// the agent's legacy allowlist. Without it, such approvals fail.
 	TxStarter TxStarter
-	Composio  *composiointeg.Service
+	// Composio serves the Composio apps. Without it the Service offers only
+	// the remote MCP apps, which then need SecretBox and DB.
+	Composio *composiointeg.Service
 	// TokenSecret signs gateway tokens. Derive it with DeriveTokenSecret.
 	TokenSecret []byte
 	// PublicBaseURL is the API's public origin, e.g. "https://api.multica.ai".
 	PublicBaseURL string
-	Bus           *events.Bus
-	Now           func() time.Time
+	// FrontendBaseURL is the web app's origin, where a finished connect
+	// returns the browser. Empty makes those redirects site-relative.
+	FrontendBaseURL string
+	Bus             *events.Bus
+	Now             func() time.Time
 	// CallsPerMinute caps the calls one account runs per minute;
 	// DefaultCallsPerMinute when zero.
 	CallsPerMinute int
@@ -112,9 +117,10 @@ type Config struct {
 	// CallQuota meters the calls sent to Composio against the workspace's
 	// monthly allowance. Nil, as without Multica Cloud, meters nothing.
 	CallQuota CallQuota
-	// RemoteApps overrides BuiltinRemoteApps; RemoteUpstream and LarkUpstream
-	// override the network clients. All are for tests.
-	RemoteApps     []RemoteApp
+	// RemoteApps are the remote MCP apps to offer: BuiltinRemoteApps when nil,
+	// none when empty. See ParseRemoteApps.
+	RemoteApps []RemoteApp
+	// RemoteUpstream and LarkUpstream override the network clients, for tests.
 	RemoteUpstream RemoteUpstream
 	LarkUpstream   LarkUpstream
 }
@@ -126,19 +132,21 @@ type Service struct {
 	composio   *composiointeg.Service
 	secret     []byte
 	gatewayURL string
-	bus        *events.Bus
-	now        func() time.Time
-	resumer    Resumer
-	perMinute  int
-	quota      CallQuota
-	remote     *remoteSupport
-	lark       *larkSupport
+	// frontendURL is Config.FrontendBaseURL without a trailing slash.
+	frontendURL string
+	bus         *events.Bus
+	now         func() time.Time
+	resumer     Resumer
+	perMinute   int
+	quota       CallQuota
+	remote      *remoteSupport
+	lark        *larkSupport
 }
 
 // New returns a Service, or an error when a required dependency is missing.
 func New(cfg Config) (*Service, error) {
-	if cfg.Queries == nil || cfg.Composio == nil {
-		return nil, errors.New("connectedapps: queries and composio are required")
+	if cfg.Queries == nil {
+		return nil, errors.New("connectedapps: queries are required")
 	}
 	if len(cfg.TokenSecret) == 0 {
 		return nil, errors.New("connectedapps: token secret is required")
@@ -155,19 +163,40 @@ func New(cfg Config) (*Service, error) {
 	if perMinute <= 0 {
 		perMinute = DefaultCallsPerMinute
 	}
+	remote := newRemoteSupport(cfg, base)
+	if cfg.Composio == nil && remote == nil {
+		return nil, errors.New("connectedapps: composio or remote MCP apps are required")
+	}
+	// Contango patch 53: without Composio only remote MCP apps run, so the
+	// native Feishu / Lark CLI app (MUL-11014) stays off there too.
+	var lark *larkSupport
+	if cfg.Composio != nil {
+		lark = newLarkSupport(cfg, base)
+	}
 	return &Service{
-		q:          cfg.Queries,
-		tx:         cfg.TxStarter,
-		composio:   cfg.Composio,
-		secret:     cfg.TokenSecret,
-		gatewayURL: base + GatewayPath,
-		bus:        cfg.Bus,
-		now:        now,
-		perMinute:  perMinute,
-		quota:      cfg.CallQuota,
-		remote:     newRemoteSupport(cfg, base),
-		lark:       newLarkSupport(cfg, base),
+		q:           cfg.Queries,
+		tx:          cfg.TxStarter,
+		composio:    cfg.Composio,
+		secret:      cfg.TokenSecret,
+		gatewayURL:  base + GatewayPath,
+		frontendURL: strings.TrimRight(strings.TrimSpace(cfg.FrontendBaseURL), "/"),
+		bus:         cfg.Bus,
+		now:         now,
+		perMinute:   perMinute,
+		quota:       cfg.CallQuota,
+		remote:      remote,
+		lark:        lark,
 	}, nil
+}
+
+// RemoteOnly reports that the deployment has no Composio: the remote MCP apps
+// are its only apps.
+func (s *Service) RemoteOnly() bool { return s.composio == nil }
+
+// CallbackRedirect is where a finished remote connect sends the browser, the
+// same pages a Composio connect returns to. reason is only for a failure.
+func (s *Service) CallbackRedirect(result composiointeg.CallbackResult, success bool, reason string) string {
+	return composiointeg.CallbackRedirectURL(s.frontendURL, result, success, reason)
 }
 
 // SetResumer installs how agents are resumed after a decision.
@@ -178,10 +207,15 @@ type Catalog struct {
 	Mode string
 	// Allowed lists the apps of a custom catalog.
 	Allowed []string
+	// offered, when set, is every app the deployment has; the mode narrows it.
+	offered func(slug string) bool
 }
 
 // Allows reports whether the catalog permits slug.
 func (c Catalog) Allows(slug string) bool {
+	if c.offered != nil && !c.offered(slug) {
+		return false
+	}
 	switch c.Mode {
 	case CatalogCurated:
 		_, ok := Curated(slug)
@@ -199,18 +233,27 @@ func (c Catalog) Allows(slug string) bool {
 }
 
 // Catalog returns the workspace's catalog, every app by default.
+// Without Composio it never allows an app that is not a remote MCP app, so an
+// agent keeps the Composio apps it was given earlier without using them.
 func (s *Service) Catalog(ctx context.Context, workspaceID pgtype.UUID) Catalog {
+	catalog := Catalog{Mode: CatalogAll}
+	if s.RemoteOnly() {
+		catalog.offered = func(slug string) bool {
+			_, ok := s.RemoteApp(slug)
+			return ok
+		}
+	}
 	row, err := s.q.GetWorkspaceAppSetting(ctx, workspaceID)
 	if err != nil {
-		return Catalog{Mode: CatalogAll}
+		return catalog
 	}
 	switch row.CatalogMode {
 	case CatalogCurated:
-		return Catalog{Mode: CatalogCurated}
+		catalog.Mode = CatalogCurated
 	case CatalogCustom:
-		return Catalog{Mode: CatalogCustom, Allowed: row.AllowedToolkits}
+		catalog.Mode, catalog.Allowed = CatalogCustom, row.AllowedToolkits
 	}
-	return Catalog{Mode: CatalogAll}
+	return catalog
 }
 
 // ClassOverrides returns the workspace's class corrections for one app, keyed

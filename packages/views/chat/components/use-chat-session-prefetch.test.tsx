@@ -12,7 +12,7 @@ import {
 
 const featureState = vi.hoisted(() => ({ appRequests: false }));
 vi.mock("@multica/core/config", () => ({
-  useFeatureEnabled: () => featureState.appRequests,
+  useConnectedAppsEnabled: () => featureState.appRequests,
 }));
 
 vi.mock("@multica/core/api", () => ({

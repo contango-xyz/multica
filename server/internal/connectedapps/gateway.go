@@ -754,10 +754,14 @@ func (s *Service) requestNewApp(ctx context.Context, rn *run, slug, summary stri
 		"End your turn now; %s", slug, util.UUIDToString(req.ID), followUp), false)
 }
 
-// knownToolkit reports whether slug names a real app: a curated one, or one
-// the provider lists tools for.
+// knownToolkit reports whether slug names a real app: a remote or curated one,
+// or one the provider lists tools for. Without Composio the catalog has already
+// refused everything but remote apps.
 func (s *Service) knownToolkit(ctx context.Context, slug string) (bool, error) {
 	if s.IsCLIApp(slug) {
+		return true, nil
+	}
+	if _, ok := s.RemoteApp(slug); ok {
 		return true, nil
 	}
 	if _, ok := Curated(slug); ok {

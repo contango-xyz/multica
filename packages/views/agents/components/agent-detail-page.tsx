@@ -27,8 +27,7 @@ import {
 } from "@multica/core/agents";
 import { api, ApiError } from "@multica/core/api";
 import { useAuthStore } from "@multica/core/auth";
-import { useFeatureEnabled } from "@multica/core/config";
-import { COMPOSIO_MCP_APPS_FLAG } from "@multica/core/feature-flags";
+import { useConnectedAppsEnabled } from "@multica/core/config";
 import { useWorkspaceId } from "@multica/core/hooks";
 import { refreshFeaturesOnLockedError } from "@multica/core/billing";
 import { useModalStore } from "@multica/core/modals";
@@ -128,7 +127,7 @@ export function AgentDetailPage({ agentId }: AgentDetailPageProps) {
   const qc = useQueryClient();
   const paidFeatureError = usePaidFeatureErrorMessage();
   const currentUser = useAuthStore((s) => s.user);
-  const composioAppsEnabled = useFeatureEnabled(COMPOSIO_MCP_APPS_FLAG, false);
+  const composioAppsEnabled = useConnectedAppsEnabled();
 
   const {
     data: agents = [],

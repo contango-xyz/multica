@@ -5,8 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Ban, CircleCheck, Clock, XCircle } from "@multica/ui/icons";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@multica/ui/components/ui/tooltip";
 import { cn } from "@multica/ui/lib/utils";
-import { useFeatureEnabled } from "@multica/core/config";
-import { COMPOSIO_MCP_APPS_FLAG } from "@multica/core/feature-flags";
+import { useConnectedAppsEnabled } from "@multica/core/config";
 import { useWorkspaceId } from "@multica/core/hooks";
 import { appCatalogOptions, issueAppCallsOptions } from "@multica/core/connected-apps";
 import type { IssueAppCall } from "@multica/core/types";
@@ -21,7 +20,7 @@ type IssuesT = ReturnType<typeof useT<"issues">>["t"];
  * chips and the sidebar read this one query. */
 export function useIssueAppCalls(issueId: string) {
   const wsId = useWorkspaceId();
-  const enabled = useFeatureEnabled(COMPOSIO_MCP_APPS_FLAG, false);
+  const enabled = useConnectedAppsEnabled();
   const calls = useQuery({ ...issueAppCallsOptions(wsId, issueId), enabled });
   const catalog = useQuery({ ...appCatalogOptions(wsId), enabled: enabled && (calls.data?.length ?? 0) > 0 });
   const appName = useMemo(() => {

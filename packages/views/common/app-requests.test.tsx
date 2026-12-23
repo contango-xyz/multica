@@ -19,7 +19,7 @@ const nav = vi.hoisted(() => ({
 vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "ws-1" }));
 vi.mock("@multica/core/config", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useFeatureEnabled: () => false,
+  useConnectedAppsEnabled: () => false,
 }));
 vi.mock("@multica/core/auth", () => ({
   useAuthStore: Object.assign(

@@ -1,4 +1,8 @@
 export const COMPOSIO_MCP_APPS_FLAG = "composio_mcp_apps";
+// Not a flag of its own: the server reports that its connected apps are only
+// remote MCP apps, so they exist without COMPOSIO_MCP_APPS_FLAG and nothing is
+// loaded from Composio.
+export const CONNECTED_APPS_REMOTE_ONLY_FLAG = "connected_apps_remote_only";
 export const PLUGINS_V1_FLAG = "plugins_v1";
 export const BILLING_WORKSPACE_SUBSCRIPTIONS_FLAG =
   "billing_workspace_subscriptions";

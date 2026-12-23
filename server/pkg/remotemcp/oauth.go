@@ -27,8 +27,11 @@ type OAuthMetadata struct {
 	AuthorizationEndpoint string
 	TokenEndpoint         string
 	RegistrationEndpoint  string
-	Scopes                []string
-	TokenAuthMethods      []string
+	// Scopes are the ones the MCP server lists, ServerScopes every one its
+	// authorization server advertises.
+	Scopes           []string
+	ServerScopes     []string
+	TokenAuthMethods []string
 }
 
 type OAuthClientRegistration struct {
@@ -74,6 +77,7 @@ type authorizationServerMetadata struct {
 	RegistrationEndpoint            string   `json:"registration_endpoint"`
 	CodeChallengeMethodsSupported   []string `json:"code_challenge_methods_supported"`
 	TokenEndpointAuthMethodsSupport []string `json:"token_endpoint_auth_methods_supported"`
+	ScopesSupported                 []string `json:"scopes_supported"`
 }
 
 // DiscoverOAuth follows the MCP authorization discovery chain: a protected
@@ -139,6 +143,7 @@ func DiscoverOAuth(ctx context.Context, rawEndpoint string, allowedHosts []strin
 		TokenEndpoint:         server.TokenEndpoint,
 		RegistrationEndpoint:  server.RegistrationEndpoint,
 		Scopes:                append([]string(nil), resource.ScopesSupported...),
+		ServerScopes:          append([]string(nil), server.ScopesSupported...),
 		TokenAuthMethods:      append([]string(nil), server.TokenEndpointAuthMethodsSupport...),
 	}
 	if err := ValidateOAuthMetadata(ctx, metadata); err != nil {
