@@ -7,7 +7,7 @@
 // archive are upstream's; only the order, the sections and the briefs are
 // ours.
 
-import { ExternalLink, List, Sparkles } from "@multica/ui/icons";
+import { ExternalLink, LayoutTemplate, List, Sparkles } from "@multica/ui/icons";
 import type { SmartEntry, SmartSectionId } from "@multica/core/inbox/smart";
 import { signalDetails } from "@multica/core/inbox/smart";
 import {
@@ -31,8 +31,9 @@ import { cn } from "@multica/ui/lib/utils";
 import { useT } from "../../i18n";
 import { useTimeAgo } from "./inbox-list-item";
 import { getInboxDisplayTitle } from "./inbox-display";
-import { useSmartInboxOn } from "./use-smart-inbox";
+import { useInboxTabsOn, useSmartInboxOn } from "./use-smart-inbox";
 import { SignalReplyButton } from "./signal-reply-button";
+import { BriefFields, isPostMergeSignal, MergeFacts, mergeReviewUrl } from "./smart-tabs";
 
 export const SMART_SECTION_IDS: SmartSectionId[] = [
   "merge",
@@ -139,6 +140,26 @@ export function SmartInboxToggle({ className }: { className?: string }) {
   );
 }
 
+/** Switches Smart between the tabs and its sections (contango patch 43; remembered). */
+export function InboxTabsToggle({ className }: { className?: string }) {
+  const { t } = useT("inbox");
+  const on = useInboxTabsOn();
+  const setTabsMode = useSmartInboxViewStore((s) => s.setTabsMode);
+  return (
+    <IconButton
+      label={on ? t(($) => $.smart.tabs.switch_to_sections) : t(($) => $.smart.tabs.switch_to_tabs)}
+      tooltipSide="bottom"
+      size="icon-sm"
+      variant={on ? "secondary" : "ghost"}
+      aria-pressed={on}
+      className={cn("text-muted-foreground", className)}
+      onClick={() => setTabsMode(on ? "sections" : "tabs")}
+    >
+      <LayoutTemplate className="size-4" />
+    </IconButton>
+  );
+}
+
 /**
  * The smart part of a signal: the ask, why it's here, its one-tap answers
  * (patch 18; the first one is the primary button) and its link actions, shown
@@ -155,11 +176,16 @@ export function SignalBrief({
   reason?: string;
   showTitleAndBody?: boolean;
 }) {
+  const { t } = useT("inbox");
   const signal = signalDetails(item);
   if (!signal) return null;
   const body = showTitleAndBody ? item.body : null;
   // A reply can only post on the signal's own card.
   const replies = item.issue_id ? signal.replies : [];
+  // Inbox tabs (patch 43): a merge ask is approved on GitHub, so its review
+  // page leads; the feeder's plain-words brief stands in for the body.
+  const reviewUrl = mergeReviewUrl(signal);
+  const postMerge = isPostMergeSignal(signal);
   return (
     <div data-testid="signal-brief" className="space-y-2">
       <header className="space-y-1">
@@ -167,9 +193,27 @@ export function SignalBrief({
         {signal.summary && <p className="break-words text-body text-muted-foreground">{signal.summary}</p>}
         {reason && <p className="text-caption text-muted-foreground">{reason}</p>}
       </header>
-      {body && <p className="whitespace-pre-wrap break-words text-body">{body}</p>}
-      {(signal.actions.length > 0 || replies.length > 0) && (
+      {signal.brief ? (
+        <BriefFields brief={signal.brief} />
+      ) : (
+        body && <p className="whitespace-pre-wrap break-words text-body">{body}</p>
+      )}
+      {signal.merge && !postMerge && <MergeFacts merge={signal.merge} />}
+      {(signal.actions.length > 0 || replies.length > 0 || reviewUrl) && (
         <div className="flex flex-row flex-wrap gap-2">
+          {reviewUrl && (
+            <Button
+              variant={postMerge ? "outline" : "default"}
+              size="sm"
+              render={<a href={reviewUrl} target="_blank" rel="noopener noreferrer" />}
+              nativeButton={false}
+            >
+              <span className="truncate">
+                {postMerge ? t(($) => $.smart.tabs.review_on_github) : t(($) => $.smart.tabs.approve_on_github)}
+              </span>
+              <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+            </Button>
+          )}
           {replies.map((reply, i) => (
             <SignalReplyButton
               key={`reply-${reply.index}`}
@@ -182,7 +226,7 @@ export function SignalBrief({
           {signal.actions.map((action, i) => (
             <Button
               key={`${action.url}-${i}`}
-              variant={i === 0 && replies.length === 0 ? "default" : "outline"}
+              variant={i === 0 && replies.length === 0 && !reviewUrl ? "default" : "outline"}
               size="sm"
               render={<a href={action.url} target="_blank" rel="noopener noreferrer" />}
               nativeButton={false}

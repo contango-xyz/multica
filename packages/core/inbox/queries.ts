@@ -21,6 +21,19 @@ export const inboxKeys = {
   unreadSummary: () => ["inbox", "unread-summary"] as const,
 };
 
+/**
+ * Inbox tabs' Squad screen (contango patch 43). Refreshed every 2 minutes, the
+ * feeder's pace. Kept outside `inboxKeys.all` so the inbox lists' cancels and
+ * refreshes never touch it.
+ */
+export function inboxSquadOptions(wsId: string) {
+  return queryOptions({
+    queryKey: ["inbox-squad", wsId] as const,
+    queryFn: () => api.getInboxSquad(),
+    refetchInterval: 120_000,
+  });
+}
+
 export function inboxListOptions(wsId: string) {
   return queryOptions({
     queryKey: inboxKeys.list(wsId),
