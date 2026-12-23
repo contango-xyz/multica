@@ -42,6 +42,7 @@ import {
   folderAncestry,
   holdLiveDoc,
   isDocNotFound,
+  isDocReadOnly,
 } from "@multica/core/docs";
 import { useAuthStore } from "@multica/core/auth";
 import { useRecentVisitsStore } from "@multica/core/command-bar";
@@ -92,6 +93,7 @@ import {
 import { DeleteDocDialog } from "./doc-tree";
 import { useCanDeleteDoc, useCanReclaimDoc } from "./use-can-delete-doc";
 import { DocNotFound } from "./doc-not-found";
+import { DocReadOnlyBanner } from "./doc-read-only";
 
 /** How long the page waits for the doc's live session info before showing
  *  the doc without it. The two requests leave together, so this is rarely
@@ -334,7 +336,9 @@ function DocEditor({ doc, restoreScroll }: { doc: Doc; restoreScroll: boolean })
   const collab = useDocCollab(doc.id, doc.content);
   const live = collab.mode === "live" ? collab : null;
   const solo = collab.mode === "solo";
-  const { draft, status, tooLong, dirty, change, retry, reload, setAside } = useDocDraft(doc, solo);
+  // A mirrored doc is read and discussed here, never changed (contango patch 52).
+  const readOnly = isDocReadOnly(tree?.folders ?? [], doc);
+  const { draft, status, tooLong, dirty, change, retry, reload, setAside } = useDocDraft(doc, solo && !readOnly);
   const liveTitle = useLiveDocTitle(doc, !!live);
   const queryClient = useQueryClient();
   const lastSynced = useRef<Doc | null>(null);
@@ -345,7 +349,7 @@ function DocEditor({ doc, restoreScroll }: { doc: Doc; restoreScroll: boolean })
   const [editorReadyFor, setEditorReadyFor] = useState<number | null>(null);
   const showLiveEditor = !!live?.ready && editorReadyFor === live.generation;
   useEffect(() => {
-    if (solo) {
+    if (solo && !readOnly) {
       const title = liveTitle.take();
       const content = collab.carried ?? null;
       if (title !== null || content !== null) {
@@ -592,7 +596,7 @@ function DocEditor({ doc, restoreScroll }: { doc: Doc; restoreScroll: boolean })
                 titleFailed={liveTitle.failed}
                 onRetryTitle={liveTitle.retry}
               />
-            ) : collab.mode === "checking" ? null : (
+            ) : collab.mode === "checking" || readOnly ? null : (
             <span role="status" className="px-1 text-caption text-muted-foreground">
               {status === "error" ? (
                 <Button size="xs" variant="ghost" onClick={() => void retry()}>
@@ -605,7 +609,7 @@ function DocEditor({ doc, restoreScroll }: { doc: Doc; restoreScroll: boolean })
               ) : null}
             </span>
             )}
-            {isPrivate && <DocVisibilityPopover docId={doc.id} />}
+            {isPrivate && !readOnly && <DocVisibilityPopover docId={doc.id} />}
             <TooltipHint
               label={t(($) => $.comments.title)}
               shortcut={<ShortcutKeycaps shortcut={DOC_COMMENT_SHORTCUT} className="ml-1.5" />}
@@ -659,43 +663,45 @@ function DocEditor({ doc, restoreScroll }: { doc: Doc; restoreScroll: boolean })
                   <History />
                   {t(($) => $.actions.history)}
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => setMoving(true)}>
-                  <FolderInput />
-                  {t(($) => $.actions.move)}
-                </DropdownMenuItem>
-                {isPrivate ? (
-                  <DropdownMenuItem
-                    onClick={() =>
-                      setVisibilityTarget({
-                        kind: "doc",
-                        id: doc.id,
-                        title: headerTitle,
-                        targetFolderId: null,
-                        targetVisibility: "workspace",
-                      })
-                    }
-                  >
-                    <Globe />
-                    {t(($) => $.visibility.publish_to_workspace)}
+                {!readOnly && <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => setMoving(true)}>
+                    <FolderInput />
+                    {t(($) => $.actions.move)}
                   </DropdownMenuItem>
-                ) : canReclaim ? (
-                  <DropdownMenuItem
-                    onClick={() =>
-                      setVisibilityTarget({
-                        kind: "doc",
-                        id: doc.id,
-                        title: headerTitle,
-                        targetFolderId: null,
-                        targetVisibility: "private",
-                      })
-                    }
-                  >
-                    <Lock />
-                    {t(($) => $.visibility.make_private)}
-                  </DropdownMenuItem>
-                ) : null}
-                {canDelete && (
+                  {isPrivate ? (
+                    <DropdownMenuItem
+                      onClick={() =>
+                        setVisibilityTarget({
+                          kind: "doc",
+                          id: doc.id,
+                          title: headerTitle,
+                          targetFolderId: null,
+                          targetVisibility: "workspace",
+                        })
+                      }
+                    >
+                      <Globe />
+                      {t(($) => $.visibility.publish_to_workspace)}
+                    </DropdownMenuItem>
+                  ) : canReclaim ? (
+                    <DropdownMenuItem
+                      onClick={() =>
+                        setVisibilityTarget({
+                          kind: "doc",
+                          id: doc.id,
+                          title: headerTitle,
+                          targetFolderId: null,
+                          targetVisibility: "private",
+                        })
+                      }
+                    >
+                      <Lock />
+                      {t(($) => $.visibility.make_private)}
+                    </DropdownMenuItem>
+                  ) : null}
+                </>}
+                {canDelete && !readOnly && (
                   <DropdownMenuItem
                     variant="destructive"
                     onClick={() => setDeleting(true)}
@@ -709,12 +715,13 @@ function DocEditor({ doc, restoreScroll }: { doc: Doc; restoreScroll: boolean })
           </>
         }
       />
-      {longDraft && status !== "too_long" && status !== "conflict" && (
+      {longDraft && !readOnly && status !== "too_long" && status !== "conflict" && (
         <div role="status" className="border-b bg-muted/50 px-6 py-2 text-body text-muted-foreground">
           {t(($) => $.editor.solo_long, { max: LIVE_MAX_CHARS.toLocaleString() })}
         </div>
       )}
-      {solo && status === "conflict" && (
+      {readOnly && <DocReadOnlyBanner />}
+      {solo && !readOnly && status === "conflict" && (
         <div
           role="alert"
           className="flex flex-wrap items-center gap-2 border-b bg-warning/10 px-6 py-2 text-body"
@@ -733,7 +740,7 @@ function DocEditor({ doc, restoreScroll }: { doc: Doc; restoreScroll: boolean })
           </Button>
         </div>
       )}
-      {solo && status === "too_long" && tooLong && (
+      {solo && !readOnly && status === "too_long" && tooLong && (
         <div role="alert" className="border-b bg-warning/10 px-6 py-2 text-body">
           {tooLong.actual === undefined
             ? t(($) => $.editor.too_long_uncounted, { max: tooLong.max.toLocaleString() })
@@ -765,6 +772,13 @@ function DocEditor({ doc, restoreScroll }: { doc: Doc; restoreScroll: boolean })
                   />
                 </details>
               )}
+              {readOnly ? (
+                <h1 className={DOC_TITLE_CLASS}>
+                  {doc.title || (
+                    <span className="text-muted-foreground">{t(($) => $.untitled)}</span>
+                  )}
+                </h1>
+              ) : (
               <DocTitleInput
                 ariaLabel={t(($) => $.editor.title_label)}
                 value={titleValue}
@@ -776,6 +790,7 @@ function DocEditor({ doc, restoreScroll }: { doc: Doc; restoreScroll: boolean })
                 }
                 onBlur={solo ? undefined : liveTitle.blur}
               />
+              )}
               <div className="mt-3 mb-[var(--detail-section-gap,2rem)] flex items-center gap-2 text-caption text-muted-foreground">
                 <ActorAvatar
                   actorType={doc.updatedByType}
@@ -826,17 +841,18 @@ function DocEditor({ doc, restoreScroll }: { doc: Doc; restoreScroll: boolean })
                       <div hidden={!showLiveEditor}>
                         <ContentEditor
                           ref={liveEditor}
-                          key={live.generation}
+                          key={`${live.generation}:${readOnly}`}
                           collaboration={live.collaboration}
                           onReady={() => setEditorReadyFor(live.generation)}
                           selectionAction={commentAction}
-                          docIssueCreate={docIssueCreate}
+                          readOnly={readOnly}
+                          docIssueCreate={readOnly ? undefined : docIssueCreate}
                           placeholder={t(($) => $.editor.placeholder)}
-                          enableSlashCommands
+                          enableSlashCommands={!readOnly}
                           slashCommandMode="blocks"
                           mentionHideGuests
-                          showBlockHandles
-                          onUploadFile={uploadFile}
+                          showBlockHandles={!readOnly}
+                          onUploadFile={readOnly ? undefined : uploadFile}
                           className="min-h-80"
                         />
                       </div>
@@ -844,18 +860,20 @@ function DocEditor({ doc, restoreScroll }: { doc: Doc; restoreScroll: boolean })
                   </>
                 ) : (
                 <ContentEditor
+                  key={readOnly ? "read-only" : "editable"}
                   ref={soloEditor}
                   selectionAction={commentAction}
-                  docIssueCreate={docIssueCreate}
-                  value={draft.content}
-                  onUpdate={(content) => change({ content })}
-                  flushPendingOnUnmount
+                  docIssueCreate={readOnly ? undefined : docIssueCreate}
+                  readOnly={readOnly}
+                  value={readOnly ? doc.content : draft.content}
+                  onUpdate={readOnly ? undefined : (content) => change({ content })}
+                  flushPendingOnUnmount={!readOnly}
                   placeholder={t(($) => $.editor.placeholder)}
-                  enableSlashCommands
+                  enableSlashCommands={!readOnly}
                   slashCommandMode="blocks"
                   mentionHideGuests
-                  showBlockHandles
-                  onUploadFile={uploadFile}
+                  showBlockHandles={!readOnly}
+                  onUploadFile={readOnly ? undefined : uploadFile}
                   className="min-h-80"
                 />
                 )}

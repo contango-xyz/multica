@@ -195,5 +195,8 @@
     "make_private_confirm": "Mover a Solo yo",
     "published_toast": "Publicado en el espacio de trabajo",
     "made_private_toast": "Movido a Solo yo"
+  },
+  "read_only": {
+    "banner": "Copia de solo lectura. Comenta el documento o un pasaje para proponer un cambio; los cambios llegan a través del repositorio de origen."
   }
 }

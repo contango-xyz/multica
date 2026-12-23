@@ -47,6 +47,8 @@ type DocSummaryResponse struct {
 	UpdatedByID   string   `json:"updated_by_id"`
 	CreatedAt     string   `json:"created_at"`
 	UpdatedAt     string   `json:"updated_at"`
+	// ReadOnly: the caller cannot change this doc (contango patch 52).
+	ReadOnly bool `json:"read_only"`
 }
 
 type DocResponse struct {
@@ -66,6 +68,9 @@ type DocFolderResponse struct {
 	CreatedByID   string   `json:"created_by_id"`
 	CreatedAt     string   `json:"created_at"`
 	UpdatedAt     string   `json:"updated_at"`
+	// ReadOnly: the caller cannot change this folder or what is in it
+	// (contango patch 52).
+	ReadOnly bool `json:"read_only"`
 }
 
 type DocVersionResponse struct {
@@ -339,7 +344,7 @@ func requireDocFolder(ctx context.Context, w http.ResponseWriter, q *db.Queries,
 // ListDocTree returns folders and docs (metadata only) visible to the caller
 // in the workspace.
 func (h *Handler) ListDocTree(w http.ResponseWriter, r *http.Request) {
-	_, wsUUID, _, ok := h.docWorkspace(w, r)
+	userID, wsUUID, _, ok := h.docWorkspace(w, r)
 	if !ok {
 		return
 	}
@@ -379,6 +384,7 @@ func (h *Handler) ListDocTree(w http.ResponseWriter, r *http.Request) {
 	for i, d := range docs {
 		docResp[i] = docListRowToSummary(d)
 	}
+	h.markReadOnlyDocTree(r, userID, wsUUID, folders, folderResp, docResp)
 	writeJSON(w, http.StatusOK, map[string]any{"folders": folderResp, "docs": docResp})
 }
 
@@ -403,7 +409,9 @@ func (h *Handler) GetDoc(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	writeJSON(w, http.StatusOK, DocResponse{DocSummaryResponse: docToSummary(doc), Content: doc.Content})
+	resp := DocResponse{DocSummaryResponse: docToSummary(doc), Content: doc.Content}
+	resp.ReadOnly = h.docReadOnlyFor(r, userID, wsUUID, doc.FolderID)
+	writeJSON(w, http.StatusOK, resp)
 }
 
 type CreateDocRequest struct {
@@ -457,7 +465,7 @@ func (h *Handler) CreateDoc(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folderUUID, parentFolder, ok := requireDocFolder(ctx, w, qtx, wsUUID, viewer, req.FolderID, "folder_id")
-	if !ok {
+	if !ok || !h.allowDocTreeWrite(w, r, qtx, wsUUID, userID, "folder", folderUUID) {
 		return
 	}
 	visibility := docVisibilityWorkspace
@@ -584,6 +592,9 @@ func (h *Handler) UpdateDoc(w http.ResponseWriter, r *http.Request) {
 
 	actorType, actorID := h.resolveActor(r, userID, workspaceID)
 	taskID, issueID := h.docTaskContext(r, actorType)
+	if !h.allowDocWrite(w, r, h.Queries, wsUUID, userID, docUUID) {
+		return
+	}
 
 	ctx := r.Context()
 	if h.Collab != nil {
@@ -725,7 +736,7 @@ func (h *Handler) MoveDoc(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folderUUID, destFolder, ok := requireDocFolder(ctx, w, qtx, wsUUID, viewer, req.FolderID, "folder_id")
-	if !ok {
+	if !ok || !h.allowDocWrite(w, r, qtx, wsUUID, userID, docUUID, folderUUID) {
 		return
 	}
 
@@ -834,7 +845,7 @@ func (h *Handler) DeleteDoc(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 404, "doc not found")
 		return
 	}
-	if !h.requireDocDeletionFor(w, r, doc) {
+	if !h.requireDocDeletionFor(w, r, doc) || !h.allowDocTreeWrite(w, r, q, wsUUID, userID, "doc", doc.FolderID) {
 		return
 	}
 	if err = q.DeleteDoc(ctx, db.DeleteDocParams{ID: id, WorkspaceID: wsUUID}); err != nil {
@@ -989,7 +1000,7 @@ func (h *Handler) CreateDocFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	parentUUID, parentFolder, ok := requireDocFolder(ctx, w, qtx, wsUUID, viewer, req.ParentID, "parent_id")
-	if !ok {
+	if !ok || !h.allowDocTreeWrite(w, r, qtx, wsUUID, userID, "folder", parentUUID) {
 		return
 	}
 	visibility := docVisibilityWorkspace
@@ -1053,7 +1064,7 @@ func (h *Handler) UpdateDocFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Title = strings.TrimSpace(sanitizeNullBytes(req.Title))
-	if !validateDocFolderTitle(w, req.Title) {
+	if !validateDocFolderTitle(w, req.Title) || !h.allowDocTreeWrite(w, r, h.Queries, wsUUID, userID, "folder", folderUUID) {
 		return
 	}
 	// Check access and rename under the doc tree
@@ -1179,7 +1190,7 @@ func (h *Handler) MoveDocFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	parentUUID, destParent, ok := requireDocFolder(ctx, w, qtx, wsUUID, viewer, req.ParentID, "parent_id")
-	if !ok {
+	if !ok || !h.allowDocTreeWrite(w, r, qtx, wsUUID, userID, "folder", folderUUID, parentUUID) {
 		return
 	}
 	folders, err := qtx.ListDocFolders(ctx, wsUUID)
@@ -1357,7 +1368,7 @@ func (h *Handler) DeleteDocFolder(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "folder not found")
 		return
 	}
-	if !h.requireDocFolderDeletionFor(w, r, folder) {
+	if !h.requireDocFolderDeletionFor(w, r, folder) || !h.allowDocTreeWrite(w, r, qtx, wsUUID, userID, "folder", folder.ID) {
 		return
 	}
 	children, err := qtx.CountDocFolderChildren(ctx, db.CountDocFolderChildrenParams{WorkspaceID: wsUUID, FolderID: folderUUID})
@@ -1468,6 +1479,10 @@ func (h *Handler) ReorderDocTree(w http.ResponseWriter, r *http.Request) {
 	}
 
 	offset := float64(len(ids)) + 1
+	// Folders this changes (contango patch 52): the destination, and where each
+	// item that changes parent comes from. Reordering siblings is not a change
+	// to the siblings themselves, so a read-only top folder can still be sorted.
+	touched := []pgtype.UUID{parentUUID}
 	if req.Kind == "folder" {
 		folders, err := qtx.ListDocFolders(ctx, wsUUID)
 		if err != nil {
@@ -1492,6 +1507,12 @@ func (h *Handler) ReorderDocTree(w http.ResponseWriter, r *http.Request) {
 				writeErrorCode(w, http.StatusBadRequest, "folder_cycle", "a folder cannot be moved into itself or one of its subfolders")
 				return
 			}
+			if f.ParentID != parentUUID {
+				touched = append(touched, id)
+			}
+		}
+		if !h.allowDocTreeWrite(w, r, qtx, wsUUID, userID, "folder", touched...) {
+			return
 		}
 		if err := qtx.BumpUnlistedDocFolderPositions(ctx, db.BumpUnlistedDocFolderPositionsParams{
 			PosOffset:   offset,
@@ -1537,6 +1558,12 @@ func (h *Handler) ReorderDocTree(w http.ResponseWriter, r *http.Request) {
 				writeErrorCode(w, http.StatusBadRequest, "visibility_change_required", "cannot reorder docs across workspace and private scopes")
 				return
 			}
+			if d.FolderID != parentUUID {
+				touched = append(touched, d.FolderID)
+			}
+		}
+		if !h.allowDocTreeWrite(w, r, qtx, wsUUID, userID, "doc", touched...) {
+			return
 		}
 		if err := qtx.BumpUnlistedDocPositions(ctx, db.BumpUnlistedDocPositionsParams{
 			PosOffset:   offset,

@@ -17,6 +17,7 @@ const summary = z.object({
   updated_by_id: z.string(),
   created_at: z.string(),
   updated_at: z.string(),
+  read_only: z.boolean().catch(false).default(false),
 });
 function mapSummary(d: z.infer<typeof summary>) {
   return {
@@ -35,6 +36,7 @@ function mapSummary(d: z.infer<typeof summary>) {
     updatedById: d.updated_by_id,
     createdAt: d.created_at,
     updatedAt: d.updated_at,
+    readOnly: d.read_only,
   };
 }
 export const DocSummarySchema = summary.transform(mapSummary);
@@ -55,6 +57,7 @@ export const DocFolderSchema = z
     created_by_id: z.string(),
     created_at: z.string(),
     updated_at: z.string(),
+    read_only: z.boolean().catch(false).default(false),
   })
   .transform((d) => ({
     id: d.id,
@@ -68,6 +71,7 @@ export const DocFolderSchema = z
     createdById: d.created_by_id,
     createdAt: d.created_at,
     updatedAt: d.updated_at,
+    readOnly: d.read_only,
   }));
 export const DocTreeSchema = z.object({
   folders: z.array(DocFolderSchema),

@@ -42,6 +42,9 @@ func (h *Handler) docCommentAgentIDs(ctx context.Context, doc db.Doc, root db.Do
 	if len(mentioned) > 0 {
 		return mentioned
 	}
+	if id := h.readOnlyDocDefaultAgent(ctx, doc, comment, actorType, mentions); id != "" {
+		return []string{id}
+	}
 	// A comment that names anyone — a member, @all, or a squad, which doc
 	// discussions do not run — is addressed to them, not to the discussion's
 	// agent.

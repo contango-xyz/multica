@@ -92,6 +92,31 @@ describe("knowledge base client", () => {
     expect(await client.createDocCollabTicket("d1")).toEqual({ enabled: false });
   });
 
+  it("reads read_only on docs and folders; missing or malformed means writable", async () => {
+    const client = new ApiClient("https://api.example.test");
+    respond({ ...validDoc, read_only: true });
+    expect((await client.getDoc("d1")).readOnly).toBe(true);
+    respond(validDoc);
+    expect((await client.getDoc("d1")).readOnly).toBe(false);
+    const folder = {
+      id: "f1",
+      workspace_id: "ws",
+      parent_id: null,
+      title: "Mirror",
+      created_by_type: "member",
+      created_by_id: "u1",
+      created_at: "2026-10-29T10:00:00Z",
+      updated_at: "2026-10-29T10:00:00Z",
+    };
+    respond({
+      folders: [{ ...folder, read_only: true }, { ...folder, id: "f2", read_only: "yes" }],
+      docs: [{ ...validDoc, read_only: true }],
+    });
+    const tree = await client.listDocTree();
+    expect(tree.folders.map((f) => f.readOnly)).toEqual([true, false]);
+    expect(tree.docs[0]?.readOnly).toBe(true);
+  });
+
   it("falls back to an empty tree and versions on malformed responses", async () => {
     const client = new ApiClient("https://api.example.test");
     respond({ folders: "nope" });
