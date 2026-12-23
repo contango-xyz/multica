@@ -565,6 +565,14 @@ func (m *Manager) applySnapshot(ctx context.Context, prID pgtype.UUID, snap *PRS
 		// rows. Nothing is written.
 		return applyDiscarded, nil
 	}
+	// Contango (patch 15): reviews are stored before the unchanged check, so a
+	// refresh whose checks and mergeability match the stored snapshot still
+	// records a new review.
+	if snap.ReviewsFetched {
+		if err := UpsertReviews(ctx, q, prID, snap.Reviews); err != nil {
+			return applyDiscarded, err
+		}
+	}
 
 	now := m.now()
 	mergeable := textOrNull(snap.Mergeable)

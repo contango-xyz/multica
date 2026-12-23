@@ -29,6 +29,9 @@ var contangoMigrationStems = map[string]bool{
 	"594_push_device_platform_macos": true,
 	// Patch 14 (smart inbox signals): upstream also uses 607.
 	"607_inbox_signal_key_index": true,
+	// Patch 15 (GitHub PR reviews): upstream also uses 608. Upstream has no
+	// 609, so 609_github_pull_request_review_unique_index needs no entry.
+	"608_github_pull_request_review": true,
 }
 
 func TestMigrationNumericPrefixesAreUnique(t *testing.T) {
