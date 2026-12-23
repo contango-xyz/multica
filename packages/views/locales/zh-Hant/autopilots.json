@@ -25,7 +25,8 @@
   },
   "execution_mode": {
     "create_issue": "建立任務",
-    "run_only": "僅執行"
+    "run_only": "僅執行",
+    "job": "維運任務"
   },
   "relative_date": {
     "today": "今天",
@@ -100,7 +101,8 @@
     "summary": {
       "create_issue": "{{agent}} 每次執行建立一個任務",
       "run_only": "{{agent}} 直接執行，不建立任務",
-      "with_trigger": "{{trigger}} · {{action}}"
+      "with_trigger": "{{trigger}} · {{action}}",
+      "job": "執行維運任務 {{job}}"
     },
     "add_trigger": "新增觸發器",
     "no_triggers": "尚未設定觸發器。新增排程或 Webhook 即可自動執行。",
@@ -115,7 +117,8 @@
       "confirm": "刪除",
       "deleting": "刪除中..."
     },
-    "paused_project_archived": "由於所屬專案已歸檔，自動化已暫停。還原專案後請重新啟用。"
+    "paused_project_archived": "由於所屬專案已歸檔，自動化已暫停。還原專案後請重新啟用。",
+    "field_job": "任務"
   },
   "access": {
     "title": "管理訪問",
@@ -136,7 +139,9 @@
     "running": "執行中",
     "skipped": "已跳過",
     "completed": "已完成",
-    "failed": "失敗"
+    "failed": "失敗",
+    "pending": "等待中",
+    "expired": "已過期"
   },
   "run_source": {
     "schedule": "時間表",
@@ -152,6 +157,12 @@
     "skipped_group": {
       "label": "已跳過",
       "summary": "{{count}} 條跳過的執行"
+    },
+    "job": {
+      "exit_code": "結束碼 {{code}}",
+      "output": "輸出",
+      "no_output": "無輸出",
+      "duration": "耗時 {{duration}}"
     }
   },
   "webhook_payload": {
@@ -374,6 +385,10 @@
       "run_only": {
         "label": "僅執行",
         "description": "靜默執行，不建立任務"
+      },
+      "job": {
+        "label": "維運任務（無智慧體）",
+        "description": "由維運執行器執行固定命令，不使用智慧體，也不建立 issue"
       }
     },
     "event_filter_condition_remove_label": "移除條件",
@@ -392,7 +407,12 @@
     "event_filter_condition_value_placeholder": "例如 main",
     "event_filter_condition_values_placeholder": "main, release",
     "event_filter_condition_ignore_case": "忽略大小寫",
-    "event_filter_condition_all": "且本文符合全部條件"
+    "event_filter_condition_all": "且本文符合全部條件",
+    "section_job_name": "任務名稱",
+    "job_name_placeholder": "例如 nightly-report",
+    "job_name_hint": "維運執行器會將此名稱對應到一條命令。",
+    "error_job_name_required": "請輸入任務名稱",
+    "error_job_name_invalid": "只能使用小寫字母、數字和連字號（最多 64 個）"
   },
   "schedule_editor": {
     "time_label": "時間",
