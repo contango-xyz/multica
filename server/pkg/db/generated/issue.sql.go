@@ -582,6 +582,9 @@ deleted_labels AS (
 ),
 detached_autopilot_runs AS (
     UPDATE autopilot_run SET issue_id = NULL WHERE issue_id IN (SELECT target.id FROM target)
+),
+deleted_issue_asks AS (
+    DELETE FROM issue_ask WHERE issue_id IN (SELECT target.id FROM target)
 )
 DELETE FROM comment WHERE comment.id IN (SELECT target_comments.id FROM target_comments)
 `
@@ -617,6 +620,7 @@ type DeleteIssueDependentsParams struct {
 // A comment attachment normally carries the issue id too and goes with the
 // issue's attachments below; this arm takes the ones that do not.
 // Two arms, one per index: an OR of the two columns would scan the table.
+// Contango patch 30: the issue's asks (idx_issue_ask_issue_created).
 func (q *Queries) DeleteIssueDependents(ctx context.Context, arg DeleteIssueDependentsParams) error {
 	_, err := q.db.Exec(ctx, deleteIssueDependents, arg.ID, arg.WorkspaceID)
 	return err

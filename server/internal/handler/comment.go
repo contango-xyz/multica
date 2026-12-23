@@ -2192,7 +2192,7 @@ func (h *Handler) CreateComment(w http.ResponseWriter, r *http.Request) {
 			if err := idem.claim(r.Context(), q, createParams.ID); err != nil {
 				return db.CreateCommentRow{}, err
 			}
-			return q.CreateComment(r.Context(), createParams)
+			return h.createCommentWithAsk(r.Context(), q, createParams)
 		})
 	}
 	if errors.Is(err, errCommentIdempotencyClaimed) {
@@ -2248,6 +2248,7 @@ func (h *Handler) CreateComment(w http.ResponseWriter, r *http.Request) {
 	// the agent task path (TaskService.createAgentComment) — both reply paths
 	// must keep the resolved root in sync.
 	h.TaskService.AutoUnresolveThreadOnReply(r.Context(), rootComment, uuidToString(issue.WorkspaceID), authorType, authorID, h.wakeupSourceTaskID(r))
+	h.answerAskFromComment(r, comment)
 
 	originatorUserID := h.invokeOriginatorFromRequest(r, authorType, authorID)
 	// The comment is already saved; a blocked mention must not fail the whole
@@ -4533,6 +4534,9 @@ func (h *Handler) deleteComment(ctx context.Context, commentID, workspaceID pgty
 		if err := guard(qtx, target); err != nil {
 			return out, err
 		}
+	}
+	if err := service.WithdrawAskOnCommentDelete(ctx, qtx, target.ID, target.WorkspaceID); err != nil {
+		return out, err
 	}
 	if err := qtx.DeleteCommentDeliveryObligationsForComment(ctx, target.ID); err != nil {
 		return out, err

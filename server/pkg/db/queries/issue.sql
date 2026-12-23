@@ -605,6 +605,10 @@ deleted_labels AS (
 ),
 detached_autopilot_runs AS (
     UPDATE autopilot_run SET issue_id = NULL WHERE issue_id IN (SELECT target.id FROM target)
+),
+-- Contango patch 30: the issue's asks (idx_issue_ask_issue_created).
+deleted_issue_asks AS (
+    DELETE FROM issue_ask WHERE issue_id IN (SELECT target.id FROM target)
 )
 DELETE FROM comment WHERE comment.id IN (SELECT target_comments.id FROM target_comments);
 
