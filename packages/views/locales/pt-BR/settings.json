@@ -1199,6 +1199,7 @@
         "agent_problems": "Um agente falhou ou está bloqueado",
         "stalled": "Trabalho parado",
         "automation": "Automação pausada ou sem cota",
+        "snoozed": "Tarefas adiadas que voltam",
         "review_requested": "Revisões pedidas a você",
         "asks": "Perguntas e decisões para você",
         "blocking": "Você está bloqueando trabalho",

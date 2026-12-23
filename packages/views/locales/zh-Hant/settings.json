@@ -1189,6 +1189,7 @@
         "agent_problems": "AI 代理失敗或受阻",
         "stalled": "停滯的工作",
         "automation": "自動化已暫停或額度用盡",
+        "snoozed": "延後的任務回到收件匣",
         "review_requested": "請你審閱",
         "asks": "需要你回答的問題和決定",
         "blocking": "你正在阻擋工作",

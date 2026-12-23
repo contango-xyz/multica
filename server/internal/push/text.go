@@ -27,6 +27,7 @@ var inboxTypeLabels = map[string]string{
 	"autopilot_paused":         "Autopilot paused",
 	"children_done":            "Sub-issues finished",
 	"autopilot_quota_exceeded": "Autopilot run limit reached",
+	"issue_snoozed":            "Snooze reminder",
 }
 
 // Types phrased "<actor> <verb>" when the actor is known.
@@ -39,6 +40,7 @@ var inboxActorVerbs = map[string]struct{ verb, fallback string }{
 	"reaction_added":   {"reacted", "Reacted"},
 	"agent_blocked":    {"is blocked", "Agent blocked"},
 	"agent_completed":  {"finished", "Agent completed"},
+	"agent_question":   {"asked you", "Waiting for your answer"},
 }
 
 var inboxChangeFields = map[string]string{

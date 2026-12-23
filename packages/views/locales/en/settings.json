@@ -1199,6 +1199,7 @@
         "agent_problems": "Agent failed or blocked",
         "stalled": "Stalled work",
         "automation": "Automation paused or out of quota",
+        "snoozed": "Snoozed cards coming back",
         "review_requested": "Reviews requested from you",
         "asks": "Questions and decisions for you",
         "blocking": "You are blocking work",

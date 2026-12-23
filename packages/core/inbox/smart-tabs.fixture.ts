@@ -93,6 +93,10 @@ export function everyInboxKind(now: number): InboxKindCase[] {
       ],
     },
     { kind: "review request", items: [plain("review_requested", { severity: "action_required" })] },
+    // Upstream v0.17 types: an agent's question card (Decisions) and a snoozed
+    // card coming back (a Today notice).
+    { kind: "agent question", items: [plain("agent_question", { severity: "action_required" })] },
+    { kind: "issue_snoozed reminder back", items: [plain("issue_snoozed", { severity: "action_required" })] },
     { kind: "new comment", items: [plain("new_comment")] },
     { kind: "status change", items: [plain("status_changed")] },
     { kind: "assignment", items: [plain("issue_assigned", { severity: "action_required" })] },

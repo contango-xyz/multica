@@ -160,6 +160,19 @@ describe("buildInboxTabs", () => {
     expect(m.badges.elseUnread).toBe(2);
   });
 
+  it("puts an agent question on Decisions and a returning snooze on Today", () => {
+    const m = buildInboxTabs(
+      buildSmartRows([
+        item({ id: "q", type: "agent_question", issue_id: "card-q", severity: "action_required" }),
+        item({ id: "z", type: "issue_snoozed", issue_id: "card-z", severity: "action_required" }),
+      ]).items,
+      NOW,
+    );
+    expect(m.decisions.map((r) => r.entry.item.id)).toEqual(["q"]);
+    expect(m.today.notices.map((e) => e.item.id)).toEqual(["z"]);
+    expect(m.else).toHaveLength(0);
+  });
+
   it("ignores archived entries", () => {
     const m = buildInboxTabs([sig("decision", {}, { archived: true })], NOW);
     expect(m.decisions).toHaveLength(0);

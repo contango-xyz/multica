@@ -1189,6 +1189,7 @@
         "agent_problems": "에이전트 실패 또는 차단",
         "stalled": "멈춘 작업",
         "automation": "자동화 일시 중지 또는 할당량 초과",
+        "snoozed": "다시 알림으로 돌아온 태스크",
         "review_requested": "나에게 요청된 리뷰",
         "asks": "나에게 온 질문과 결정",
         "blocking": "내가 작업을 막고 있음",

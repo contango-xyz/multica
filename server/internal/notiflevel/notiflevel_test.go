@@ -12,7 +12,8 @@ func TestEveryInboxTypeHasACategory(t *testing.T) {
 	for _, typ := range []string{"issue_assigned", "issue_subscribed", "unassigned", "assignee_changed", "status_changed",
 		"priority_changed", "start_date_changed", "due_date_changed", "new_comment", "mentioned", "review_requested",
 		"task_completed", "task_failed", "agent_blocked", "agent_completed", "reaction_added", "quick_create_done",
-		"quick_create_failed", "quick_create_unconfirmed", "autopilot_paused", "autopilot_quota_exceeded", "children_done"} {
+		"quick_create_failed", "quick_create_unconfirmed", "autopilot_paused", "autopilot_quota_exceeded", "children_done",
+		"agent_question", "issue_snoozed"} {
 		if c := CategoryOf(typ, "", nil); c == "other" {
 			t.Errorf("%s has no category", typ)
 		}
@@ -26,6 +27,8 @@ func TestEveryInboxTypeHasACategory(t *testing.T) {
 
 func TestDefaultsFollowTheOwnersExamples(t *testing.T) {
 	cases := map[string]Level{
+		CategoryOf("agent_question", "", nil):               High,     // owner, v0.17 upgrade: a question is a decision
+		CategoryOf("issue_snoozed", "", nil):                Normal,   // a snoozed card coming back
 		CategoryOf("signal", "merge", nil):                  Low,      // "a merge request is a low"
 		CategoryOf("mentioned", "", []string{"t:bug"}):      Normal,   // a plain mention
 		CategoryOf("signal", "decision", nil):               High,     // an ask for you

@@ -22,6 +22,11 @@
 // them as compact banners with their body and link buttons. A finished merge
 // ask (and what folded into it) moves to Everything else rather than
 // disappearing; nothing is archived on the reader's behalf.
+//
+// Upstream's inbox types (owner, v0.17 upgrade): an agent question
+// (`agent_question`) is a decision for the reader, so it sits on Decisions like
+// a decision ask; a snoozed card coming back (`issue_snoozed`) is a Today
+// notice.
 
 import type { InboxItem } from "../types";
 import { buildSmartSections, cardKey, type SmartEntry } from "./smart";
@@ -64,6 +69,7 @@ export interface InboxTabsModel {
  * own banner; card-less fyi and stalled signals are Everything else's.
  */
 export function isNotice(entry: SmartEntry): boolean {
+  if (entry.item.type === "issue_snoozed") return true;
   const s = entry.signal;
   if (!s || s.group === "alert") return false;
   if (NOTICE_KEY.test(s.key)) return true;
@@ -129,7 +135,7 @@ export function buildInboxTabs(items: InboxItem[], now: number): InboxTabsModel 
   for (const e of all) {
     const s = e.signal;
     if (isNotice(e)) notices.push(e);
-    else if (s && DECISION_GROUPS.has(s.group)) decisions.push(e);
+    else if ((s && DECISION_GROUPS.has(s.group)) || e.item.type === "agent_question") decisions.push(e);
     else if (s?.group === "merge") {
       if (isPostMerge(e)) postMerge.push(e);
       else if (isFinishedMergeAsk(e)) rest.push(e);

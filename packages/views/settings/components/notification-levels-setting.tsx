@@ -26,7 +26,7 @@ const MINIMUMS: (NotificationLevel | "off")[] = ["low", "normal", "high", "criti
 // server/internal/notiflevel Categories; a newer server's category shows its own (English) label.
 const KNOWN_CATEGORIES = [
   "merge_requests", "status_changes", "subscribed", "comments", "updates", "agent_activity", "fyi", "mentions",
-  "assignments", "agent_problems", "stalled", "automation", "review_requested", "asks", "blocking", "alerts",
+  "assignments", "agent_problems", "stalled", "automation", "snoozed", "review_requested", "asks", "blocking", "alerts",
   "production_security",
 ] as const;
 type KnownCategory = (typeof KNOWN_CATEGORIES)[number];

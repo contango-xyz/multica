@@ -28,6 +28,12 @@ func TestInboxText(t *testing.T) {
 			"MUL-1 · Brand new thing", "T", ""},
 		{"no issue", inboxInfo{typ: "autopilot_paused", title: "Nightly sweep", body: "b"},
 			"Autopilot paused", "Nightly sweep", "b"},
+		{"agent question", inboxInfo{typ: "agent_question", identifier: "MUL-1", actor: "Builder", title: "T", body: "Which option?"},
+			"MUL-1 · Builder asked you", "T", "Which option?"},
+		{"agent question without actor", inboxInfo{typ: "agent_question", identifier: "MUL-1", title: "T"},
+			"MUL-1 · Waiting for your answer", "T", ""},
+		{"snooze reminder", inboxInfo{typ: "issue_snoozed", identifier: "MUL-1", title: "T"},
+			"MUL-1 · Snooze reminder", "T", ""},
 		{"signal", inboxInfo{typ: "signal", identifier: "CTG-1", title: "Approve merge #3204", body: "long context", summary: "CTG-1 · blocks 3 cards"},
 			"Approve merge #3204", "", "CTG-1 · blocks 3 cards"},
 	}

@@ -72,10 +72,12 @@ var Categories = []Category{
 	{Key: "agent_problems", Label: "Agent failed or blocked", Default: "normal", Types: []string{"task_failed", "agent_blocked"}},
 	{Key: "stalled", Label: "Stalled work", Default: "normal", Groups: []string{"stalled"}},
 	{Key: "automation", Label: "Automation paused or out of quota", Default: "normal", Types: []string{"autopilot_paused", "autopilot_quota_exceeded", "app_tool_calls_quota_exceeded"}},
+	// A card the person snoozed is back (upstream issue_snoozed).
+	{Key: "snoozed", Label: "Snoozed cards coming back", Default: "normal", Types: []string{"issue_snoozed"}},
 	{Key: "review_requested", Label: "Reviews requested from you", Default: "high", Types: []string{"review_requested"}},
 	{Key: "asks", Label: "Questions and decisions for you", Default: "high", Groups: []string{"decision", "access"},
-		// An agent is stopped until the person answers these (upstream app actions).
-		Types: []string{"app_action_requested", "app_action_reminder", "app_connect_requested"}},
+		// An agent is stopped until the person answers these (upstream app actions and agent questions).
+		Types: []string{"app_action_requested", "app_action_reminder", "app_connect_requested", "agent_question"}},
 	{Key: "blocking", Label: "You are blocking work", Default: "high", Groups: []string{"blocking"}},
 	{Key: "alerts", Label: "Alerts (main or deploys down)", Default: "critical", Groups: []string{"alert"}},
 	{Key: "production_security", Label: "Production and security cards", Default: "critical"},
