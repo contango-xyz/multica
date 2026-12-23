@@ -78,6 +78,10 @@ type wakeupActivity struct {
 }
 
 func recordWakeupActivity(ctx context.Context, q *db.Queries, w db.IssueWakeup, action, actorType string, actorID pgtype.UUID, details map[string]any) (wakeupActivity, error) {
+	// A `wakeup now` rule is listed nowhere, so the timeline has no line for it.
+	if w.Hidden {
+		return wakeupActivity{}, nil
+	}
 	if details == nil {
 		details = map[string]any{}
 	}
