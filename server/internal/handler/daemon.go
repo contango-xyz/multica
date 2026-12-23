@@ -3536,7 +3536,10 @@ func (h *Handler) buildClaimedTaskResponse(r *http.Request, task *db.AgentTaskQu
 	resp.DocsEnabled = true
 	// Agent questions are always on too; the field stays because installed
 	// daemons teach `multica issue question ask` only when the claim says so.
-	resp.AgentQuestionsEnabled = true
+	// Contango (patch 30): while our asks are on, agents are not taught
+	// question cards, so a person's decision keeps going through
+	// `multica issue ask create` (addressee, default, iOS answer).
+	resp.AgentQuestionsEnabled = !service.AsksEnabled()
 	isQuickCreateClaim := isQuickCreateTask(task)
 	// Agent-trigger plugin hooks, as tools. Quick-create is a single-shot issue
 	// filer and never executes plugin hooks or external MCP tools (MUL-11485).

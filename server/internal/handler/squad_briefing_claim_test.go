@@ -254,20 +254,33 @@ func TestClaim_DocsEnabled(t *testing.T) {
 
 // TestClaim_AgentQuestionsEnabled pins agent_questions_enabled on the claim:
 // installed daemons teach `multica issue question ask` only when the server
-// says so, and the server no longer gates it, even where a deployment still
-// sets FF_AGENT_QUESTIONS=off.
+// says so, and upstream no longer gates it on FF_AGENT_QUESTIONS. Contango
+// (patch 30): while our asks are on (MULTICA_ASKS not "0") the claim leaves it
+// out, so agents ask with `multica issue ask create` instead of question cards.
 func TestClaim_AgentQuestionsEnabled(t *testing.T) {
 	if testHandler == nil || testPool == nil {
 		t.Skip("database not available")
 	}
 	withFeatureFlag(t, testHandler, "agent_questions", false)
 	ctx := context.Background()
-	fx := newSquadBriefingClaimFixture(t, ctx, "Agent questions enabled")
-	enqueueClaimTask(t, ctx, fx, false /*isLeader*/, true /*withSquadID*/)
+	for _, tc := range []struct {
+		asks string
+		want bool
+	}{
+		{asks: "", want: false},
+		{asks: "1", want: false},
+		{asks: "0", want: true},
+	} {
+		t.Run("MULTICA_ASKS="+tc.asks, func(t *testing.T) {
+			t.Setenv("MULTICA_ASKS", tc.asks)
+			fx := newSquadBriefingClaimFixture(t, ctx, "Agent questions enabled "+tc.asks)
+			enqueueClaimTask(t, ctx, fx, false /*isLeader*/, true /*withSquadID*/)
 
-	_, _, _, raw := claimAgentInstructionsForTest(t, fx.RuntimeID)
-	if !strings.Contains(raw, `"agent_questions_enabled":true`) {
-		t.Fatalf("agent_questions_enabled missing from claim: %s", raw)
+			_, _, _, raw := claimAgentInstructionsForTest(t, fx.RuntimeID)
+			if got := strings.Contains(raw, `"agent_questions_enabled":true`); got != tc.want {
+				t.Fatalf("agent_questions_enabled on claim = %v, want %v: %s", got, tc.want, raw)
+			}
+		})
 	}
 }
 
