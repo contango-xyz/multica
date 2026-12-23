@@ -24,6 +24,7 @@ import { useT } from "../../i18n";
 import { AppLink } from "../../navigation";
 import { wakeupsHref } from "../../autopilots/components/wakeups-tab";
 import { useStatusLabel } from "../utils/status-label";
+import { IssueKeysText, useIssueKeyParts } from "./wait-issue-links";
 import { useWakeupText } from "./wakeup-presentation";
 
 const MAX_INSTRUCTION_BYTES = 4000;
@@ -74,6 +75,7 @@ function SystemWakeupChip({
   const text = useWakeupText();
   const paths = useWorkspacePaths();
   const update = useUpdateIssueSystemWakeup(workspaceId, issueId);
+  const waitingParts = useIssueKeyParts(t(($) => $.wakeups.system.waiting_on, { ids: rule.waiting.join(", ") }));
   const title =
     rule.staged && rule.stage !== null
       ? t(($) => $.wakeups.system.title_stage, { stage: rule.stage })
@@ -144,8 +146,12 @@ function SystemWakeupChip({
           <dt className="text-muted-foreground">{t(($) => $.wakeups.system.progress_title)}</dt>
           <dd>
             {t(($) => $.wakeups.system.progress, { done: rule.total - rule.remaining, total: rule.total })}
-            {rule.waiting.length > 0 &&
-              ` · ${t(($) => $.wakeups.system.waiting_on, { ids: rule.waiting.join(", ") })}`}
+            {rule.waiting.length > 0 && (
+              <>
+                {" · "}
+                <IssueKeysText parts={waitingParts} />
+              </>
+            )}
           </dd>
           <dt className="text-muted-foreground">{t(($) => $.wakeups.system.skip_title)}</dt>
           <dd>{t(($) => $.wakeups.system.skip)}</dd>

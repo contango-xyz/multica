@@ -16,7 +16,7 @@ import {
   issueTasksOptions,
 } from "@multica/core/issues";
 import type { AgentTask, IssueWakeup, WakeupCondition } from "@multica/core/types";
-import { useCurrentWorkspace } from "@multica/core/paths";
+import { issueRouteRef, useCurrentWorkspace } from "@multica/core/paths";
 import {
   Popover,
   PopoverTrigger,
@@ -34,6 +34,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@multica/ui/components/ui/alert-dialog";
+import { IssueRef, WaitedIssueText, waitedIssue } from "./wait-issue-links";
 import { WakeupInstructionEditor } from "./wakeup-instruction-editor";
 import { WakeupControl } from "./wakeup-control";
 import { WakeupCreate } from "./wakeup-create";
@@ -178,8 +179,9 @@ function WakeupRow({
   const fires = text.fires(wakeup);
   // A finished, successful run is the expected outcome and goes unsaid here.
   const showRunState = !!status && (activeRun || status !== "completed");
+  const waited = waitedIssue(wakeup);
   return (
-    <div aria-busy={pending}>
+    <div className="relative" aria-busy={pending}>
       <Popover open={detailOpen} onOpenChange={setDetailOpen}>
         <PopoverTrigger
           render={
@@ -191,7 +193,7 @@ function WakeupRow({
         >
           <span className="flex min-h-7 min-w-0 items-center gap-2.5 px-2">
             <Icon
-              className="mt-px size-3.5 shrink-0 text-muted-foreground"
+              className={`mt-px size-3.5 shrink-0 text-muted-foreground ${waited ? "invisible" : ""}`}
               aria-hidden="true"
             />
             <span className="line-clamp-2 min-w-0 break-words">
@@ -231,7 +233,9 @@ function WakeupRow({
           className="max-h-[70dvh] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto"
           keepMounted
         >
-          <PopoverTitle>{text.trigger(wakeup)}</PopoverTitle>
+          <PopoverTitle>
+            {waited ? <WaitedIssueText text={text.trigger(wakeup)} issue={waited} /> : text.trigger(wakeup)}
+          </PopoverTitle>
           <p className="text-caption text-muted-foreground">
             {t(($) => $.wakeups.wake_agent, { agent: wakeup.agent_name })} ·{" "}
             {text.schedule(wakeup)}
@@ -355,6 +359,16 @@ function WakeupRow({
           </div>
         </PopoverContent>
       </Popover>
+      {/* The row is a button, so the link to the waited-on issue sits over its icon as a sibling. */}
+      {waited && (
+        <span className="pointer-events-none absolute top-2 left-2 z-10 flex min-h-7 items-center">
+          <span className="pointer-events-auto mt-px inline-flex text-muted-foreground" title={waited.identifier}>
+            <IssueRef routeRef={issueRouteRef(waited)} tabTitle={waited.identifier}>
+              <Icon className="size-3.5" aria-label={waited.identifier ?? t(($) => $.wakeups.cond.another_issue)} />
+            </IssueRef>
+          </span>
+        </span>
+      )}
     </div>
   );
 }
