@@ -13,7 +13,7 @@
  * top comment.
  *
  * Rendering split by `item_type`:
- *   - issue → existing `<IssueRow>` (used by my-issues / more/issues /
+ *   - issue → existing `<IssueRow>` (used by the Issues tab /
  *     project-related-issues), `showStatus` because pins are heterogeneous
  *     (no section grouping by status).
  *   - project → existing `<ProjectRow>` (used by more/projects).
@@ -43,6 +43,9 @@ import { pinListOptions } from "@/data/queries/pins";
 import { useDeletePin } from "@/data/mutations/pins";
 import { issueDetailOptions } from "@/data/queries/issues";
 import { projectDetailOptions } from "@/data/queries/projects";
+import { issueViewListOptions } from "@/data/queries/issue-views";
+import { useIssuesChipStore } from "@/data/stores/issues-chip-store";
+import { viewPinState } from "@/lib/view-pin-state";
 import { useAuthStore } from "@/data/auth-store";
 import { useWorkspaceStore } from "@/data/workspace-store";
 import { useColorScheme } from "@/lib/use-color-scheme";
@@ -135,6 +138,9 @@ function PinRow({
       <IssuePinRow pin={pin} wsId={wsId} wsSlug={wsSlug} />
     );
   }
+  if (pin.item_type === "view") {
+    return <ViewPinRow pin={pin} wsId={wsId} wsSlug={wsSlug} />;
+  }
   return <ProjectPinRow pin={pin} wsId={wsId} wsSlug={wsSlug} />;
 }
 
@@ -194,6 +200,53 @@ function ProjectPinRow({
   );
 }
 
+/**
+ * A pinned saved view opens the Issues tab with that view selected. A view
+ * mobile can't resolve renders a plain, non-destructive row (see
+ * lib/view-pin-state.ts) — unpinning stays a web action.
+ */
+function ViewPinRow({
+  pin,
+  wsId,
+  wsSlug,
+}: {
+  pin: PinnedItem;
+  wsId: string | null;
+  wsSlug: string | null;
+}) {
+  const { colorScheme } = useColorScheme();
+  const { t } = useT("workspace");
+  const views = useQuery(issueViewListOptions(wsId));
+  const state = viewPinState(views, pin.item_id);
+
+  if (state.kind === "loading") return <SkeletonRow />;
+  const available = state.kind === "view";
+
+  return (
+    <Pressable
+      disabled={!available}
+      className={`px-4 py-3 flex-row items-center gap-3 active:bg-secondary${available ? "" : " opacity-60"}`}
+      onPress={() => {
+        if (!wsId || !wsSlug) return;
+        useIssuesChipStore.getState().remember(wsId, `view:${pin.item_id}`);
+        router.navigate(`/${wsSlug}/my-issues`);
+      }}
+    >
+      <Ionicons
+        name="albums-outline"
+        size={18}
+        color={THEME[colorScheme].mutedForeground}
+      />
+      <Text
+        className={`flex-1 text-sm ${available ? "text-foreground" : "text-muted-foreground"}`}
+        numberOfLines={1}
+      >
+        {available ? state.name : t("pins.unavailable_view")}
+      </Text>
+    </Pressable>
+  );
+}
+
 function SkeletonRow() {
   return (
     <View className="px-4 py-3 flex-row items-center gap-3">
@@ -219,14 +272,16 @@ function MissingPinRow({
   const { colorScheme } = useColorScheme();
   const deletePin = useDeletePin();
   const { t } = useT("workspace");
+  const missingLabel =
+    itemType === "issue"
+      ? t("pins.unavailable_issue")
+      : t("pins.unavailable_project");
   return (
     <Pressable
       onPress={() => deletePin.mutate({ itemType, itemId })}
       className="px-4 py-3 flex-row items-center gap-3 active:bg-secondary opacity-60"
       accessibilityLabel={
-        itemType === "issue"
-          ? t("pins.unavailable_issue")
-          : t("pins.unavailable_project")
+        missingLabel
       }
     >
       <Ionicons
@@ -235,9 +290,7 @@ function MissingPinRow({
         color={THEME[colorScheme].mutedForeground}
       />
       <Text className="flex-1 text-sm text-muted-foreground" numberOfLines={1}>
-        {itemType === "issue"
-          ? t("pins.unavailable_issue")
-          : t("pins.unavailable_project")}
+        {missingLabel}
       </Text>
     </Pressable>
   );
