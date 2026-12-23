@@ -38,10 +38,19 @@ func hasMemberMention(mentions []mention) bool {
 }
 
 // hasHumanMention reports whether an agent's comment is addressed to people,
-// so it was delivered live and is not held for settlement. Contango: an
-// agent's @all notifies nobody (patch 41), so it does not count.
+// so it was delivered live and is not held for settlement. Contango: a @group
+// names the people on duty (patch 48); an agent's @all notifies nobody
+// (patch 41), so it does not count.
 func hasHumanMention(mentions []mention) bool {
-	return hasMemberMention(mentions)
+	if hasMemberMention(mentions) {
+		return true
+	}
+	for _, m := range mentions {
+		if m.Type == "group" {
+			return true
+		}
+	}
+	return false
 }
 
 func hasAgentMention(mentions []mention) bool {

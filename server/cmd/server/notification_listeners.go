@@ -871,7 +871,28 @@ func notifyMentionedMembers(
 	skip map[string]bool,
 	details []byte,
 ) map[string]bool {
+	notified, _ := notifyMentionedMembersReach(bus, queries, e, mentions, issueID, issueTitle, issueStatus, title, body, skip, details)
+	return notified
+}
+
+// notifyMentionedMembersReach is notifyMentionedMembers that also returns the
+// people a @group mention reached (contango patch 48), other than the author,
+// so turn settlement can treat them as directly addressed.
+func notifyMentionedMembersReach(
+	bus *events.Bus,
+	queries *db.Queries,
+	e events.Event,
+	mentions []mention,
+	issueID string,
+	issueTitle string,
+	issueStatus string,
+	title string,
+	body string,
+	skip map[string]bool,
+	details []byte,
+) (map[string]bool, map[string]bool) {
 	notified := map[string]bool{}
+	groupReached := map[string]bool{}
 	// Collect the set of member IDs to notify, each with how the mention
 	// reached them. Naming someone outranks reaching them through @all.
 	recipientIDs := map[string]bool{}
@@ -938,6 +959,9 @@ func notifyMentionedMembers(
 		}
 		reach(id, mentionViaGroup)
 		groupOf[id] = ref
+		if id != e.ActorID {
+			groupReached[id] = true
+		}
 	}
 
 	// Batch-load notification preferences for all mention recipients.
@@ -964,7 +988,7 @@ func notifyMentionedMembers(
 			notified[id] = true
 		}
 	}
-	return notified
+	return notified, groupReached
 }
 
 // registerNotificationListeners wires up event bus listeners that create inbox
@@ -1330,9 +1354,10 @@ func registerNotificationListeners(bus *events.Bus, pool *pgxpool.Pool) {
 		// notification. A member who muted mentions still gets the comment.
 		mentions := parseMentions(commentContent)
 		mentioned := map[string]bool{}
+		groupReached := map[string]bool{}
 		if len(mentions) > 0 {
 			skip := map[string]bool{e.ActorID: true}
-			mentioned = notifyMentionedMembers(bus, queries, e, mentions, issueID, issueTitle, issueStatus,
+			mentioned, groupReached = notifyMentionedMembersReach(bus, queries, e, mentions, issueID, issueTitle, issueStatus,
 				issueTitle, commentContent, skip, commentDetails)
 		}
 
@@ -1380,6 +1405,11 @@ func registerNotificationListeners(bus *events.Bus, pool *pgxpool.Pool) {
 			// human boundary either; the comment settles like any report.
 			allMention := false
 			targeted := targetedMemberIDs(mentions, e.ActorID)
+			// Contango patch 48: a @group mention is addressed to the people
+			// on duty it reached, like a @member mention of each of them.
+			for id := range groupReached {
+				targeted[id] = true
+			}
 			agentHandoff := hasAgentMention(mentions)
 			directedQuestion := isQuestion && questionRecipient != ""
 
